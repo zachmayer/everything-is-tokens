@@ -13,6 +13,8 @@ from pathlib import Path
 
 TOP_N = 5
 CONTEXT_CHARS = 60
+# The opening word has no context before it, so no model can know it.
+FIRST_ELIGIBLE_WORD = 1
 
 CRITERIA = {
     "spread": "highest spread (max - min across models)",
@@ -37,7 +39,7 @@ def main(result_dir: Path) -> None:
     table = []
     for word in sorted(by_word.values(), key=lambda item: item["word_index"]):
         bits = [word[model] for model in models if model in word]
-        if len(bits) < len(models):
+        if len(bits) < len(models) or word["word_index"] < FIRST_ELIGIBLE_WORD:
             continue
         word.update(
             min=min(bits),

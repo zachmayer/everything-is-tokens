@@ -1,4 +1,4 @@
-"""Render a scored document as HTML with each heuristic's top words highlighted in its own color.
+"""Render a scored document as HTML with each heuristic's top word highlighted in its own color.
 
 Usage: uv run --project pilot python pilot/highlight.py pilot/results/<doc_id>
 Reads document.json and selection.csv (from select_words.py); writes highlights.html.
@@ -10,15 +10,14 @@ import json
 import sys
 from pathlib import Path
 
-TOP_N = 5
-
-# Okabe-Ito colors, readable by colorblind viewers.
+# ColorBrewer Set1: orange, blue, green, purple.
 HEURISTICS = {
-    "spread": ("Spread (max - min across models)", "#E69F00"),
-    "min": ("Max of the min (hard for every model)", "#0072B2"),
-    "mean": ("Highest mean", "#009E73"),
-    "median": ("Highest median", "#CC79A7"),
+    "spread": ("Spread (max - min across models)", "#FF7F00"),
+    "min": ("Max of the min (hard for every model)", "#377EB8"),
+    "mean": ("Highest mean", "#4DAF4A"),
+    "median": ("Highest median", "#984EA3"),
 }
+HIGHLIGHT_ALPHA = "99"  # hex alpha on the highlight background, about 60%
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -41,7 +40,6 @@ PAGE = """<!doctype html>
             vertical-align: -1px; margin-right: 6px; }}
   .doc {{ border-top: 1px solid var(--rule); padding-top: 20px; }}
   .hit {{ border-radius: 4px; padding: 1px 2px; cursor: help; }}
-  .dots {{ font-size: 10px; vertical-align: super; letter-spacing: 1px; }}
   table {{ border-collapse: collapse; width: 100%; margin-top: 32px; }}
   th, td {{ text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); }}
   td.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
@@ -52,12 +50,13 @@ PAGE = """<!doctype html>
 <body>
 <main>
 <h1>{title}</h1>
-<div class="meta">{source} &middot; top {top_n} words per heuristic, in bits summed over each word's tokens.
-Hover a word for every model's bits.</div>
+<div class="meta">{source} &middot; highlighted: each heuristic's top word (ties all shown), in bits
+summed over the word's tokens; a word several heuristics chose is split between their colors. The opening
+word is excluded. Hover a word for every model's bits.</div>
 <div class="legend">{legend}</div>
 <div class="doc">{body}</div>
 <table>
-<tr><th>Heuristic</th><th>Rank</th><th>Word</th><th class="num">Score (bits)</th></tr>
+<tr><th>Heuristic</th><th>Top word</th><th class="num">Score (bits)</th></tr>
 {rows}
 </table>
 </main>
@@ -70,6 +69,23 @@ def short_name(model: str) -> str:
     return model.rsplit("/", maxsplit=1)[-1]
 
 
+def split_background(heuristics: list[str]) -> str:
+    """One color per heuristic, in equal vertical bands across the word."""
+    width = 100 / len(heuristics)
+    stops = ", ".join(
+        f"{HEURISTICS[heuristic][1]}{HIGHLIGHT_ALPHA} {index * width:.0f}% {(index + 1) * width:.0f}%"
+        for index, heuristic in enumerate(heuristics)
+    )
+    return f"linear-gradient(90deg, {stops})"
+
+
+def tooltip(row: dict, heuristics: list[str], models: list[str]) -> str:
+    return "\n".join(
+        [", ".join(HEURISTICS[heuristic][0] for heuristic in heuristics)]
+        + [f"{short_name(model)}: {float(row[model]):.1f} bits" for model in models]
+    )
+
+
 def main(result_dir: Path) -> None:
     doc = json.loads((result_dir / "document.json").read_text())
     text = doc["text"]
@@ -79,7 +95,8 @@ def main(result_dir: Path) -> None:
     picks: dict[int, list[str]] = {}
     ranked: dict[str, list[dict]] = {}
     for heuristic in HEURISTICS:
-        ranked[heuristic] = sorted(table, key=lambda row: -float(row[heuristic]))[:TOP_N]
+        best = max(float(row[heuristic]) for row in table)
+        ranked[heuristic] = [row for row in table if float(row[heuristic]) == best]
         for row in ranked[heuristic]:
             picks.setdefault(int(row["char_start"]), []).append(heuristic)
 
@@ -88,17 +105,11 @@ def main(result_dir: Path) -> None:
     for start in sorted(picks):
         row = by_start[start]
         end = start + len(row["word"])
-        colors = [HEURISTICS[heuristic][1] for heuristic in picks[start]]
-        tooltip = "\n".join(
-            [", ".join(HEURISTICS[heuristic][0] for heuristic in picks[start])]
-            + [f"{short_name(model)}: {float(row[model]):.1f} bits" for model in models]
-        )
-        dots = "".join(f'<span style="color:{color}">&#9679;</span>' for color in colors)
         pieces.append(html.escape(text[cursor:start]))
+        tip = html.escape(tooltip(row, picks[start], models))
         pieces.append(
-            f'<span class="hit" style="background:{colors[0]}33;box-shadow:inset 0 -2px 0 {colors[0]}"'
-            f' title="{html.escape(tooltip)}">{html.escape(text[start:end])}</span>'
-            f'<span class="dots">{dots}</span>'
+            f'<span class="hit" style="background:{split_background(picks[start])}"'
+            f' title="{tip}">{html.escape(text[start:end])}</span>'
         )
         cursor = end
     pieces.append(html.escape(text[cursor:]))
@@ -109,17 +120,16 @@ def main(result_dir: Path) -> None:
     )
     rows = "\n".join(
         f'<tr><td><span class="swatch" style="background:{HEURISTICS[heuristic][1]}"></span>'
-        f"{html.escape(HEURISTICS[heuristic][0])}</td><td>{rank}</td>"
+        f"{html.escape(HEURISTICS[heuristic][0])}</td>"
         f'<td>{html.escape(row["word"])}</td><td class="num">{float(row[heuristic]):.2f}</td></tr>'
         for heuristic, words in ranked.items()
-        for rank, row in enumerate(words, start=1)
+        for row in words
     )
     url = html.escape(doc["url"])
     source = f'<a href="{url}">{url}</a>, {html.escape(doc["published"][:10])}'
     page = PAGE.format(
         title=html.escape(doc["title"]),
         source=source,
-        top_n=TOP_N,
         legend=legend,
         body="".join(pieces),
         rows=rows,
