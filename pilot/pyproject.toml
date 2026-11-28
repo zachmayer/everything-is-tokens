@@ -1,0 +1,26 @@
+[project]
+name = "blackbox-bpb-pilot"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["modal==1.6.4"]
+
+[dependency-groups]
+dev = ["ruff", "ty"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "C901", "B", "UP", "SIM", "RUF", "PTH", "RET", "ARG", "PERF", "PL"]
+# Skipped: ANN (modal-decorated functions take plain dicts), S/BLE/TRY/FBT/DTZ/ERA/EXE/PGH
+# (a one-file pilot script; no subprocess, auth, dates, or broad excepts), PLR2004 (none needed).
+ignore = [
+  "PLR0914", # main() builds three small tables in one place; splitting would scatter it
+]
+
+[tool.ty.analysis]
+# vllm and transformers exist only in the Modal image (vllm doesn't install on macOS).
+allowed-unresolved-imports = ["vllm.**", "transformers"]

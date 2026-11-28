@@ -2,7 +2,7 @@ UPSTREAM_URL := https://github.com/anpaure/pretraining-index.git
 UPSTREAM_SHA := 691c5cc060868c8e80b691067a2ca4a731ac06fc
 UPSTREAM := data/pretraining-index
 
-.PHONY: help setup data step0 refresh lint test check
+.PHONY: help setup data step0 refresh pilot lint test check
 
 help: ## List targets
 	@grep -E '^[a-z0-9]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -26,7 +26,14 @@ refresh: data ## Re-pin upstream to its latest main, then rerun step 0 (parity c
 	git -C $(UPSTREAM) checkout --quiet origin/main
 	$(MAKE) step0
 
-lint: ## lintr over R/ and tests/
+pilot: data ## Teacher-forced log-probs for one doc on Modal GPUs (DOC=<doc_id>), then word selection
+	uv run --project pilot --locked modal run pilot/score_doc.py --doc-id $(DOC)
+	uv run --project pilot --locked python pilot/select_words.py pilot/results/$(DOC)
+
+lint: ## lintr over R/ and tests/; ruff and ty over pilot/
+	uv run --project pilot --locked ruff check pilot
+	uv run --project pilot --locked ruff format --check pilot
+	uv run --project pilot --locked ty check --project pilot
 	Rscript -e 'lints <- c(lintr::lint_dir("R"), lintr::lint_dir("tests")); print(lints); quit(status = length(lints) > 0)'
 
 test: ## testthat unit tests
