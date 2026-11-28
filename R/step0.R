@@ -51,8 +51,9 @@ plot_models <- function(intervals, anchor_values, scale, path, height) {
       Anthropic = "#c96a4a", Google = "#2e8b57", OpenAI = "#222222", `Other labs` = "#8a8f98"
     )) +
     ggplot2::labs(
-      title = sprintf("%s, estimated from black-box rankings (ANPI v1, refit)", scale$title),
-      subtitle = paste0("Bars: 95% interval incl. lab offset and calibration-line uncertainty.\n",
+      title = scale$title,
+      subtitle = paste0("From black-box rankings (ANPI v1, refit).\n",
+                        "Bars: 95% interval incl. lab offset and calibration-line uncertainty.\n",
                         sprintf("Crosses: %s. Dashed: best anchor.", scale$anchors)),
       caption = sprintf("Data: github.com/anpaure/pretraining-index @ %s. Code: zachmayer/blackbox-bpb.",
                         substr(Sys.getenv("UPSTREAM_SHA", "unknown"), 1L, 7L)),
@@ -67,15 +68,15 @@ plot_models <- function(intervals, anchor_values, scale, path, height) {
 }
 
 OAI_SCALE <- list(
-  title = "Base-model log loss",
-  axis = "Log loss per token, OpenAI scale (lower is better)",
+  title = "Estimated base-model log loss, OpenAI's scale",
+  axis = "Estimated log loss per token, OpenAI's scale (lower is better)",
   anchors = "OpenAI's published values",
   breaks = seq(0.70, 1.05, by = 0.02)
 )
 
 BPB_SCALE <- list(
-  title = "Bits per byte",
-  axis = "Bits per byte, Elie Bakouch's Uncheatable Eval scale (lower is better)",
+  title = "Estimated bits per byte, Elie Bakouch's scale",
+  axis = "Estimated bits per byte, Elie Bakouch's Uncheatable Eval scale (lower is better)",
   anchors = "Elie's measured BPB for the 14 open anchors",
   breaks = seq(0.20, 0.80, by = 0.02)
 )
