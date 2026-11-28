@@ -2,8 +2,8 @@
 # Upstream's ruler: ln(BPB) = intercept + slope * (-d'). We refit it with OLS (parity) and add a
 # lab random intercept, whose SD is the cross-lab error the published chart leaves out.
 
-fit_ols <- function(anchors, bpb_column) {
-  lm(log(anchors[[bpb_column]]) ~ I(-anchors$d))
+fit_ols <- function(anchors, value_column) {
+  lm(log_value ~ neg_d, data = data.frame(log_value = log(anchors[[value_column]]), neg_d = -anchors$d))
 }
 
 fit_lab_effect <- function(anchors, bpb_column) {
@@ -48,19 +48,19 @@ pair_probabilities <- function(scores, boot_d, lab_sd_d) {
   )
 }
 
-# Each model's point estimate and 95% interval on OpenAI's base-loss scale. Models outside OpenAI
-# carry their lab's unknown offset. Calibration-line uncertainty is left out, so intervals are
-# if anything too narrow.
-oai_scale_intervals <- function(scores, oai_fit, lab_sd_d) {
-  intercept <- coef(oai_fit)[[1L]]
-  slope <- coef(oai_fit)[[2L]]
-  log_se <- slope * sqrt(scores$d_se^2 + (scores$lab != "OpenAI") * lab_sd_d^2)
-  centre <- intercept + slope * -scores$d
+# Each model's estimate and 95% interval on a ruler's scale. In log units the interval adds the
+# model's sampling noise, its lab's unknown offset (except for the home lab, whose own models drew
+# the line), and the line's fit uncertainty, which grows with distance from the anchors.
+scale_intervals <- function(scores, fit, lab_sd_d, home_lab = character(0L)) {
+  line <- predict(fit, newdata = data.frame(neg_d = -scores$d), se.fit = TRUE)
+  slope <- coef(fit)[["neg_d"]]
+  offset_var <- (!scores$lab %in% home_lab) * lab_sd_d^2
+  log_se <- sqrt(slope^2 * (scores$d_se^2 + offset_var) + line$se.fit^2)
   data.frame(
     name = scores$name,
     lab = scores$lab,
-    oai_loss = exp(centre),
-    lower = exp(centre - 1.96 * log_se),
-    upper = exp(centre + 1.96 * log_se)
+    estimate = exp(line$fit),
+    lower = exp(line$fit - 1.96 * log_se),
+    upper = exp(line$fit + 1.96 * log_se)
   )
 }

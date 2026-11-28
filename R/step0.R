@@ -35,37 +35,50 @@ decisive_count <- function(p) sum(pmax(p, 1 - p) >= 0.95)
 
 FOCUS_LABS <- c("Anthropic", "Google", "OpenAI")
 
-# Estimate and 95% interval per model on OpenAI's scale; crosses mark OpenAI's published values.
-# Left of the dashed line (the best published model) every estimate is an extrapolation.
-plot_models <- function(intervals, published_oai, path, height) {
+# Estimate and 95% interval per model on one ruler's scale; crosses mark the anchors' measured
+# values. Left of the dashed line (the best anchor) every estimate is an extrapolation.
+plot_models <- function(intervals, anchor_values, scale, path, height) {
   intervals$label <- sprintf("%s (%s)", intervals$name, intervals$lab)
-  intervals$label <- factor(intervals$label, levels = intervals$label[order(-intervals$oai_loss)])
+  intervals$label <- factor(intervals$label, levels = intervals$label[order(-intervals$estimate)])
   intervals$lab_group <- ifelse(intervals$lab %in% FOCUS_LABS, intervals$lab, "Other labs")
-  intervals$published <- published_oai[match(intervals$name, names(published_oai))]
-  chart <- ggplot2::ggplot(intervals, ggplot2::aes(oai_loss, label, colour = lab_group)) +
-    ggplot2::geom_vline(xintercept = min(published_oai), linetype = "dashed", colour = "grey50") +
+  intervals$anchor <- anchor_values[match(intervals$name, names(anchor_values))]
+  chart <- ggplot2::ggplot(intervals, ggplot2::aes(estimate, label, colour = lab_group)) +
+    ggplot2::geom_vline(xintercept = min(anchor_values), linetype = "dashed", colour = "grey50") +
     ggplot2::geom_pointrange(ggplot2::aes(xmin = lower, xmax = upper), size = 0.25) +
-    ggplot2::geom_point(ggplot2::aes(x = published), shape = 4, size = 2.5, colour = "black",
+    ggplot2::geom_point(ggplot2::aes(x = anchor), shape = 4, size = 2.5, colour = "black",
                         na.rm = TRUE) +
     ggplot2::scale_colour_manual(values = c(
       Anthropic = "#c96a4a", Google = "#2e8b57", OpenAI = "#222222", `Other labs` = "#8a8f98"
     )) +
     ggplot2::labs(
-      title = "Estimated base-model loss from black-box rankings (ANPI v1, refit)",
-      subtitle = paste("Bars: 95% interval incl. lab offset.",
-                       "Crosses: OpenAI's published values. Dashed: best published."),
+      title = sprintf("%s, estimated from black-box rankings (ANPI v1, refit)", scale$title),
+      subtitle = paste0("Bars: 95% interval incl. lab offset and calibration-line uncertainty.\n",
+                        sprintf("Crosses: %s. Dashed: best anchor.", scale$anchors)),
       caption = sprintf("Data: github.com/anpaure/pretraining-index @ %s. Code: zachmayer/blackbox-bpb.",
                         substr(Sys.getenv("UPSTREAM_SHA", "unknown"), 1L, 7L)),
-      x = "Log loss per token, OpenAI scale (lower is better)",
+      x = scale$axis,
       y = NULL, colour = NULL
     ) +
-    ggplot2::scale_x_continuous(breaks = seq(0.70, 1.05, by = 0.02),
-                                expand = ggplot2::expansion(mult = 0.005)) +
+    ggplot2::scale_x_continuous(breaks = scale$breaks, expand = ggplot2::expansion(mult = 0.005)) +
     ggplot2::theme_minimal() +
     ggplot2::theme(legend.position = "top", plot.title.position = "plot",
                    plot.caption.position = "plot")
   ggplot2::ggsave(path, chart, width = 8, height = height, dpi = 150)
 }
+
+OAI_SCALE <- list(
+  title = "Base-model log loss",
+  axis = "Log loss per token, OpenAI scale (lower is better)",
+  anchors = "OpenAI's published values",
+  breaks = seq(0.70, 1.05, by = 0.02)
+)
+
+BPB_SCALE <- list(
+  title = "Bits per byte",
+  axis = "Bits per byte, Elie Bakouch's Uncheatable Eval scale (lower is better)",
+  anchors = "Elie's measured BPB for the 14 open anchors",
+  breaks = seq(0.20, 0.80, by = 0.02)
+)
 
 run_subset <- function(traces, models, published, label, out_dir, published_calibration = NULL) {
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
@@ -89,16 +102,20 @@ run_subset <- function(traces, models, published, label, out_dir, published_cali
 
   chart <- scores[scores$name %in% CHART_MODELS, ]
   pairs <- pair_probabilities(chart, scored$boot_d, sd_d)
-  intervals <- oai_scale_intervals(chart, oai_ols, sd_d)
-  all_intervals <- oai_scale_intervals(scores, oai_ols, sd_d)
+  intervals <- scale_intervals(chart, oai_ols, sd_d, home_lab = "OpenAI")
+  all_intervals <- scale_intervals(scores, oai_ols, sd_d, home_lab = "OpenAI")
+  all_bpb <- scale_intervals(scores, elie_ols, sd_d)
   published_oai <- setNames(scores$oai_loss, scores$name)[!is.na(scores$oai_loss)]
+  measured_bpb <- setNames(scores$elie_bpb, scores$name)[!is.na(scores$elie_bpb)]
 
   write.csv(scores, file.path(out_dir, "scores.csv"), row.names = FALSE)
   write.csv(pairs, file.path(out_dir, "chart_pairs.csv"), row.names = FALSE)
   write.csv(intervals, file.path(out_dir, "chart_intervals.csv"), row.names = FALSE)
   write.csv(all_intervals, file.path(out_dir, "all_intervals.csv"), row.names = FALSE)
-  plot_models(intervals, published_oai, file.path(out_dir, "chart_intervals.png"), height = 4.5)
-  plot_models(all_intervals, published_oai, file.path(out_dir, "all_models.png"), height = 16)
+  write.csv(all_bpb, file.path(out_dir, "all_bpb.csv"), row.names = FALSE)
+  plot_models(intervals, published_oai, OAI_SCALE, file.path(out_dir, "chart_intervals.png"), height = 4.5)
+  plot_models(all_intervals, published_oai, OAI_SCALE, file.path(out_dir, "all_models.png"), height = 16)
+  plot_models(all_bpb, measured_bpb, BPB_SCALE, file.path(out_dir, "all_models_bpb.png"), height = 16)
 
   c(
     sprintf("## %s", label),
@@ -122,7 +139,7 @@ run_subset <- function(traces, models, published, label, out_dir, published_cali
     "| Model | Lab | d' | OpenAI-scale loss | 95% interval |",
     "| --- | --- | ---: | ---: | --- |",
     sprintf("| %s | %s | %.3f | %.3f | %.3f to %.3f |", intervals$name, intervals$lab, chart$d,
-            intervals$oai_loss, intervals$lower, intervals$upper),
+            intervals$estimate, intervals$lower, intervals$upper),
     ""
   )
 }
