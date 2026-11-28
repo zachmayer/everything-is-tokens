@@ -22,6 +22,9 @@ No API calls. Uses ANPI's archived rankings at a pinned commit.
 make setup   # pinned R packages (renv)
 make step0   # fetches upstream data, writes results/step0/summary.md
 make check   # lint + tests
+make refresh # when ANPI updates: re-pin upstream to its latest main and rerun
 ```
+
+`results/step0/all/all_models.png` is the chart kept in the wiki's Black-Box Perplexity Experiment note. After `make refresh`, commit the new pin and replace the wiki attachment with the new PNG.
 
 Reading the interval plot: each interval includes its lab's unknown offset, which two models from the same lab share. So same-lab gaps (Fable 5.2 vs Fable 5) are surer than the overlapping intervals suggest; use `chart_pairs.csv` for those.
