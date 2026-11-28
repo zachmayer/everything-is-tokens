@@ -43,7 +43,7 @@ read_bypass_models <- function(upstream) {
 
 # Anchor values, attached to each model.
 # elie_bpb: Elie Bakouch's measured BPB, for upstream's anchors (open, on Elie's index, no bypass).
-# oai_bpb: OpenAI's published base-model loss, for the 10 published models.
+# oai_loss: OpenAI's published base-model loss, for the 10 published models.
 # published_name: the name upstream's results file uses (Elie's label for models on his index).
 add_anchor_values <- function(models, upstream) {
   elie <- jsonlite::fromJSON(file.path(upstream, "runs", "elie_pretraining_index_parsed.json"))
@@ -59,7 +59,7 @@ add_anchor_values <- function(models, upstream) {
   end <- start + match("}", lines[-seq_len(start)])
   oai <- regmatches(lines[start:end], regexec('"([^"]+)":\\s*([0-9.]+)', lines[start:end]))
   oai <- do.call(rbind, oai[lengths(oai) == 3L])
-  models$oai_bpb <- as.numeric(oai[match(models$model_id, oai[, 2L]), 3L])
+  models$oai_loss <- as.numeric(oai[match(models$model_id, oai[, 2L]), 3L])
   models
 }
 

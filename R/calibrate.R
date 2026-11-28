@@ -59,7 +59,7 @@ oai_scale_intervals <- function(scores, oai_fit, lab_sd_d) {
   data.frame(
     name = scores$name,
     lab = scores$lab,
-    oai_bpb = exp(centre),
+    oai_loss = exp(centre),
     lower = exp(centre - 1.96 * log_se),
     upper = exp(centre + 1.96 * log_se)
   )

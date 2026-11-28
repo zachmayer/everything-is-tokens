@@ -20,7 +20,7 @@ check_parity <- function(scores, published, elie_ols, oai_ols, published_calibra
   stopifnot(
     !anyNA(joined$published_auc),
     nrow(anchors) == 14L,
-    sum(!is.na(scores$oai_bpb)) == 10L,
+    sum(!is.na(scores$oai_loss)) == 10L,
     all(joined$n_items == joined$published_n),
     max(abs(joined$auc - joined$published_auc)) < 1e-4,
     abs(coef(elie_ols)[[2L]] - published_calibration$elie$slope) < 1e-3,
@@ -39,10 +39,10 @@ FOCUS_LABS <- c("Anthropic", "Google", "OpenAI")
 # Left of the dashed line (the best published model) every estimate is an extrapolation.
 plot_models <- function(intervals, published_oai, path, height) {
   intervals$label <- sprintf("%s (%s)", intervals$name, intervals$lab)
-  intervals$label <- factor(intervals$label, levels = intervals$label[order(-intervals$oai_bpb)])
+  intervals$label <- factor(intervals$label, levels = intervals$label[order(-intervals$oai_loss)])
   intervals$lab_group <- ifelse(intervals$lab %in% FOCUS_LABS, intervals$lab, "Other labs")
   intervals$published <- published_oai[match(intervals$name, names(published_oai))]
-  chart <- ggplot2::ggplot(intervals, ggplot2::aes(oai_bpb, label, colour = lab_group)) +
+  chart <- ggplot2::ggplot(intervals, ggplot2::aes(oai_loss, label, colour = lab_group)) +
     ggplot2::geom_vline(xintercept = min(published_oai), linetype = "dashed", colour = "grey50") +
     ggplot2::geom_pointrange(ggplot2::aes(xmin = lower, xmax = upper), size = 0.25) +
     ggplot2::geom_point(ggplot2::aes(x = published), shape = 4, size = 2.5, colour = "black",
@@ -56,25 +56,28 @@ plot_models <- function(intervals, published_oai, path, height) {
                        "Crosses: OpenAI's published values. Dashed: best published."),
       caption = sprintf("Data: github.com/anpaure/pretraining-index @ %s. Code: zachmayer/blackbox-bpb.",
                         substr(Sys.getenv("UPSTREAM_SHA", "unknown"), 1L, 7L)),
-      x = "Base-model loss, OpenAI scale (lower is better)",
+      x = "Log loss per token, OpenAI scale (lower is better)",
       y = NULL, colour = NULL
     ) +
+    ggplot2::scale_x_continuous(breaks = seq(0.70, 1.05, by = 0.02),
+                                expand = ggplot2::expansion(mult = 0.005)) +
     ggplot2::theme_minimal() +
-    ggplot2::theme(legend.position = "top")
-  ggplot2::ggsave(path, chart, width = 9, height = height, dpi = 150)
+    ggplot2::theme(legend.position = "top", plot.title.position = "plot",
+                   plot.caption.position = "plot")
+  ggplot2::ggsave(path, chart, width = 8, height = height, dpi = 150)
 }
 
 run_subset <- function(traces, models, published, label, out_dir, published_calibration = NULL) {
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   scored <- score_models(traces, N_BOOT, SEED)
-  anchor_values <- models[, c("name", "published_name", "elie_bpb", "oai_bpb")]
+  anchor_values <- models[, c("name", "published_name", "elie_bpb", "oai_loss")]
   scores <- merge(scored$scores, anchor_values, by = "name", all.x = TRUE)
   scores <- scores[order(-scores$d), ]
 
   anchors <- scores[!is.na(scores$elie_bpb), ]
   elie_ols <- fit_ols(anchors, "elie_bpb")
   elie_mixed <- fit_lab_effect(anchors, "elie_bpb")
-  oai_ols <- fit_ols(scores[!is.na(scores$oai_bpb), ], "oai_bpb")
+  oai_ols <- fit_ols(scores[!is.na(scores$oai_loss), ], "oai_loss")
   if (!is.null(published_calibration)) {
     check_parity(scores, published, elie_ols, oai_ols, published_calibration, anchors)
   }
@@ -88,7 +91,7 @@ run_subset <- function(traces, models, published, label, out_dir, published_cali
   pairs <- pair_probabilities(chart, scored$boot_d, sd_d)
   intervals <- oai_scale_intervals(chart, oai_ols, sd_d)
   all_intervals <- oai_scale_intervals(scores, oai_ols, sd_d)
-  published_oai <- setNames(scores$oai_bpb, scores$name)[!is.na(scores$oai_bpb)]
+  published_oai <- setNames(scores$oai_loss, scores$name)[!is.na(scores$oai_loss)]
 
   write.csv(scores, file.path(out_dir, "scores.csv"), row.names = FALSE)
   write.csv(pairs, file.path(out_dir, "chart_pairs.csv"), row.names = FALSE)
@@ -119,7 +122,7 @@ run_subset <- function(traces, models, published, label, out_dir, published_cali
     "| Model | Lab | d' | OpenAI-scale loss | 95% interval |",
     "| --- | --- | ---: | ---: | --- |",
     sprintf("| %s | %s | %.3f | %.3f | %.3f to %.3f |", intervals$name, intervals$lab, chart$d,
-            intervals$oai_bpb, intervals$lower, intervals$upper),
+            intervals$oai_loss, intervals$lower, intervals$upper),
     ""
   )
 }
