@@ -33,16 +33,30 @@ check_parity <- function(scores, published, elie_ols, oai_ols, published_calibra
 
 decisive_count <- function(p) sum(pmax(p, 1 - p) >= 0.95)
 
-plot_chart <- function(intervals, path) {
-  intervals$name <- factor(intervals$name, levels = intervals$name[order(intervals$oai_bpb)])
-  chart <- ggplot2::ggplot(intervals, ggplot2::aes(oai_bpb, name, colour = lab)) +
-    ggplot2::geom_pointrange(ggplot2::aes(xmin = lower, xmax = upper)) +
+FOCUS_LABS <- c("Anthropic", "Google", "OpenAI")
+
+# Estimate and 95% interval per model on OpenAI's scale; crosses mark OpenAI's published values.
+# Left of the dashed line (the best published model) every estimate is an extrapolation.
+plot_models <- function(intervals, published_oai, path, height) {
+  intervals$label <- sprintf("%s (%s)", intervals$name, intervals$lab)
+  intervals$label <- factor(intervals$label, levels = intervals$label[order(-intervals$oai_bpb)])
+  intervals$lab_group <- ifelse(intervals$lab %in% FOCUS_LABS, intervals$lab, "Other labs")
+  intervals$published <- published_oai[match(intervals$name, names(published_oai))]
+  chart <- ggplot2::ggplot(intervals, ggplot2::aes(oai_bpb, label, colour = lab_group)) +
+    ggplot2::geom_vline(xintercept = min(published_oai), linetype = "dashed", colour = "grey50") +
+    ggplot2::geom_pointrange(ggplot2::aes(xmin = lower, xmax = upper), size = 0.25) +
+    ggplot2::geom_point(ggplot2::aes(x = published), shape = 4, size = 2.5, colour = "black",
+                        na.rm = TRUE) +
+    ggplot2::scale_colour_manual(values = c(
+      Anthropic = "#c96a4a", Google = "#2e8b57", OpenAI = "#222222", `Other labs` = "#8a8f98"
+    )) +
     ggplot2::labs(
-      x = "Estimated base-model loss, OpenAI scale (95% interval incl. lab offset)",
+      x = "Base-model loss, OpenAI scale (lower is better); 95% interval incl. lab offset",
       y = NULL, colour = NULL
     ) +
-    ggplot2::theme_minimal()
-  ggplot2::ggsave(path, chart, width = 8, height = 4.5, dpi = 150)
+    ggplot2::theme_minimal() +
+    ggplot2::theme(legend.position = "top")
+  ggplot2::ggsave(path, chart, width = 9, height = height, dpi = 150)
 }
 
 run_subset <- function(traces, models, published, label, out_dir, published_calibration = NULL) {
@@ -68,11 +82,15 @@ run_subset <- function(traces, models, published, label, out_dir, published_cali
   chart <- scores[scores$name %in% CHART_MODELS, ]
   pairs <- pair_probabilities(chart, scored$boot_d, sd_d)
   intervals <- oai_scale_intervals(chart, oai_ols, sd_d)
+  all_intervals <- oai_scale_intervals(scores, oai_ols, sd_d)
+  published_oai <- setNames(scores$oai_bpb, scores$name)[!is.na(scores$oai_bpb)]
 
   write.csv(scores, file.path(out_dir, "scores.csv"), row.names = FALSE)
   write.csv(pairs, file.path(out_dir, "chart_pairs.csv"), row.names = FALSE)
   write.csv(intervals, file.path(out_dir, "chart_intervals.csv"), row.names = FALSE)
-  plot_chart(intervals, file.path(out_dir, "chart_intervals.png"))
+  write.csv(all_intervals, file.path(out_dir, "all_intervals.csv"), row.names = FALSE)
+  plot_models(intervals, published_oai, file.path(out_dir, "chart_intervals.png"), height = 4.5)
+  plot_models(all_intervals, published_oai, file.path(out_dir, "all_models.png"), height = 16)
 
   c(
     sprintf("## %s", label),
