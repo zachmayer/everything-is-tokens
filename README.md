@@ -6,4 +6,22 @@ Starting point: the [Anpaure Pretraining Index](https://github.com/anpaure/pretr
 
 ## To-do
 
-- Step 0: refit ANPI's archived traces with a lab random effect; which cross-lab gaps survive? ($0, no API calls)
+- Decide on v2 (new API runs): multi-family decoys, own log-prob anchors, pre-registered analysis.
+
+## Step 0: refit ANPI v1 with a lab offset
+
+No API calls. Uses ANPI's archived rankings at a pinned commit.
+
+1. Each model's AUC (share of decoys ranked below the real text) and d′, with a bootstrap over source URLs.
+2. Parity: AUCs, item counts, both of ANPI's fitted rulers and its leave-one-lab-out error must match upstream, or the run stops.
+3. Refit the open-model ruler, `log(BPB) ~ -d′`, with a random intercept per lab. Its SD is how far a whole lab sits off the line.
+4. For the 11 models in Elie Bakouch's chart: the probability each is ahead of each other, from sampling alone and with the lab offset.
+5. Repeat without the code items, which have a length shortcut.
+
+```bash
+make setup   # pinned R packages (renv)
+make step0   # fetches upstream data, writes results/step0/summary.md
+make check   # lint + tests
+```
+
+Reading the interval plot: each interval includes its lab's unknown offset, which two models from the same lab share. So same-lab gaps (Fable 5.2 vs Fable 5) are surer than the overlapping intervals suggest; use `chart_pairs.csv` for those.
