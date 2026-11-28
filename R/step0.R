@@ -52,7 +52,8 @@ plot_models <- function(intervals, published_oai, path, height) {
     )) +
     ggplot2::labs(
       title = "Estimated base-model loss from black-box rankings (ANPI v1, refit)",
-      subtitle = "Bars: 95% interval incl. lab offset. Crosses: OpenAI's published values. Dashed: best published.",
+      subtitle = paste("Bars: 95% interval incl. lab offset.",
+                       "Crosses: OpenAI's published values. Dashed: best published."),
       caption = sprintf("Data: github.com/anpaure/pretraining-index @ %s. Code: zachmayer/blackbox-bpb.",
                         substr(Sys.getenv("UPSTREAM_SHA", "unknown"), 1L, 7L)),
       x = "Base-model loss, OpenAI scale (lower is better)",
