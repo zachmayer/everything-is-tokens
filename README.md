@@ -4,9 +4,9 @@ Log loss of open models on fresh documents, scored with vLLM on Modal.
 
 ## Monthly run
 
-1. Replace `documents/` with this month's documents: one `<doc_id>.json` each, with the `text` to score (other fields, like `title` and `url`, are for you). Every document must postdate every model's training data.
+1. Replace `documents/` with this month's documents: one `<doc_id>.md` each, starting `# Title`, with no author line. A leading front-matter block between `---` lines (source URL, date) is kept but not scored. Every document must postdate every model's training data.
 2. Edit `models.txt`: one Hugging Face model per line, each small enough for one H100.
-3. Run `make`. Pairs already in `scores/` are skipped; the rest run on Modal, one container per model.
+3. Run `make`. Pairs already in `scores/` for the same text are skipped; the rest run on Modal, one container per model. Editing a document rescores it.
 
 ## Outputs
 

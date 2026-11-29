@@ -17,6 +17,7 @@ from blackbox_bpb.inputs import (
     RESULTS,
     Document,
     Model,
+    is_scored,
     parse_models,
     read_documents,
     score_path,
@@ -41,7 +42,7 @@ def score() -> None:
     todo = {
         model: missing
         for model in models
-        if (missing := [doc for doc in documents if not score_path(doc.doc_id, model.name).exists()])
+        if (missing := [doc for doc in documents if not is_scored(doc, model.name)])
     }
     if not todo:
         click.echo("Every pair is already scored.")
@@ -72,6 +73,7 @@ def write_scores(model: Model, documents: list[Document], result: JobResult) -> 
         path.parent.mkdir(parents=True, exist_ok=True)
         record = {
             "doc_id": document.doc_id,
+            "text_sha256": document.sha256,
             "model": model.name,
             "model_revision": result["model_revision"],
             "vllm_version": result["vllm_version"],
@@ -137,11 +139,17 @@ def report() -> None:
     """Write results/pairs.csv, models.csv and targets.csv, and the README table, from scores/."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
-    keys = [(doc.doc_id, model.name) for doc in documents for model in models]
-    missing = [f"{doc_id} x {name}" for doc_id, name in keys if not score_path(doc_id, name).exists()]
+    missing = [
+        f"{doc.doc_id} x {model.name}"
+        for doc in documents
+        for model in models
+        if not is_scored(doc, model.name)
+    ]
     if missing:
         raise click.ClickException("Unscored pairs; run bpb score:\n" + "\n".join(missing))
-    records = {key: load_record(*key) for key in keys}
+    records = {
+        (doc.doc_id, model.name): load_record(doc.doc_id, model.name) for doc in documents for model in models
+    }
     pairs, model_rows, target_rows = build_results(documents, models, records)
     RESULTS.mkdir(exist_ok=True)
     write_csv(RESULTS / "pairs.csv", pairs)

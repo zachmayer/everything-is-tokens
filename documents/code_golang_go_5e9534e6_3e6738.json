@@ -1,9 +1,0 @@
-{
-  "doc_id": "code_golang_go_5e9534e6_3e6738",
-  "domain": "code",
-  "source": "github:golang/go",
-  "published": "2026-11-25T04:56:03Z",
-  "url": "https://github.com/golang/go/commit/5e9534e62225b2f58f3b4b3d410e63f29f6566f5",
-  "title": "golang/go:src/cmd/compile/internal/dwarfgen/dwinl.go",
-  "text": "\t// Only after including descendants' ranges can we tell whether a body\n\t// really has no executable code. Discovery in imap alone is insufficient:\n\t// positions on zero-width instructions can discover a range-less inline.\n\t// Give such bodies the range of their retained call-site instruction.\n\t// Leave surviving bodies' ranges alone.\n\tempty := make([]bool, len(inlcalls.Calls))\n\tfor i, c := range inlcalls.Calls {\n\t\tempty[i] = len(c.Ranges) == 0\n\t}\n\taddedAnchor := false\n\tfor _, mark := range fnsym.Func().InlMarks {\n\t\tidx := imap[int(mark.Index())]\n\t\tif !empty[idx] {\n\t\t\tcontinue\n\t\t}\n\t\tp := mark.Prog()\n\t\tend := fnsym.Size\n\t\tfor q := p.Link; q != nil; q = q.Link {\n\t\t\tif q.Pc > p.Pc {\n\t\t\t\tend = q.Pc\n\t\t\t\tbreak\n\t\t\t}\n\t\t}\n\t\tif end > p.Pc {\n\t\t\tinlcalls.Calls[idx].Ranges = append(inlcalls.Calls[idx].Ranges,\n\t\t\t\tdwarf.Range{Start: p.Pc, End: end})\n\t\t\taddedAnchor = true\n\t\t}\n\t}\n\tif addedAnchor {\n\t\tfor i := range inlcalls.Calls {\n\t\t\tranges := inlcalls.Calls[i].Ranges\n\t\t\tslices.SortFunc(ranges, func(a, b dwarf.Range) int {\n\t\t\t\treturn cmp.Compare(a.Start, b.Start)\n\t\t\t})\n\t\t\tinlcalls.Calls[i].Ranges = dwarf.MergeRanges(ranges, nil)\n\t\t}\n\t\tfor k, c := range inlcalls.Calls {\n\t\t\tif c.Root {\n\t\t\t\tunifyCallRanges(inlcalls, k)\n\t\t\t}\n\t\t}\n\t}"
-}
