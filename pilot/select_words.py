@@ -44,11 +44,15 @@ def median_one(bits: list[float], word: dict) -> float | None:
     return statistics.median(bits) if word["n_got"] >= 1 else None
 
 
+def median_two(bits: list[float], word: dict) -> float | None:
+    """The median, among words at least two models got."""
+    return statistics.median(bits) if word["n_got"] >= 2 else None  # noqa: PLR2004 -- the rule's own count
+
+
 HEURISTICS: dict[str, tuple[str, Scorer]] = {
-    "min": ("Max of the min (hard for every model)", lambda bits, _: min(bits)),
-    "median": ("Highest median", lambda bits, _: statistics.median(bits)),
     "median_support": ("Median with support (panel: GPT-6.2 Sol)", median_with_support),
     "median_one": ("Median, where at least one model got the word", median_one),
+    "median_two": ("Median, where at least two models got the word", median_two),
 }
 
 

@@ -32,9 +32,15 @@
 <div class="meta"><a href="https://github.com/golang/go/commit/5e9534e62225b2f58f3b4b3d410e63f29f6566f5">https://github.com/golang/go/commit/5e9534e62225b2f58f3b4b3d410e63f29f6566f5</a>, 2026-11-25 &middot; highlighted: each heuristic's top word (ties all shown), in bits
 summed over the word's tokens; a word several heuristics chose is split between their colors. The opening
 word is excluded. Hover a word for every model's bits.</div>
-<div class="legend"><span><span class="swatch" style="background:#FFD92F"></span>Max of the min (hard for every model)</span><span><span class="swatch" style="background:#984EA3"></span>Highest median</span><span><span class="swatch" style="background:#F781BF"></span>Median with support (panel: GPT-6.2 Sol)</span><span><span class="swatch" style="background:#377EB8"></span>Median, where at least one model got the word</span></div>
+<div class="legend"><span><span class="swatch" style="background:#F781BF"></span>Median with support (panel: GPT-6.2 Sol)</span><span><span class="swatch" style="background:#377EB8"></span>Median, where at least one model got the word</span><span><span class="swatch" style="background:#4DAF4A"></span>Median, where at least two models got the word</span></div>
 <div class="doc">	// Only after including descendants&#x27; ranges can we tell whether a body
-	// really has no executable code. Discovery in imap alone is insufficient:
+	<span class="hit" style="background:linear-gradient(90deg, #4DAF4A99 0% 100%)" title="Median, where at least two models got the word
+Qwen3.8-27B: 5.2 bits
+Olmo-3-1125-32B: 5.4 bits
+gemma-4-31B: 2.3 bits
+marin-32b-base: 2.0 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 7.1 bits
+Got it (top guess): gemma-4-31B marin-32b-base">//</span> really has no executable code. Discovery in imap alone is insufficient:
 	// positions on zero-width instructions can discover a range-less inline.
 	// Give such bodies the range of their retained call-site instruction.
 	// Leave surviving bodies&#x27; ranges alone.
@@ -43,13 +49,7 @@ word is excluded. Hover a word for every model's bits.</div>
 		empty[i] = len(c.Ranges) == 0
 	}
 	addedAnchor := false
-	for _, mark := range <span class="hit" style="background:linear-gradient(90deg, #FFD92F99 0% 50%, #984EA399 50% 100%)" title="Max of the min (hard for every model), Highest median
-Qwen3.8-27B: 58.1 bits
-Olmo-3-1125-32B: 48.5 bits
-gemma-4-31B: 34.6 bits
-marin-32b-base: 57.6 bits
-NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 66.8 bits
-Got it (top guess): none">fnsym.Func().InlMarks</span> {
+	for _, mark := range fnsym.Func().InlMarks {
 		idx := imap[int(mark.Index())]
 		if !empty[idx] {
 			continue
@@ -90,10 +90,9 @@ Got it (top guess): gemma-4-31B">p.Link;</span> q != nil; q = q.Link {
 	}</div>
 <table>
 <tr><th>Heuristic</th><th>Top word</th><th class="num">Score</th></tr>
-<tr><td><span class="swatch" style="background:#FFD92F"></span>Max of the min (hard for every model)</td><td>fnsym.Func().InlMarks</td><td class="num">34.60</td></tr>
-<tr><td><span class="swatch" style="background:#984EA3"></span>Highest median</td><td>fnsym.Func().InlMarks</td><td class="num">57.56</td></tr>
 <tr><td><span class="swatch" style="background:#F781BF"></span>Median with support (panel: GPT-6.2 Sol)</td><td>none qualified</td><td class="num"></td></tr>
 <tr><td><span class="swatch" style="background:#377EB8"></span>Median, where at least one model got the word</td><td>p.Link;</td><td class="num">14.65</td></tr>
+<tr><td><span class="swatch" style="background:#4DAF4A"></span>Median, where at least two models got the word</td><td>//</td><td class="num">5.20</td></tr>
 </table>
 </main>
 </body>
