@@ -1,10 +1,12 @@
-"""bpb score: run uncached (document, model) pairs on Modal. bpb report: results/ and the README table."""
+"""bpb score: run uncached (document, model) pairs on Modal. bpb report: results/ and the README table.
+bpb calibrate: a new model's models.toml entry."""
 
 import csv
 import json
 import re
 import statistics
 import tempfile
+import urllib.request
 from pathlib import Path
 
 import click
@@ -13,6 +15,7 @@ import modal
 from blackbox_bpb import remote
 from blackbox_bpb.analysis import nats_per_byte, targets
 from blackbox_bpb.inputs import (
+    CALIBRATION,
     DOCUMENTS,
     MODELS,
     RESULTS,
@@ -20,6 +23,7 @@ from blackbox_bpb.inputs import (
     Model,
     is_scored,
     parse_models,
+    read_document,
     read_documents,
     score_path,
 )
@@ -46,40 +50,55 @@ def score() -> None:
     todo = {
         model: missing
         for model in models
-        if (missing := [doc for doc in documents if not is_scored(doc, model.name)])
+        if (missing := [doc for doc in documents if not is_scored(doc, model)])
     }
     if not todo:
         click.echo("Every pair is already scored.")
         return
-    jobs = [
-        remote.Job(
-            model_name=model.name,
-            revision=cached_revision(model.name, documents),
-            trust_remote_code=model.trust_remote_code,
-            texts=[d.text for d in docs],
-        )
-        for model, docs in todo.items()
-    ]
     failures = []
     with modal.enable_output(), remote.app.run():
-        results = remote.score.map(jobs, return_exceptions=True)
-        for (model, docs), result in zip(todo.items(), results, strict=True):
-            if isinstance(result, BaseException):
-                failures.append(f"{model.name}: {result!r}")
-            else:
-                write_scores(model, docs, result)
+        calls = {
+            model: remote.score.with_options(gpu=model.gpu).spawn(model.spec, [doc.text for doc in docs])
+            for model, docs in todo.items()
+        }
+        for model, call in calls.items():
+            try:
+                write_scores(model, todo[model], call.get())
+            except Exception as error:  # noqa: BLE001 -- reported below; the other models' scores still land
+                failures.append(f"{model.name}: {error!r}")
     if failures:
         raise click.ClickException("Models failed:\n" + "\n".join(failures))
 
 
-def cached_revision(model_name: str, documents: list[Document]) -> str | None:
-    """The revision this model's cached scores were made with, so new scores match them. To move a model
-    to a newer revision, delete its score files."""
-    for document in documents:
-        path = score_path(document.doc_id, model_name)
-        if path.exists():
-            return json.loads(path.read_text())["model_revision"]
-    return None
+@main.command()
+@click.argument("hf")
+@click.option("--revision", help="A commit of the Hugging Face repo; default: its latest.")
+@click.option("--gpu", default="H100!", show_default=True, help="A Modal GPU string.")
+@click.option("--trust-remote-code", is_flag=True, help="Run the repo's own model code.")
+def calibrate(hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool) -> None:
+    """Pick a new model's start token: the one giving calibration.md the lowest log loss. Prints the
+    models.toml entry to paste."""
+    revision = revision or latest_revision(hf)
+    spec = remote.ModelSpec(
+        hf=hf, revision=revision, gpu=gpu, start_token=None, trust_remote_code=trust_remote_code
+    )
+    text = read_document(CALIBRATION).text
+    with modal.enable_output(), remote.app.run():
+        candidates = remote.calibrate.with_options(gpu=gpu).remote(spec, text)
+    for candidate in candidates:
+        click.echo(f"{candidate['nats']:10.2f} nats  {candidate['token']!r}")
+    best = json.dumps(candidates[0]["token"])
+    click.echo(
+        f"\n[{re.sub(r'[^a-z0-9_-]', '-', hf.rsplit('/', maxsplit=1)[-1].lower())}]\nhf = {json.dumps(hf)}\n"
+        f"revision = {json.dumps(revision)}\ngpu = {json.dumps(gpu)}\nstart_token = {best}\n"
+        f"trust_remote_code = {str(trust_remote_code).lower()}"
+    )
+
+
+def latest_revision(hf: str) -> str:
+    url = f"https://huggingface.co/api/models/{hf}"
+    with urllib.request.urlopen(url, timeout=30) as response:
+        return json.load(response)["sha"]
 
 
 def write_scores(model: Model, documents: list[Document], result: JobResult) -> None:
@@ -92,11 +111,9 @@ def write_scores(model: Model, documents: list[Document], result: JobResult) -> 
             "doc_id": document.doc_id,
             "text_sha256": document.sha256,
             "model": model.name,
-            "model_revision": result["model_revision"],
-            "boundary_token": result["boundary_token"],
+            "model_config": model.spec,
+            "config_sha256": model.config_sha256,
             "scoring": remote.SCORING,
-            "transformers_version": result["transformers_version"],
-            "gpu": remote.GPU,
             "call_id": result["call_id"],
             "call_download_seconds": result["download_seconds"],
             "call_load_seconds": result["load_seconds"],
@@ -126,12 +143,6 @@ def build_results(
     documents: list[Document], models: list[Model], records: dict[tuple[str, str], dict]
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Rows per pair, per model (best first) and per target word; records maps (doc_id, model) to its JSON."""
-    for model in models:
-        for field in ("model_revision", "boundary_token", "scoring", "transformers_version"):
-            values = {records[(doc.doc_id, model.name)][field] for doc in documents}
-            if len(values) > 1:
-                msg = f"{model.name} was scored with more than one {field} ({sorted(values)}); rescore it"
-                raise ValueError(msg)
     pairs, target_rows = [], []
     for doc in documents:
         by_model = {model.name: token_scores(records[(doc.doc_id, model.name)]) for model in models}
@@ -151,13 +162,8 @@ def build_results(
     model_rows = []
     for model in models:
         mine = [pair for pair in pairs if pair["model"] == model.name]
-        calls = {
-            records[(doc.doc_id, model.name)]["call_id"]: records[(doc.doc_id, model.name)][
-                "call_load_seconds"
-            ]
-            for doc in documents
-        }
-        load = statistics.median(calls.values())
+        mine_records = [records[(doc.doc_id, model.name)] for doc in documents]
+        load = statistics.median({r["call_id"]: r["call_load_seconds"] for r in mine_records}.values())
         scoring = sum(pair["seconds"] for pair in mine)
         model_rows.append(
             {
@@ -166,7 +172,7 @@ def build_results(
                 "documents": len(mine),
                 "load_seconds": load,
                 "scoring_seconds": scoring,
-                "usd": (load + scoring) * remote.GPU_USD_PER_HOUR / 3600,
+                "usd": (load + scoring) * remote.gpu_usd_per_hour(model.gpu) / 3600,
             }
         )
     return pairs, sorted(model_rows, key=lambda row: row["nats_per_byte"]), target_rows
@@ -178,10 +184,7 @@ def report() -> None:
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
     missing = [
-        f"{doc.doc_id} x {model.name}"
-        for doc in documents
-        for model in models
-        if not is_scored(doc, model.name)
+        f"{doc.doc_id} x {model.name}" for doc in documents for model in models if not is_scored(doc, model)
     ]
     if missing:
         raise click.ClickException("Unscored pairs; run bpb score:\n" + "\n".join(missing))

@@ -7,12 +7,12 @@ from blackbox_bpb.cli import build_results, replace_table
 from blackbox_bpb.inputs import Document, Model
 
 
-def record(nats: float, seconds: float, revision: str = "r1") -> dict:
+def model(name: str) -> Model:
+    return Model(name, f"org/{name}", "rev", "H100!", "<s>", trust_remote_code=False)
+
+
+def record(nats: float, seconds: float) -> dict:
     return {
-        "model_revision": revision,
-        "boundary_token": 0,
-        "scoring": "s",
-        "transformers_version": "t",
         "call_id": "c",
         "char_start": [0],
         "char_end": [4],
@@ -26,7 +26,7 @@ def record(nats: float, seconds: float, revision: str = "r1") -> dict:
 
 def test_build_results_averages_nats_per_byte_over_documents_and_sorts_best_first() -> None:
     documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]
-    models = [Model("weak", trust_remote_code=False), Model("strong", trust_remote_code=False)]
+    models = [model("weak"), model("strong")]
     records = {
         ("d1", "weak"): record(8, 0.1),
         ("d2", "weak"): record(4, 0.1),
@@ -39,14 +39,6 @@ def test_build_results_averages_nats_per_byte_over_documents_and_sorts_best_firs
     assert math.isclose(model_rows[1]["nats_per_byte"], (8 / 8 + 4 / 8) / 2)
     assert math.isclose(model_rows[0]["scoring_seconds"], 0.4)
     assert math.isclose(model_rows[0]["load_seconds"], 100.0)
-
-
-def test_build_results_refuses_a_model_scored_at_two_revisions() -> None:
-    documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]
-    models = [Model("m", trust_remote_code=False)]
-    records = {("d1", "m"): record(2, 0.1, revision="r1"), ("d2", "m"): record(2, 0.1, revision="r2")}
-    with pytest.raises(ValueError, match="more than one model_revision"):
-        build_results(documents, models, records)
 
 
 def test_replace_table_rewrites_only_between_markers() -> None:

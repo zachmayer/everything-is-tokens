@@ -1,18 +1,27 @@
-"""The experiment's inputs (documents/*.md, models.txt) and where each score is cached."""
+"""The experiment's inputs (documents/*.md, models.toml) and where each score is cached."""
 
 import hashlib
 import json
+import re
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from blackbox_bpb.remote import SCORING
+from blackbox_bpb.remote import SCORING, ModelSpec
 
 DOCUMENTS = Path("documents")
-MODELS = Path("models.txt")
+MODELS = Path("models.toml")
 SCORES = Path("scores")
 RESULTS = Path("results")
+CALIBRATION = Path("calibration.md")
 
-MODEL_FLAGS = {"trust_remote_code"}
+MODEL_KEYS: dict[str, type] = {
+    "hf": str,
+    "revision": str,
+    "gpu": str,
+    "start_token": str,
+    "trust_remote_code": bool,
+}
 
 
 @dataclass(frozen=True)
@@ -27,8 +36,27 @@ class Document:
 
 @dataclass(frozen=True)
 class Model:
-    name: str
+    name: str  # the short name in reports and score paths
+    hf: str
+    revision: str
+    gpu: str
+    start_token: str
     trust_remote_code: bool
+
+    @property
+    def spec(self) -> ModelSpec:
+        return ModelSpec(
+            hf=self.hf,
+            revision=self.revision,
+            gpu=self.gpu,
+            start_token=self.start_token,
+            trust_remote_code=self.trust_remote_code,
+        )
+
+    @property
+    def config_sha256(self) -> str:
+        """Everything that decides the model's scores; changing any of it rescores the model."""
+        return hashlib.sha256(json.dumps(self.spec, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def scored_text(markdown: str) -> str:
@@ -41,16 +69,19 @@ def scored_text(markdown: str) -> str:
     return "".join(lines).lstrip("\n")
 
 
+def read_document(path: Path) -> Document:
+    """A "# Title" line, then a body."""
+    text = scored_text(path.read_text())
+    title, _, body = text.partition("\n")
+    if not title.startswith("# ") or not body.strip():
+        msg = f"{path}: a document is a '# Title' line, then a body"
+        raise ValueError(msg)
+    return Document(path.stem, text)
+
+
 def read_documents(directory: Path) -> list[Document]:
-    """Every <doc_id>.md in the directory; there must be at least one, each a "# Title" line then a body."""
-    documents = []
-    for path in sorted(directory.glob("*.md")):
-        text = scored_text(path.read_text())
-        title, _, body = text.partition("\n")
-        if not title.startswith("# ") or not body.strip():
-            msg = f"{path}: a document is a '# Title' line, then a body"
-            raise ValueError(msg)
-        documents.append(Document(path.stem, text))
+    """Every <doc_id>.md in the directory; there must be at least one."""
+    documents = [read_document(path) for path in sorted(directory.glob("*.md"))]
     if not documents:
         msg = f"No documents in {directory}/"
         raise ValueError(msg)
@@ -58,33 +89,39 @@ def read_documents(directory: Path) -> list[Document]:
 
 
 def parse_models(text: str) -> list[Model]:
-    """One Hugging Face model per line, optionally followed by trust_remote_code; # starts a comment."""
+    """One TOML table per model, named by its short name, with exactly the keys in MODEL_KEYS."""
     models = []
-    for line in text.splitlines():
-        fields = line.split("#", 1)[0].split()
-        if not fields:
-            continue
-        name, *flags = fields
-        unknown = set(flags) - MODEL_FLAGS
-        if unknown:
-            msg = f"Unknown flag {sorted(unknown)} for {name}; allowed: {sorted(MODEL_FLAGS)}"
+    for name, table in tomllib.loads(text).items():
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+            msg = f"Model name {name!r}: use letters, digits, '_' or '-' (a '.' nests TOML tables)"
             raise ValueError(msg)
-        if name in {model.name for model in models}:
-            msg = f"{name} is listed twice"
+        if set(table) != set(MODEL_KEYS):
+            msg = f"[{name}] needs exactly {sorted(MODEL_KEYS)}; has {sorted(table)}"
             raise ValueError(msg)
-        models.append(Model(name, "trust_remote_code" in flags))
+        for key, kind in MODEL_KEYS.items():
+            if not isinstance(table[key], kind):
+                msg = f"[{name}] {key} should be a {kind.__name__}"
+                raise TypeError(msg)
+        models.append(Model(name=name, **table))
+    if not models:
+        msg = "No models"
+        raise ValueError(msg)
     return models
 
 
 def score_path(doc_id: str, model_name: str) -> Path:
-    """scores/<doc_id>/<org>/<model>.json: the model's own name, so no two models can share a file."""
     return SCORES / doc_id / f"{model_name}.json"
 
 
-def is_scored(document: Document, model_name: str) -> bool:
-    """A cached score counts only if it was made from this exact text by the current scoring code."""
-    path = score_path(document.doc_id, model_name)
+def is_scored(document: Document, model: Model) -> bool:
+    """A cached score counts only if it was made from this exact text, this exact model configuration,
+    and the current scoring code."""
+    path = score_path(document.doc_id, model.name)
     if not path.exists():
         return False
     record = json.loads(path.read_text())
-    return record["text_sha256"] == document.sha256 and record["scoring"] == SCORING
+    return (
+        record["text_sha256"] == document.sha256
+        and record["config_sha256"] == model.config_sha256
+        and record["scoring"] == SCORING
+    )

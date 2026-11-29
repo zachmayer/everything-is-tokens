@@ -3,13 +3,13 @@ name = "blackbox-bpb"
 version = "0.1.0"
 description = "Log loss of open models on fresh documents, scored with vLLM on Modal."
 requires-python = ">=3.12"
-dependencies = ["click>=8.3", "modal==1.6.4"]
+dependencies = ["click==8.5.1", "modal==1.6.4"]
 
 [project.scripts]
 bpb = "blackbox_bpb.cli:main"
 
 [dependency-groups]
-dev = ["hypothesis", "pytest", "ruff", "ty"]
+dev = ["hypothesis==6.170.24", "pytest==9.2.0", "ruff==0.17.6", "ty==0.0.113"]
 
 [build-system]
 requires = ["hatchling"]
@@ -26,11 +26,14 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"] # pytest asserts
+"tests/**" = [
+  "S101", # pytest asserts
+  "S106", "S107", # start_token is a vocabulary token, not a credential
+]
 
 [tool.ty.analysis]
 # Installed only in the Modal image: vllm doesn't install on macOS.
-allowed-unresolved-imports = ["vllm.**", "transformers", "huggingface_hub"]
+allowed-unresolved-imports = ["vllm.**", "transformers", "huggingface_hub", "tenacity"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

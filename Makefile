@@ -1,4 +1,4 @@
-.PHONY: all score report lint test check help
+.PHONY: all score report calibrate lint test check help
 
 all: score ## Score new (document, model) pairs on Modal, then rebuild results/ and the README table
 	$(MAKE) report
@@ -11,6 +11,9 @@ score: ## Score every (document, model) pair not yet in scores/ (Modal GPUs)
 
 report: ## results/*.csv and the README table, from scores/ (no GPUs)
 	uv run --locked bpb report
+
+calibrate: ## A new model's models.toml entry: make calibrate HF=org/name [ARGS='--gpu H200 --trust-remote-code']
+	uv run --locked bpb calibrate $(HF) $(ARGS)
 
 lint: ## ruff (lint, format check) and ty
 	uv run --locked ruff check .

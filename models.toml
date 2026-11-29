@@ -1,0 +1,38 @@
+# One table per model; the table name is its short name in reports. Every key is required.
+# start_token: from `make calibrate`, the start or end-of-text token giving calibration.md the lowest log loss.
+# gpu: a Modal GPU string. "H100!" keeps Modal from substituting an H200; "H200:2" splits a model over two.
+
+[gemma-4-31b]
+hf = "google/gemma-4-31B"
+revision = "5bbc2fb1c1b2c611d06e3d9f23c170ba21659d89"
+gpu = "H100!"
+start_token = "<bos>"
+trust_remote_code = false
+
+[marin-32b-base]
+hf = "marin-community/marin-32b-base"
+revision = "f19b346615212ff9a6d92c10861a9cdb100cbf97"
+gpu = "H100!"
+start_token = "<|begin_of_text|>"
+trust_remote_code = false
+
+[nemotron-3-nano-30b-base]
+hf = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16"
+revision = "e0ac9ee3dfd02be21b5479edfc2f671ed269d0a2"
+gpu = "H100!"
+start_token = "</s>"
+trust_remote_code = true
+
+[olmo-3-32b]
+hf = "allenai/Olmo-3-1125-32B"
+revision = "c2b61dae89a1ad10e4ad5653d0e46b590902607b"
+gpu = "H100!"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+
+[qwen3-8-27b]
+hf = "Qwen/Qwen3.8-27B"
+revision = "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+gpu = "H100!"
+start_token = "<|im_end|>"
+trust_remote_code = false
