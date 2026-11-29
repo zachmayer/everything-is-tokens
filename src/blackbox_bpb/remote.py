@@ -52,7 +52,7 @@ class JobResult(TypedDict):
     texts: list[TokenScores]
 
 
-@app.function(gpu=GPU, timeout=3600, volumes={"/root/.cache/huggingface": hf_cache})
+@app.function(gpu=GPU, timeout=3600, retries=2, volumes={"/root/.cache/huggingface": hf_cache})
 def score(job: Job) -> JobResult:
     started = time.monotonic()
     name, trust = job["model_name"], job["trust_remote_code"]

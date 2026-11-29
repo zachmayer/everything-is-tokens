@@ -1,16 +1,16 @@
 doc_id,rank,word_index,char_start,word,median_bits,got_by
-code_golang_go_5e9534e6_3e6738,1,95,638,p.Link;,14.649842160182295,google/gemma-4-31B
-code_golang_go_5e9534e6_3e6738,2,64,430,len(c.Ranges),6.211378348573325,marin-community/marin-32b-base
-code_golang_go_5e9534e6_3e6738,3,12,73,//,5.202143391070784,google/gemma-4-31B marin-community/marin-32b-base
-news_hansard_CEF6E291-CDDD-40,1,156,859,card,11.752668343115202,google/gemma-4-31B
-news_hansard_CEF6E291-CDDD-40,2,407,2503,Animal,9.226444765607354,google/gemma-4-31B
-news_hansard_CEF6E291-CDDD-40,3,71,358,Bennett,6.812649686621541,marin-community/marin-32b-base
-papers_arxiv_ab7a186f705f,1,180,1205,replacing,6.20786581555644,google/gemma-4-31B Qwen/Qwen3.8-27B
-papers_arxiv_ab7a186f705f,2,91,644,measured,4.934539977167774,Qwen/Qwen3.8-27B
-papers_arxiv_ab7a186f705f,3,100,691,total,4.856265169315282,marin-community/marin-32b-base
-papers_arxiv_e8dbd2bb1844,1,131,954,threshold-free,6.464143653264953,google/gemma-4-31B
-papers_arxiv_e8dbd2bb1844,2,119,872,"assignments,",6.36845891536586,Qwen/Qwen3.8-27B
-papers_arxiv_e8dbd2bb1844,3,2,27,Unsupervised,5.724262884653615,allenai/Olmo-3-1125-32B
-reference_wiki_7c15ca8705b4,1,154,1053,Riley,10.465265380788113,nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
-reference_wiki_7c15ca8705b4,2,0,0,The,6.006802274293938,marin-community/marin-32b-base
-reference_wiki_7c15ca8705b4,3,50,317,presidential,5.965474843291605,google/gemma-4-31B
+code_golang_go_5e9534e6_3e6738,1,98,698,p.Link;,10.639644867864671,google/gemma-4-31B
+code_golang_go_5e9534e6_3e6738,2,125,872,dwarf.Range{Start:,10.031473451838297,Qwen/Qwen3.8-27B
+code_golang_go_5e9534e6_3e6738,3,2,56,```,5.219376977093986,Qwen/Qwen3.8-27B
+news_hansard_CEF6E291-CDDD-40,1,4,24,People,11.524895896173705,google/gemma-4-31B
+news_hansard_CEF6E291-CDDD-40,2,162,896,card,11.26070853066912,google/gemma-4-31B
+news_hansard_CEF6E291-CDDD-40,3,413,2540,Animal,9.361748332555349,google/gemma-4-31B
+papers_arxiv_ab7a186f705f,1,181,1207,replacing,5.946429484535058,google/gemma-4-31B Qwen/Qwen3.8-27B
+papers_arxiv_ab7a186f705f,2,92,646,measured,4.906678099797396,Qwen/Qwen3.8-27B
+papers_arxiv_ab7a186f705f,3,101,693,total,4.762935688136864,marin-community/marin-32b-base
+papers_arxiv_e8dbd2bb1844,1,132,956,threshold-free,6.463012281519625,google/gemma-4-31B nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+papers_arxiv_e8dbd2bb1844,2,150,1113,detection,5.1769749769912305,marin-community/marin-32b-base
+papers_arxiv_e8dbd2bb1844,3,148,1102,the,4.598842913365037,Qwen/Qwen3.8-27B
+reference_wiki_7c15ca8705b4,1,165,1127,Riley,9.345761513261747,nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+reference_wiki_7c15ca8705b4,2,53,338,other,5.029680091694477,Qwen/Qwen3.8-27B
+reference_wiki_7c15ca8705b4,3,27,174,"7,",4.622483961614808,Qwen/Qwen3.8-27B

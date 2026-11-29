@@ -24,9 +24,9 @@ Bits per byte: a model's surprisal summed over every token of a document (teache
 <!-- results:start -->
 | Rank | Model | Bits per byte | Documents | Modal cost |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | google/gemma-4-31B | 0.560 | 5 | $0.17 |
-| 2 | marin-community/marin-32b-base | 0.609 | 5 | $0.13 |
-| 3 | Qwen/Qwen3.8-27B | 0.624 | 5 | $0.17 |
-| 4 | allenai/Olmo-3-1125-32B | 0.631 | 5 | $0.08 |
-| 5 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 | 0.636 | 5 | $0.26 |
+| 1 | google/gemma-4-31B | 0.560 | 5 | $0.14 |
+| 2 | Qwen/Qwen3.8-27B | 0.607 | 5 | $0.15 |
+| 3 | allenai/Olmo-3-1125-32B | 0.627 | 5 | $0.07 |
+| 4 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 | 0.628 | 5 | $0.13 |
+| 5 | marin-community/marin-32b-base | 0.657 | 5 | $0.18 |
 <!-- results:end -->
