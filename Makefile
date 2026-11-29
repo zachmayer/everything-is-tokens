@@ -28,7 +28,6 @@ refresh: data ## Re-pin upstream to its latest main, then rerun step 0 (parity c
 
 pilot: data ## Teacher-forced log-probs for one doc on Modal GPUs (DOC=<doc_id>), then word selection
 	uv run --project pilot --locked modal run pilot/score_doc.py --doc-id $(DOC)
-	uv run --project pilot --locked modal run pilot/score_doc.py --doc-id $(DOC) --sentences
 	uv run --project pilot --locked python pilot/select_words.py pilot/results/$(DOC)
 	uv run --project pilot --locked python pilot/highlight.py pilot/results/$(DOC)
 

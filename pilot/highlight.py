@@ -14,15 +14,10 @@ from select_words import HEURISTICS as SCORERS
 
 # Blue is the current pick; the rest are ColorBrewer Set1/Set2 colors that aren't blue.
 COLORS = {
-    "spread": "#FF7F00",
     "min": "#FFD92F",
-    "mean": "#4DAF4A",
     "median": "#984EA3",
-    "lab_gap": "#E41A1C",
     "median_support": "#F781BF",
-    "floor_gap": "#A65628",
-    "strong_weak": "#999999",
-    "shannon": "#377EB8",
+    "median_one": "#377EB8",
 }
 HEURISTICS = {name: (label, COLORS[name]) for name, (label, _) in SCORERS.items()}
 HIGHLIGHT_ALPHA = "99"  # hex alpha on the highlight background, about 60%
@@ -91,7 +86,7 @@ def tooltip(row: dict, heuristics: list[str], models: list[str]) -> str:
     return "\n".join(
         [", ".join(HEURISTICS[heuristic][0] for heuristic in heuristics)]
         + [f"{short_name(model)}: {float(row[model]):.1f} bits" for model in models]
-        + [f"Earlier sentences save (median): {float(row['context_gain']):.1f} bits"]
+        + [f"Got it (top guess): {row['got'] or 'none'}"]
     )
 
 
