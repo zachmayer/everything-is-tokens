@@ -1,34 +1,32 @@
 # blackbox-bpb
 
-Estimate closed models' pretraining loss (bits per byte) from black-box API calls, calibrated well enough to trust.
+Log loss of open models on fresh documents, scored with vLLM on Modal.
 
-Starting point: the [Anpaure Pretraining Index](https://github.com/anpaure/pretraining-index) (ANPI). Models rank one real text continuation against seven decoys; ranking skill is mapped to log-BPB through models whose loss is known.
+## Monthly run
 
-## To-do
+1. Replace `documents/` with this month's documents: one `<doc_id>.json` each, with the `text` to score (other fields, like `title` and `url`, are for you). Every document must postdate every model's training data.
+2. Edit `models.txt`: one Hugging Face model per line, each small enough for one H100.
+3. Run `make`. Pairs already in `scores/` are skipped; the rest run on Modal, one container per model.
 
-- Decide on v2 (new API runs): multi-family decoys, own log-prob anchors, pre-registered analysis.
+## Outputs
 
-## Step 0: refit ANPI v1 with a lab offset
+- `scores/<doc_id>/<model>.json`: every token's log-prob, rank and the model's top guess, plus the model revision and Modal cost.
+- `results/pairs.csv`: bits per byte for each (document, model).
+- `results/models.csv`: the table below.
+- `results/targets.csv`: each document's words for the closed-model test, the highest median surprisal across models among words at least one model's top guess got.
 
-No API calls. Uses ANPI's archived rankings at a pinned commit.
+## Metric
 
-1. Each model's AUC (share of decoys ranked below the real text) and d′, with a bootstrap over source URLs.
-2. Parity: AUCs, item counts, both of ANPI's fitted rulers and its leave-one-lab-out error must match upstream, or the run stops.
-3. Refit the open-model ruler, `log(BPB) ~ -d′`, with a random intercept per lab. Its SD is how far a whole lab sits off the line.
-4. For the 11 models in Elie Bakouch's chart: the probability each is ahead of each other, from sampling alone and with the lab offset.
-5. Repeat without the code items, which have a length shortcut.
+Bits per byte: a model's surprisal summed over every token of a document (teacher-forced, in bits), divided by the document's UTF-8 bytes, then averaged over documents. Lower is better. Dividing by bytes, not tokens, makes models with different tokenizers comparable.
 
-```bash
-make setup   # pinned R packages (renv)
-make step0   # fetches upstream data, writes results/step0/summary.md
-make check   # lint + tests
-make refresh # when ANPI updates: re-pin upstream to its latest main and rerun
-```
+## Results
 
-`results/step0/all/all_models.png` is the chart kept in the wiki's Black-Box Perplexity Experiment note. After `make refresh`, commit the new pin and replace the wiki attachment with the new PNG.
-
-Reading the interval plot: each interval includes its lab's unknown offset, which two models from the same lab share. So same-lab gaps (Fable 5.2 vs Fable 5) are surer than the overlapping intervals suggest; use `chart_pairs.csv` for those.
-
-## Pilot: one document, open models (vLLM on Modal)
-
-`make pilot DOC=<doc_id>` scores one ANPI corpus document with up to 5 open models on Modal H100s. One teacher-forced pass per model gives the log-prob of every real token; tokens roll up to whitespace words so models with different tokenizers compare. Outputs land in `pilot/results/<doc_id>/`: `tokens.csv`, `words.csv`, `models.csv` (bits per byte), `selection.csv` (hard-but-knowable words: the median surprisal across models, among words at least one model's top guess got), and `highlights.html`.
+<!-- results:start -->
+| Rank | Model | Bits per byte | Documents | Modal cost |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | google/gemma-4-31B | 0.560 | 5 | $0.17 |
+| 2 | marin-community/marin-32b-base | 0.609 | 5 | $0.13 |
+| 3 | Qwen/Qwen3.8-27B | 0.624 | 5 | $0.17 |
+| 4 | allenai/Olmo-3-1125-32B | 0.631 | 5 | $0.08 |
+| 5 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 | 0.636 | 5 | $0.26 |
+<!-- results:end -->

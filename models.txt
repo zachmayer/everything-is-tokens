@@ -1,0 +1,7 @@
+# One Hugging Face model per line; each must fit one H100 in bf16.
+# Add trust_remote_code after a model whose architecture vLLM can't load without the repo's own code.
+allenai/Olmo-3-1125-32B
+google/gemma-4-31B
+marin-community/marin-32b-base
+nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 trust_remote_code
+Qwen/Qwen3.8-27B

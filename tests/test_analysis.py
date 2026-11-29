@@ -1,0 +1,92 @@
+import math
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from blackbox_bpb.analysis import bits, bits_per_byte, targets, word_scores, word_spans
+from blackbox_bpb.remote import TokenScores
+
+WORD = st.text(alphabet=st.characters(categories=["L", "N", "P"]), min_size=1, max_size=8)
+GAP = st.sampled_from([" ", "  ", "\n", " \n "])
+
+
+@st.composite
+def tokenized(draw: st.DrawFn) -> tuple[str, TokenScores, list[int]]:
+    """A text, its tokens as a BPE-style tokenizer cuts them (a leading space joins the word, any other
+    whitespace is its own token, words split at random points), and each token's word index."""
+    words = draw(st.lists(WORD, min_size=1, max_size=12))
+    text, starts, ends, owners = "", [], [], []
+    for index, word in enumerate(words):
+        gap = draw(GAP) if index else ""
+        if gap.endswith(" ") and gap != " ":
+            starts.append(len(text))
+            ends.append(len(text) + len(gap) - 1)
+            owners.append(index)
+            text += gap[:-1]
+            gap = " "
+        elif gap and gap != " ":
+            starts.append(len(text))
+            ends.append(len(text) + len(gap))
+            owners.append(index)
+            text += gap
+            gap = ""
+        cuts = sorted(draw(st.sets(st.integers(1, len(word) - 1), max_size=3))) if len(word) > 1 else []
+        pieces = [word[a:b] for a, b in zip([0, *cuts], [*cuts, len(word)], strict=True)]
+        pieces[0] = gap + pieces[0]
+        for piece in pieces:
+            starts.append(len(text))
+            ends.append(len(text) + len(piece))
+            owners.append(index)
+            text += piece
+    n = len(starts)
+    logprobs = draw(st.lists(st.floats(-20, 0), min_size=n, max_size=n))
+    ranks = draw(st.lists(st.integers(1, 3), min_size=n, max_size=n))
+    scores = TokenScores(char_start=starts, char_end=ends, logprob=logprobs, rank=ranks, top_token=[""] * n)
+    return text, scores, owners
+
+
+@given(tokenized())
+def test_every_word_gets_its_own_tokens(case: tuple[str, TokenScores, list[int]]) -> None:
+    text, scores, owners = case
+    words = word_scores(text, scores)
+    assert sorted(words) == list(range(len(word_spans(text))))
+    for index, word in words.items():
+        mine = [i for i, owner in enumerate(owners) if owner == index]
+        assert math.isclose(word.bits, bits([scores["logprob"][i] for i in mine]), abs_tol=1e-9)
+        assert word.got == all(scores["rank"][i] == 1 for i in mine)
+
+
+@given(tokenized())
+def test_word_bits_add_up_to_the_document(case: tuple[str, TokenScores, list[int]]) -> None:
+    text, scores, _ = case
+    total = sum(word.bits for word in word_scores(text, scores).values())
+    assert math.isclose(total, bits(scores["logprob"]), abs_tol=1e-6)
+
+
+def one_token_per_word(text: str, logprobs: list[float], ranks: list[int]) -> TokenScores:
+    spans = word_spans(text)
+    return TokenScores(
+        char_start=[start for start, _ in spans],
+        char_end=[end for _, end in spans],
+        logprob=logprobs,
+        rank=ranks,
+        top_token=[""] * len(spans),
+    )
+
+
+def test_bits_per_byte_divides_by_utf8_bytes() -> None:
+    scores = one_token_per_word("héllo", [-math.log(2) * 3], [1])
+    assert math.isclose(bits_per_byte("héllo", scores), 3 / 6)
+
+
+def test_targets_rank_by_median_among_words_some_model_got() -> None:
+    text = "alpha beta gamma"
+    by_model = {
+        "a": one_token_per_word(text, [-1.0, -9.0, -20.0], [1, 1, 2]),
+        "b": one_token_per_word(text, [-1.0, -8.0, -20.0], [1, 2, 2]),
+        "c": one_token_per_word(text, [-1.0, -7.0, -20.0], [1, 2, 2]),
+    }
+    picked = targets(text, by_model, count=5)
+    assert [target.word for target in picked] == ["beta", "alpha"]  # nobody got gamma
+    assert picked[0].got_by == ["a"]
+    assert math.isclose(picked[0].median_bits, 8 / math.log(2))
