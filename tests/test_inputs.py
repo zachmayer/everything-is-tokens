@@ -14,6 +14,11 @@ def test_parse_models_reads_names_flags_and_comments() -> None:
     ]
 
 
+def test_parse_models_rejects_a_model_listed_twice() -> None:
+    with pytest.raises(ValueError, match="listed twice"):
+        parse_models("org/a\norg/a trust_remote_code\n")
+
+
 def test_parse_models_rejects_unknown_flags() -> None:
     with pytest.raises(ValueError, match="Unknown flag"):
         parse_models("org/a trust_me\n")

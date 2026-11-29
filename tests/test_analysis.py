@@ -11,23 +11,25 @@ GAP = st.sampled_from([" ", "  ", "\n", " \n "])
 
 
 @st.composite
-def tokenized(draw: st.DrawFn) -> tuple[str, TokenScores, list[int]]:
+def tokenized(draw: st.DrawFn) -> tuple[str, TokenScores, list[int | None]]:
     """A text, its tokens as a BPE-style tokenizer cuts them (a leading space joins the word, any other
-    whitespace is its own token, words split at random points), and each token's word index."""
+    whitespace is its own token, words split at random points), and each token's word index (None for
+    whitespace-only tokens)."""
     words = draw(st.lists(WORD, min_size=1, max_size=12))
-    text, starts, ends, owners = "", [], [], []
+    text, starts, ends = "", [], []
+    owners: list[int | None] = []
     for index, word in enumerate(words):
         gap = draw(GAP) if index else ""
         if gap.endswith(" ") and gap != " ":
             starts.append(len(text))
             ends.append(len(text) + len(gap) - 1)
-            owners.append(index)
+            owners.append(None)
             text += gap[:-1]
             gap = " "
         elif gap and gap != " ":
             starts.append(len(text))
             ends.append(len(text) + len(gap))
-            owners.append(index)
+            owners.append(None)
             text += gap
             gap = ""
         cuts = sorted(draw(st.sets(st.integers(1, len(word) - 1), max_size=3))) if len(word) > 1 else []
@@ -46,7 +48,7 @@ def tokenized(draw: st.DrawFn) -> tuple[str, TokenScores, list[int]]:
 
 
 @given(tokenized())
-def test_every_word_gets_its_own_tokens(case: tuple[str, TokenScores, list[int]]) -> None:
+def test_every_word_gets_its_own_tokens(case: tuple[str, TokenScores, list[int | None]]) -> None:
     text, scores, owners = case
     words = word_scores(text, scores)
     assert sorted(words) == list(range(len(word_spans(text))))
@@ -57,10 +59,26 @@ def test_every_word_gets_its_own_tokens(case: tuple[str, TokenScores, list[int]]
 
 
 @given(tokenized())
-def test_word_bits_add_up_to_the_document(case: tuple[str, TokenScores, list[int]]) -> None:
-    text, scores, _ = case
-    total = sum(word.bits for word in word_scores(text, scores).values())
-    assert math.isclose(total, bits(scores["logprob"]), abs_tol=1e-6)
+def test_word_bits_plus_whitespace_bits_add_up_to_the_document(
+    case: tuple[str, TokenScores, list[int | None]],
+) -> None:
+    text, scores, owners = case
+    words = sum(word.bits for word in word_scores(text, scores).values())
+    layout = bits(
+        [logprob for logprob, owner in zip(scores["logprob"], owners, strict=True) if owner is None]
+    )
+    assert math.isclose(words + layout, bits(scores["logprob"]), abs_tol=1e-6)
+
+
+def test_a_token_spanning_two_words_leaves_both_out() -> None:
+    scores = TokenScores(
+        char_start=[0, 5, 9],
+        char_end=[5, 8, 13],
+        logprob=[-1.0, -1.0, -1.0],
+        rank=[1, 1, 1],
+        top_token=[""] * 3,
+    )
+    assert sorted(word_scores("New York City", scores)) == [2]
 
 
 def one_token_per_word(text: str, logprobs: list[float], ranks: list[int]) -> TokenScores:

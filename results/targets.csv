@@ -1,16 +1,16 @@
 doc_id,rank,word_index,char_start,word,median_bits,got_by
-code_golang_go_5e9534e6_3e6738,1,98,698,p.Link;,10.639644867864671,google/gemma-4-31B
-code_golang_go_5e9534e6_3e6738,2,125,872,dwarf.Range{Start:,10.031473451838297,Qwen/Qwen3.8-27B
-code_golang_go_5e9534e6_3e6738,3,2,56,```,5.219376977093986,Qwen/Qwen3.8-27B
+code_golang_go_5e9534e6_3e6738,1,98,698,p.Link;,10.84933643475566,google/gemma-4-31B
+code_golang_go_5e9534e6_3e6738,2,125,872,dwarf.Range{Start:,9.158173453598442,Qwen/Qwen3.8-27B
+code_golang_go_5e9534e6_3e6738,3,39,292,such,5.0351064882945,google/gemma-4-31B
 news_hansard_CEF6E291-CDDD-40,1,4,24,People,11.524895896173705,google/gemma-4-31B
 news_hansard_CEF6E291-CDDD-40,2,162,896,card,11.26070853066912,google/gemma-4-31B
 news_hansard_CEF6E291-CDDD-40,3,413,2540,Animal,9.361748332555349,google/gemma-4-31B
 papers_arxiv_ab7a186f705f,1,181,1207,replacing,5.946429484535058,google/gemma-4-31B Qwen/Qwen3.8-27B
-papers_arxiv_ab7a186f705f,2,92,646,measured,4.906678099797396,Qwen/Qwen3.8-27B
-papers_arxiv_ab7a186f705f,3,101,693,total,4.762935688136864,marin-community/marin-32b-base
-papers_arxiv_e8dbd2bb1844,1,132,956,threshold-free,6.463012281519625,google/gemma-4-31B nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
-papers_arxiv_e8dbd2bb1844,2,150,1113,detection,5.1769749769912305,marin-community/marin-32b-base
-papers_arxiv_e8dbd2bb1844,3,148,1102,the,4.598842913365037,Qwen/Qwen3.8-27B
+papers_arxiv_ab7a186f705f,2,92,646,measured,5.22372330114876,Qwen/Qwen3.8-27B
+papers_arxiv_ab7a186f705f,3,101,693,total,4.777723444388652,marin-community/marin-32b-base
+papers_arxiv_e8dbd2bb1844,1,132,956,threshold-free,6.424994933417726,google/gemma-4-31B nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+papers_arxiv_e8dbd2bb1844,2,150,1113,detection,5.164599449400445,marin-community/marin-32b-base
+papers_arxiv_e8dbd2bb1844,3,148,1102,the,4.611693801002809,Qwen/Qwen3.8-27B
 reference_wiki_7c15ca8705b4,1,165,1127,Riley,9.345761513261747,nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
 reference_wiki_7c15ca8705b4,2,53,338,other,5.029680091694477,Qwen/Qwen3.8-27B
-reference_wiki_7c15ca8705b4,3,27,174,"7,",4.622483961614808,Qwen/Qwen3.8-27B
+reference_wiki_7c15ca8705b4,3,27,174,"7,",4.948172797363838,Qwen/Qwen3.8-27B

@@ -53,6 +53,9 @@ def parse_models(text: str) -> list[Model]:
         if unknown:
             msg = f"Unknown flag {sorted(unknown)} for {name}; allowed: {sorted(MODEL_FLAGS)}"
             raise ValueError(msg)
+        if name in {model.name for model in models}:
+            msg = f"{name} is listed twice"
+            raise ValueError(msg)
         models.append(Model(name, "trust_remote_code" in flags))
     return models
 

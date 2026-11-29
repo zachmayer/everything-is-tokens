@@ -25,6 +25,9 @@ from blackbox_bpb.inputs import (
 from blackbox_bpb.remote import JobResult, TokenScores
 
 TARGETS_PER_DOCUMENT = 3
+PAIR_COLUMNS = ["doc_id", "model", "bits_per_byte", "seconds"]
+MODEL_COLUMNS = ["model", "bits_per_byte", "documents", "load_seconds", "scoring_seconds", "usd"]
+TARGET_COLUMNS = ["doc_id", "rank", "word_index", "char_start", "word", "median_bits", "got_by"]
 README = Path("README.md")
 TABLE_START, TABLE_END = "<!-- results:start -->", "<!-- results:end -->"
 
@@ -66,9 +69,9 @@ def score() -> None:
 
 
 def write_scores(model: Model, documents: list[Document], result: JobResult) -> None:
-    """One JSON per pair; the call's cost is split across its documents by token count."""
-    total_tokens = sum(len(text["logprob"]) for text in result["texts"])
-    for document, text in zip(documents, result["texts"], strict=True):
+    """One JSON per pair, written whole or not at all. seconds is the document's own scoring time; the
+    call's model load is recorded beside it, not split across documents."""
+    for document, text, seconds in zip(documents, result["texts"], result["text_seconds"], strict=True):
         path = score_path(document.doc_id, model.name)
         path.parent.mkdir(parents=True, exist_ok=True)
         record = {
@@ -76,14 +79,16 @@ def write_scores(model: Model, documents: list[Document], result: JobResult) -> 
             "text_sha256": document.sha256,
             "model": model.name,
             "model_revision": result["model_revision"],
+            "boundary_token": result["boundary_token"],
             "vllm_version": result["vllm_version"],
             "gpu": result["gpu"],
-            "call_seconds": result["seconds"],
-            "call_usd": result["usd"],
-            "usd": result["usd"] * len(text["logprob"]) / total_tokens,
+            "seconds": seconds,
+            "call_load_seconds": result["load_seconds"],
             **text,
         }
-        path.write_text(json.dumps(record) + "\n")
+        partial = path.with_suffix(".partial")
+        partial.write_text(json.dumps(record) + "\n")
+        partial.replace(path)
 
 
 def load_record(doc_id: str, model_name: str) -> dict:
@@ -104,6 +109,12 @@ def build_results(
     documents: list[Document], models: list[Model], records: dict[tuple[str, str], dict]
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Rows per pair, per model (best first) and per target word; records maps (doc_id, model) to its JSON."""
+    for model in models:
+        for field in ("model_revision", "vllm_version"):
+            values = {records[(doc.doc_id, model.name)][field] for doc in documents}
+            if len(values) > 1:
+                msg = f"{model.name} was scored with more than one {field} ({sorted(values)}); rescore it"
+                raise ValueError(msg)
     pairs, target_rows = [], []
     for doc in documents:
         by_model = {model.name: token_scores(records[(doc.doc_id, model.name)]) for model in models}
@@ -112,7 +123,7 @@ def build_results(
                 "doc_id": doc.doc_id,
                 "model": model.name,
                 "bits_per_byte": bits_per_byte(doc.text, by_model[model.name]),
-                "usd": records[(doc.doc_id, model.name)]["usd"],
+                "seconds": records[(doc.doc_id, model.name)]["seconds"],
             }
             for model in models
         ]
@@ -123,12 +134,16 @@ def build_results(
     model_rows = []
     for model in models:
         mine = [pair for pair in pairs if pair["model"] == model.name]
+        load = statistics.median(records[(doc.doc_id, model.name)]["call_load_seconds"] for doc in documents)
+        scoring = sum(pair["seconds"] for pair in mine)
         model_rows.append(
             {
                 "model": model.name,
                 "bits_per_byte": statistics.fmean(pair["bits_per_byte"] for pair in mine),
                 "documents": len(mine),
-                "usd": sum(pair["usd"] for pair in mine),
+                "load_seconds": load,
+                "scoring_seconds": scoring,
+                "usd": (load + scoring) * remote.GPU_USD_PER_HOUR / 3600,
             }
         )
     return pairs, sorted(model_rows, key=lambda row: row["bits_per_byte"]), target_rows
@@ -152,23 +167,23 @@ def report() -> None:
     }
     pairs, model_rows, target_rows = build_results(documents, models, records)
     RESULTS.mkdir(exist_ok=True)
-    write_csv(RESULTS / "pairs.csv", pairs)
-    write_csv(RESULTS / "models.csv", model_rows)
-    write_csv(RESULTS / "targets.csv", target_rows)
+    write_csv(RESULTS / "pairs.csv", pairs, PAIR_COLUMNS)
+    write_csv(RESULTS / "models.csv", model_rows, MODEL_COLUMNS)
+    write_csv(RESULTS / "targets.csv", target_rows, TARGET_COLUMNS)
     README.write_text(replace_table(README.read_text(), markdown_table(model_rows)))
     click.echo(f"{len(models)} models x {len(documents)} documents: results/ and README.md updated.")
 
 
-def write_csv(path: Path, rows: list[dict]) -> None:
+def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
     with path.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
         writer.writerows(rows)
 
 
 def markdown_table(model_rows: list[dict]) -> str:
     lines = [
-        "| Rank | Model | Bits per byte | Documents | Modal cost |",
+        "| Rank | Model | Bits per byte | Documents | Cost of a full run |",
         "| ---: | --- | ---: | ---: | ---: |",
     ]
     lines += [

@@ -24,17 +24,6 @@ def word_spans(text: str) -> list[tuple[int, int]]:
     return [match.span() for match in re.finditer(r"\S+", text)]
 
 
-def word_of_token(text: str, spans: list[tuple[int, int]], start: int, end: int) -> int:
-    """The word holding the token's first non-space character; whitespace-only goes to the next word."""
-    piece = text[start:end]
-    leading = len(piece) - len(piece.lstrip())
-    anchor = start + leading if leading < len(piece) else end
-    index = bisect.bisect_right([span[0] for span in spans], anchor) - 1
-    if index < 0 or anchor >= spans[index][1]:
-        index += 1
-    return min(index, len(spans) - 1)
-
-
 @dataclass(frozen=True)
 class WordScore:
     bits: float
@@ -42,17 +31,34 @@ class WordScore:
 
 
 def word_scores(text: str, scores: TokenScores) -> dict[int, WordScore]:
-    """Per word index: summed bits, and whether the model got it. Words with no token are absent."""
+    """Per word index: its tokens' summed bits, and whether the model got it.
+
+    Whitespace-only tokens belong to no word: tokenizers split layout differently. A word that shares
+    a token with another word is left out, since no model can be said to have got it alone.
+    """
     spans = word_spans(text)
+    starts = [start for start, _ in spans]
     logprobs: dict[int, list[float]] = {}
     got: dict[int, bool] = {}
+    shared: set[int] = set()
     for start, end, logprob, rank in zip(
         scores["char_start"], scores["char_end"], scores["logprob"], scores["rank"], strict=True
     ):
-        index = word_of_token(text, spans, start, end)
-        logprobs.setdefault(index, []).append(logprob)
-        got[index] = got.get(index, True) and rank == 1
-    return {index: WordScore(bits(values), got[index]) for index, values in logprobs.items()}
+        piece = text[start:end]
+        if not piece.strip():
+            continue
+        first = bisect.bisect_right(starts, start + len(piece) - len(piece.lstrip())) - 1
+        last = bisect.bisect_right(starts, end - 1 - (len(piece) - len(piece.rstrip()))) - 1
+        if first != last:
+            shared.update(range(first, last + 1))
+            continue
+        logprobs.setdefault(first, []).append(logprob)
+        got[first] = got.get(first, True) and rank == 1
+    return {
+        index: WordScore(bits(values), got[index])
+        for index, values in logprobs.items()
+        if index not in shared
+    }
 
 
 @dataclass(frozen=True)
