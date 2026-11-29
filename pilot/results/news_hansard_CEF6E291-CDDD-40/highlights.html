@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hard-word heuristics</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --rule: #e5e5ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161618; --fg: #ececf0; --muted: #a1a1a8; --rule: #2c2c30; }
+  }
+  body { background: var(--bg); color: var(--fg); margin: 0;
+         font: 17px/1.75 Georgia, "Times New Roman", serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font: 600 22px/1.3 -apple-system, system-ui, sans-serif; margin: 0 0 4px; }
+  .meta, .legend, table { font: 14px/1.5 -apple-system, system-ui, sans-serif; color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0 24px; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+            vertical-align: -1px; margin-right: 6px; }
+  .doc { border-top: 1px solid var(--rule); padding-top: 20px; }
+  .hit { border-radius: 4px; padding: 1px 2px; cursor: help; }
+  table { border-collapse: collapse; width: 100%; margin-top: 32px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td:first-child { color: var(--fg); }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+<h1>Representation of the People Bill</h1>
+<div class="meta"><a href="https://hansard.parliament.uk/search/Contributions?searchTerm=CEF6E291-CDDD-40AE-BCF7-CF1FE217254B">https://hansard.parliament.uk/search/Contributions?searchTerm=CEF6E291-CDDD-40AE-BCF7-CF1FE217254B</a>, 2026-11-24 &middot; highlighted: each heuristic's top word (ties all shown), in bits
+summed over the word's tokens; a word several heuristics chose is split between their colors. The opening
+word is excluded. Hover a word for every model's bits.</div>
+<div class="legend"><span><span class="swatch" style="background:#FF7F00"></span>Spread (max - min across models)</span><span><span class="swatch" style="background:#FFD92F"></span>Max of the min (hard for every model)</span><span><span class="swatch" style="background:#4DAF4A"></span>Highest mean</span><span><span class="swatch" style="background:#984EA3"></span>Highest median</span><span><span class="swatch" style="background:#E41A1C"></span>Lab gap (panel: GPT-6.2 Astra)</span><span><span class="swatch" style="background:#F781BF"></span>Median with support (panel: GPT-6.2 Sol)</span><span><span class="swatch" style="background:#A65628"></span>Frontier floor gap (panel: Gemini 4 Carbon)</span><span><span class="swatch" style="background:#999999"></span>Strong-weak gap, proxy (panel: Claude Opus)</span><span><span class="swatch" style="background:#377EB8"></span>Final: max of the min, where earlier sentences help (&gt;= 2 bits)</span></div>
+<div class="doc">My Lords, I cannot resist arguing against Amendment 269, which I oppose in every sense of the word. As somebody who has worked in the City of London for much of my life, I have never been involved with the governance of the City of London, but I have worked there, I have seen it and I know how it operates. I just do not think that the noble Baroness, Lady Bennett of <span class="hit" style="background:linear-gradient(90deg, #E41A1C99 0% 50%, #A6562899 50% 100%)" title="Lab gap (panel: GPT-6.2 Astra), Frontier floor gap (panel: Gemini 4 Carbon)
+Qwen3.8-27B: 7.1 bits
+Olmo-3-1125-32B: 0.0 bits
+gemma-4-31B: 0.0 bits
+marin-32b-base: 0.0 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 7.4 bits
+Earlier sentences save (median): 0.3 bits">Manor</span> Castle, has a full appreciation that this is not a local authority like other local authorities; it is something utterly different. On national economic security, it serves as a police authority. It plays a national lead in tackling fraud, cyber crime and economic crime. This sort of work has to be done by somebody, and much of it is funded by the businesses in the City of London. For example, insurance fraud enforcement is funded largely by the insurance industry. The dedicated card and payment crime unit is paid for largely by the banks. Furthermore, through the business rate premium, businesses in the City make an additional contribution towards policing and security within the square mile, which <span class="hit" style="background:linear-gradient(90deg, #FFD92F99 0% 100%)" title="Max of the min (hard for every model)
+Qwen3.8-27B: 17.1 bits
+Olmo-3-1125-32B: 18.3 bits
+gemma-4-31B: 18.2 bits
+marin-32b-base: 17.6 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 19.1 bits
+Earlier sentences save (median): -0.9 bits">welcomes</span> millions of international workers and tourists annually. Does the Minister agree that these <span class="hit" style="background:linear-gradient(90deg, #4DAF4A99 0% 50%, #984EA399 50% 100%)" title="Highest mean, Highest median
+Qwen3.8-27B: 20.1 bits
+Olmo-3-1125-32B: 18.9 bits
+gemma-4-31B: 18.5 bits
+marin-32b-base: 19.2 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 16.4 bits
+Earlier sentences save (median): -3.9 bits">voting</span> businesses have a legitimate interest in the governance of the institution to which they make such a <span class="hit" style="background:linear-gradient(90deg, #377EB899 0% 100%)" title="Final: max of the min, where earlier sentences help (&gt;= 2 bits)
+Qwen3.8-27B: 17.8 bits
+Olmo-3-1125-32B: 15.4 bits
+gemma-4-31B: 15.2 bits
+marin-32b-base: 16.9 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 15.1 bits
+Earlier sentences save (median): 4.8 bits">nationally</span> significant and valuable contribution, and that the national economic security of the United Kingdom is good enough reason alone to protect and maintain the status quo? Secondly, noble Lords should understand that, on international trade and investment, the City today continues to be the driver and engine of economic growth nationally, especially when it comes to attracting inward investment and championing British commercial interest. Each year, the City generates over £113 billion of economic output. The <span class="hit" style="background:linear-gradient(90deg, #FF7F0099 0% 100%)" title="Spread (max - min across models)
+Qwen3.8-27B: 13.4 bits
+Olmo-3-1125-32B: 12.9 bits
+gemma-4-31B: 7.7 bits
+marin-32b-base: 23.7 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 15.1 bits
+Earlier sentences save (median): 10.3 bits">corporation’s</span> close relationship with the businesses of the square mile is central to the work. I put it to your Lordships that, however well intended this amendment, to vote in favour of it would be to significantly undermine our national economic and growth interests. It is also worth highlighting that the corporation collects £1.6 billion in business rates, the vast majority of which is passed to the Treasury for redistribution under the national funding arrangements. The success of businesses in the City therefore makes a significant contribution to public services right across the country. In addition, the corporation pays for the London Port Health Authority, the Heathrow <span class="hit" style="background:linear-gradient(90deg, #F781BF99 0% 50%, #99999999 50% 100%)" title="Median with support (panel: GPT-6.2 Sol), Strong-weak gap, proxy (panel: Claude Opus)
+Qwen3.8-27B: 9.2 bits
+Olmo-3-1125-32B: 9.8 bits
+gemma-4-31B: 0.9 bits
+marin-32b-base: 3.7 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 9.4 bits
+Earlier sentences save (median): 0.7 bits">Animal</span> Reception Centre and the Central Criminal Court—the Old Bailey. These massive institutions are funded by an organisation that is not like any other local authority. The amendment also fails to grasp the fact that this exceptional institution has an exceptional and significant national responsibility, and that needs to be recognised.</div>
+<table>
+<tr><th>Heuristic</th><th>Top word</th><th class="num">Score</th></tr>
+<tr><td><span class="swatch" style="background:#FF7F00"></span>Spread (max - min across models)</td><td>corporation’s</td><td class="num">16.01</td></tr>
+<tr><td><span class="swatch" style="background:#FFD92F"></span>Max of the min (hard for every model)</td><td>welcomes</td><td class="num">17.06</td></tr>
+<tr><td><span class="swatch" style="background:#4DAF4A"></span>Highest mean</td><td>voting</td><td class="num">18.62</td></tr>
+<tr><td><span class="swatch" style="background:#984EA3"></span>Highest median</td><td>voting</td><td class="num">18.88</td></tr>
+<tr><td><span class="swatch" style="background:#E41A1C"></span>Lab gap (panel: GPT-6.2 Astra)</td><td>Manor</td><td class="num">7.07</td></tr>
+<tr><td><span class="swatch" style="background:#F781BF"></span>Median with support (panel: GPT-6.2 Sol)</td><td>Animal</td><td class="num">9.21</td></tr>
+<tr><td><span class="swatch" style="background:#A65628"></span>Frontier floor gap (panel: Gemini 4 Carbon)</td><td>Manor</td><td class="num">7.07</td></tr>
+<tr><td><span class="swatch" style="background:#999999"></span>Strong-weak gap, proxy (panel: Claude Opus)</td><td>Animal</td><td class="num">5.54</td></tr>
+<tr><td><span class="swatch" style="background:#377EB8"></span>Final: max of the min, where earlier sentences help (&gt;= 2 bits)</td><td>nationally</td><td class="num">15.11</td></tr>
+</table>
+</main>
+</body>
+</html>

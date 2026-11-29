@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hard-word heuristics</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --rule: #e5e5ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161618; --fg: #ececf0; --muted: #a1a1a8; --rule: #2c2c30; }
+  }
+  body { background: var(--bg); color: var(--fg); margin: 0;
+         font: 17px/1.75 Georgia, "Times New Roman", serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font: 600 22px/1.3 -apple-system, system-ui, sans-serif; margin: 0 0 4px; }
+  .meta, .legend, table { font: 14px/1.5 -apple-system, system-ui, sans-serif; color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0 24px; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+            vertical-align: -1px; margin-right: 6px; }
+  .doc { border-top: 1px solid var(--rule); padding-top: 20px; }
+  .hit { border-radius: 4px; padding: 1px 2px; cursor: help; }
+  table { border-collapse: collapse; width: 100%; margin-top: 32px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td:first-child { color: var(--fg); }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+<h1>ClusterVAD: Threshold-Free Unsupervised Voice Activity Detection with Pre-Trained Neural Representations</h1>
+<div class="meta"><a href="http://arxiv.org/abs/2611.33059v1">http://arxiv.org/abs/2611.33059v1</a>, 2026-11-24 &middot; highlighted: each heuristic's top word (ties all shown), in bits
+summed over the word's tokens; a word several heuristics chose is split between their colors. The opening
+word is excluded. Hover a word for every model's bits.</div>
+<div class="legend"><span><span class="swatch" style="background:#FF7F00"></span>Spread (max - min across models)</span><span><span class="swatch" style="background:#FFD92F"></span>Max of the min (hard for every model)</span><span><span class="swatch" style="background:#4DAF4A"></span>Highest mean</span><span><span class="swatch" style="background:#984EA3"></span>Highest median</span><span><span class="swatch" style="background:#E41A1C"></span>Lab gap (panel: GPT-6.2 Astra)</span><span><span class="swatch" style="background:#F781BF"></span>Median with support (panel: GPT-6.2 Sol)</span><span><span class="swatch" style="background:#A65628"></span>Frontier floor gap (panel: Gemini 4 Carbon)</span><span><span class="swatch" style="background:#999999"></span>Strong-weak gap, proxy (panel: Claude Opus)</span><span><span class="swatch" style="background:#377EB8"></span>Final: max of the min, where earlier sentences help (&gt;= 2 bits)</span></div>
+<div class="doc">ClusterVAD: Threshold-Free Unsupervised Voice Activity Detection with Pre-Trained Neural Representations. Voice <span class="hit" style="background:linear-gradient(90deg, #A6562899 0% 100%)" title="Frontier floor gap (panel: Gemini 4 Carbon)
+Qwen3.8-27B: 3.4 bits
+Olmo-3-1125-32B: 0.9 bits
+gemma-4-31B: 0.5 bits
+marin-32b-base: 0.8 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 4.2 bits
+Earlier sentences save (median): 9.9 bits">activity</span> detection (VAD) is one of the first steps in speech processing pipelines, from transcription and <span class="hit" style="background:linear-gradient(90deg, #F781BF99 0% 100%)" title="Median with support (panel: GPT-6.2 Sol)
+Qwen3.8-27B: 2.8 bits
+Olmo-3-1125-32B: 5.0 bits
+gemma-4-31B: 5.0 bits
+marin-32b-base: 3.2 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 5.8 bits
+Earlier sentences save (median): 0.9 bits">diarization</span> to speech language models. Supervised detectors need labelled data and inherit the domain and annotation conventions of their training corpora. Existing unsupervised detectors rely on hand-crafted acoustic features which cannot benefit from data and <span class="hit" style="background:linear-gradient(90deg, #FF7F0099 0% 100%)" title="Spread (max - min across models)
+Qwen3.8-27B: 24.8 bits
+Olmo-3-1125-32B: 19.7 bits
+gemma-4-31B: 16.4 bits
+marin-32b-base: 13.0 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 14.2 bits
+Earlier sentences save (median): -7.2 bits">degrade</span> in <span class="hit" style="background:linear-gradient(90deg, #377EB899 0% 100%)" title="Final: max of the min, where earlier sentences help (&gt;= 2 bits)
+Qwen3.8-27B: 13.0 bits
+Olmo-3-1125-32B: 12.7 bits
+gemma-4-31B: 12.4 bits
+marin-32b-base: 10.9 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 12.7 bits
+Earlier sentences save (median): 2.8 bits">far-field,</span> noisy or atypical speech. We propose ClusterVAD, an unsupervised VAD built on frozen speech <span class="hit" style="background:linear-gradient(90deg, #99999999 0% 100%)" title="Strong-weak gap, proxy (panel: Claude Opus)
+Qwen3.8-27B: 2.8 bits
+Olmo-3-1125-32B: 12.9 bits
+gemma-4-31B: 5.3 bits
+marin-32b-base: 11.6 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 12.8 bits
+Earlier sentences save (median): -1.2 bits">foundation</span> model representations. Fitted once on a small set of untranscribed speech, it clusters the representations and labels each cluster as speech or non-speech with <span class="hit" style="background:linear-gradient(90deg, #FFD92F99 0% 100%)" title="Max of the min (hard for every model)
+Qwen3.8-27B: 24.8 bits
+Olmo-3-1125-32B: 29.0 bits
+gemma-4-31B: 30.1 bits
+marin-32b-base: 30.2 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 28.6 bits
+Earlier sentences save (median): -1.2 bits">sonority,</span> an acoustic measure. At inference, a frame-level speech probability is computed from the cluster assignments, and a two-state hidden Markov model fitted to each recording enables threshold-free detection. Across benchmarks covering meetings, far-field and noisy recordings, Mandarin and dysarthric speech, ClusterVAD obtains the lowest detection error on <span class="hit" style="background:linear-gradient(90deg, #4DAF4A99 0% 50%, #984EA399 50% 100%)" title="Highest mean, Highest median
+Qwen3.8-27B: 34.2 bits
+Olmo-3-1125-32B: 31.9 bits
+gemma-4-31B: 24.1 bits
+marin-32b-base: 26.1 bits
+NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16: 30.6 bits
+Earlier sentences save (median): -0.6 bits">pause-level</span> references and is competitive on speaker turn-level references. These results indicate that speech foundation models inherently capture the distinction between speech and non-speech, which can be leveraged without training a detector.</div>
+<table>
+<tr><th>Heuristic</th><th>Top word</th><th class="num">Score</th></tr>
+<tr><td><span class="swatch" style="background:#FF7F00"></span>Spread (max - min across models)</td><td>degrade</td><td class="num">11.84</td></tr>
+<tr><td><span class="swatch" style="background:#FFD92F"></span>Max of the min (hard for every model)</td><td>sonority,</td><td class="num">24.77</td></tr>
+<tr><td><span class="swatch" style="background:#4DAF4A"></span>Highest mean</td><td>pause-level</td><td class="num">29.37</td></tr>
+<tr><td><span class="swatch" style="background:#984EA3"></span>Highest median</td><td>pause-level</td><td class="num">30.59</td></tr>
+<tr><td><span class="swatch" style="background:#E41A1C"></span>Lab gap (panel: GPT-6.2 Astra)</td><td>none qualified</td><td class="num"></td></tr>
+<tr><td><span class="swatch" style="background:#F781BF"></span>Median with support (panel: GPT-6.2 Sol)</td><td>diarization</td><td class="num">4.96</td></tr>
+<tr><td><span class="swatch" style="background:#A65628"></span>Frontier floor gap (panel: Gemini 4 Carbon)</td><td>activity</td><td class="num">2.61</td></tr>
+<tr><td><span class="swatch" style="background:#999999"></span>Strong-weak gap, proxy (panel: Claude Opus)</td><td>foundation</td><td class="num">6.25</td></tr>
+<tr><td><span class="swatch" style="background:#377EB8"></span>Final: max of the min, where earlier sentences help (&gt;= 2 bits)</td><td>far-field,</td><td class="num">10.92</td></tr>
+</table>
+</main>
+</body>
+</html>

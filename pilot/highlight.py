@@ -105,7 +105,7 @@ def main(result_dir: Path) -> None:
     ranked: dict[str, list[dict]] = {}
     for heuristic in HEURISTICS:
         scored = [row for row in table if row[heuristic] != ""]
-        best = max(float(row[heuristic]) for row in scored)
+        best = max((float(row[heuristic]) for row in scored), default=None)
         ranked[heuristic] = [row for row in scored if float(row[heuristic]) == best]
         for row in ranked[heuristic]:
             picks.setdefault(int(row["char_start"]), []).append(heuristic)
@@ -130,10 +130,15 @@ def main(result_dir: Path) -> None:
     )
     rows = "\n".join(
         f'<tr><td><span class="swatch" style="background:{HEURISTICS[heuristic][1]}"></span>'
-        f"{html.escape(HEURISTICS[heuristic][0])}</td>"
-        f'<td>{html.escape(row["word"])}</td><td class="num">{float(row[heuristic]):.2f}</td></tr>'
+        f"{html.escape(HEURISTICS[heuristic][0])}</td>{cells}</tr>"
         for heuristic, words in ranked.items()
-        for row in words
+        for cells in (
+            [
+                f'<td>{html.escape(row["word"])}</td><td class="num">{float(row[heuristic]):.2f}</td>'
+                for row in words
+            ]
+            or ['<td>none qualified</td><td class="num"></td>']
+        )
     )
     url = html.escape(doc["url"])
     source = f'<a href="{url}">{url}</a>, {html.escape(doc["published"][:10])}'

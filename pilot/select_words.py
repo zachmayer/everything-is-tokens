@@ -113,7 +113,7 @@ def main(result_dir: Path) -> None:
         sentence_bits[(row["model"], int(row["word_index"]))] = float(row["bits"])
         by_word[int(row["word_index"])]["piece_first"] = row["piece_first"] == "True"
     words = sorted(by_word.values(), key=lambda item: item["word_index"])
-    title_end = next(word["word_index"] for word in words if word["word"].endswith("."))
+    title_end = next((word["word_index"] for word in words if word["word"].endswith(".")), 0)
 
     table = []
     for word in words:
