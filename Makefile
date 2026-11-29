@@ -1,6 +1,7 @@
 .PHONY: all score report lint test check help
 
-all: score report ## Score new (document, model) pairs on Modal, then rebuild results/ and the README table
+all: score ## Score new (document, model) pairs on Modal, then rebuild results/ and the README table
+	$(MAKE) report
 
 help: ## List targets
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'

@@ -33,16 +33,18 @@ def word_scores(text: str, scores: TokenScores) -> dict[int, WordScore]:
     """Per word index: its tokens' summed nats, and whether the model got it.
 
     Whitespace-only tokens belong to no word: tokenizers split layout differently. A word that shares
-    a token with another word is left out, since no model can be said to have got it alone.
+    a token with another word is left out, since no model can be said to have got it alone. Getting
+    a word means writing it whole: every token was the model's top guess, and its top guess right
+    after was a break (whitespace), not a longer word ("cyber" then "crime" is "cybercrime").
     """
     spans = word_spans(text)
     starts = [start for start, _ in spans]
     logprobs: dict[int, list[float]] = {}
     got: dict[int, bool] = {}
+    last_token: dict[int, int] = {}
     shared: set[int] = set()
-    for start, end, logprob, rank in zip(
-        scores["char_start"], scores["char_end"], scores["logprob"], scores["rank"], strict=True
-    ):
+    tokens = zip(scores["char_start"], scores["char_end"], scores["logprob"], scores["rank"], strict=True)
+    for position, (start, end, logprob, rank) in enumerate(tokens):
         piece = text[start:end]
         if not piece.strip():
             continue
@@ -53,6 +55,11 @@ def word_scores(text: str, scores: TokenScores) -> dict[int, WordScore]:
             continue
         logprobs.setdefault(first, []).append(logprob)
         got[first] = got.get(first, True) and rank == 1
+        last_token[first] = position
+    for index, position in last_token.items():
+        following = position + 1
+        if following < len(scores["top_token"]) and not scores["top_token"][following][:1].isspace():
+            got[index] = False
     return {
         index: WordScore(nats(values), got[index])
         for index, values in logprobs.items()
@@ -70,12 +77,9 @@ class Target:
 
 
 def body_start(text: str) -> int:
-    """Where the text after a leading "# Title" line begins. The title is scored, as context, but its
-    words are never targets."""
-    if not text.startswith("# "):
-        return 0
-    newline = text.find("\n")
-    return len(text) if newline == -1 else newline + 1
+    """Where the body begins, after the "# Title" line. The title is scored, as context, but its words
+    are never targets."""
+    return text.index("\n") + 1
 
 
 def targets(text: str, by_model: Mapping[str, TokenScores], count: int) -> list[Target]:

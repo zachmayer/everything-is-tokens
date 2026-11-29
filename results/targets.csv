@@ -1,16 +1,16 @@
 doc_id,rank,word_index,char_start,word,median_nats,got_by
-code_golang_go_5e9534e6_3e6738,1,98,698,p.Link;,7.520186960697174,google/gemma-4-31B
-code_golang_go_5e9534e6_3e6738,2,125,872,dwarf.Range{Start:,6.347962108440697,Qwen/Qwen3.8-27B
-code_golang_go_5e9534e6_3e6738,3,39,292,such,3.49006986618042,google/gemma-4-31B
-news_hansard_CEF6E291-CDDD-40,1,162,896,card,7.805328369140625,google/gemma-4-31B
-news_hansard_CEF6E291-CDDD-40,2,413,2540,Animal,6.48906946182251,google/gemma-4-31B
-news_hansard_CEF6E291-CDDD-40,3,133,720,"somebody,",3.590531349182129,Qwen/Qwen3.8-27B
-papers_arxiv_ab7a186f705f,1,181,1207,replacing,4.121750831604004,google/gemma-4-31B Qwen/Qwen3.8-27B
-papers_arxiv_ab7a186f705f,2,92,646,measured,3.6208090782165527,Qwen/Qwen3.8-27B
-papers_arxiv_ab7a186f705f,3,101,693,total,3.3116655349731445,marin-community/marin-32b-base
-papers_arxiv_e8dbd2bb1844,1,132,956,threshold-free,4.45346712321043,google/gemma-4-31B nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
-papers_arxiv_e8dbd2bb1844,2,150,1113,detection,3.5798275470733643,marin-community/marin-32b-base
-papers_arxiv_e8dbd2bb1844,3,148,1102,the,3.196582555770874,Qwen/Qwen3.8-27B
+code_golang_go_5e9534e6_3e6738,1,98,698,p.Link;,8.660882234573364,google/gemma-4-31B
+code_golang_go_5e9534e6_3e6738,2,39,292,such,3.7046070098876953,google/gemma-4-31B
+code_golang_go_5e9534e6_3e6738,3,9,105,can,2.794830322265625,google/gemma-4-31B marin-community/marin-32b-base
+news_hansard_CEF6E291-CDDD-40,1,463,2870,recognised.,7.878720283508301,google/gemma-4-31B
+news_hansard_CEF6E291-CDDD-40,2,162,896,card,6.990392208099365,google/gemma-4-31B
+news_hansard_CEF6E291-CDDD-40,3,413,2540,Animal,5.748421669006348,google/gemma-4-31B
+papers_arxiv_ab7a186f705f,1,273,1786,energy.,4.648477241396904,Qwen/Qwen3.8-27B
+papers_arxiv_ab7a186f705f,2,42,281,narrow,4.46644401550293,nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+papers_arxiv_ab7a186f705f,3,181,1207,replacing,4.121750831604004,google/gemma-4-31B Qwen/Qwen3.8-27B
+papers_arxiv_e8dbd2bb1844,1,184,1369,detector.,6.003639221191406,google/gemma-4-31B
+papers_arxiv_e8dbd2bb1844,2,132,956,threshold-free,4.45346712321043,google/gemma-4-31B nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+papers_arxiv_e8dbd2bb1844,3,150,1113,detection,3.9967312812805176,marin-community/marin-32b-base
 reference_wiki_7c15ca8705b4,1,165,1127,Riley,6.477988243103027,nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
-reference_wiki_7c15ca8705b4,2,53,338,other,3.4863085746765137,Qwen/Qwen3.8-27B
-reference_wiki_7c15ca8705b4,3,27,174,"7,",3.4298120234161615,Qwen/Qwen3.8-27B
+reference_wiki_7c15ca8705b4,2,27,174,"7,",3.1632712557911873,Qwen/Qwen3.8-27B
+reference_wiki_7c15ca8705b4,3,159,1080,eastern,2.261167526245117,allenai/Olmo-3-1125-32B

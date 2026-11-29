@@ -43,7 +43,8 @@ def tokenized(draw: st.DrawFn) -> tuple[str, TokenScores, list[int | None]]:
     n = len(starts)
     logprobs = draw(st.lists(st.floats(-20, 0), min_size=n, max_size=n))
     ranks = draw(st.lists(st.integers(1, 3), min_size=n, max_size=n))
-    scores = TokenScores(char_start=starts, char_end=ends, logprob=logprobs, rank=ranks, top_token=[""] * n)
+    tops = [" "] * n  # every top guess starts a new word, so getting a word depends on ranks alone
+    scores = TokenScores(char_start=starts, char_end=ends, logprob=logprobs, rank=ranks, top_token=tops)
     return text, scores, owners
 
 
@@ -70,13 +71,21 @@ def test_word_nats_plus_whitespace_nats_add_up_to_the_document(
     assert math.isclose(words + layout, nats(scores["logprob"]), abs_tol=1e-6)
 
 
+def test_getting_a_word_means_ending_it_too() -> None:
+    text = "cyber crime"
+    scores = one_token_per_word(text, [-1.0, -1.0], [1, 1])
+    assert word_scores(text, scores)[0].got
+    scores["top_token"] = [" cyber", "crime"]  # after "cyber" the model's top guess runs on: "cybercrime"
+    assert not word_scores(text, scores)[0].got
+
+
 def test_a_token_spanning_two_words_leaves_both_out() -> None:
     scores = TokenScores(
         char_start=[0, 5, 9],
         char_end=[5, 8, 13],
         logprob=[-1.0, -1.0, -1.0],
         rank=[1, 1, 1],
-        top_token=[""] * 3,
+        top_token=[" "] * 3,
     )
     assert sorted(word_scores("New York City", scores)) == [2]
 
@@ -88,7 +97,7 @@ def one_token_per_word(text: str, logprobs: list[float], ranks: list[int]) -> To
         char_end=[end for _, end in spans],
         logprob=logprobs,
         rank=ranks,
-        top_token=[""] * len(spans),
+        top_token=[" "] * len(spans),
     )
 
 
@@ -98,11 +107,12 @@ def test_nats_per_byte_divides_by_utf8_bytes() -> None:
 
 
 def test_targets_rank_by_median_among_words_some_model_got() -> None:
-    text = "alpha beta gamma"
+    text = "# T\nalpha beta gamma"
+    title = [-1.0, -1.0]
     by_model = {
-        "a": one_token_per_word(text, [-1.0, -9.0, -20.0], [1, 1, 2]),
-        "b": one_token_per_word(text, [-1.0, -8.0, -20.0], [1, 2, 2]),
-        "c": one_token_per_word(text, [-1.0, -7.0, -20.0], [1, 2, 2]),
+        "a": one_token_per_word(text, [*title, -1.0, -9.0, -20.0], [1, 1, 1, 1, 2]),
+        "b": one_token_per_word(text, [*title, -1.0, -8.0, -20.0], [1, 1, 1, 2, 2]),
+        "c": one_token_per_word(text, [*title, -1.0, -7.0, -20.0], [1, 1, 1, 2, 2]),
     }
     picked = targets(text, by_model, count=5)
     assert [target.word for target in picked] == ["beta", "alpha"]  # nobody got gamma

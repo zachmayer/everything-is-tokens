@@ -10,7 +10,10 @@ from blackbox_bpb.inputs import Document, Model
 def record(nats: float, seconds: float, revision: str = "r1") -> dict:
     return {
         "model_revision": revision,
-        "vllm_version": "v",
+        "boundary_token": 0,
+        "scoring": "s",
+        "transformers_version": "t",
+        "call_id": "c",
         "char_start": [0],
         "char_end": [4],
         "logprob": [-nats],
@@ -22,7 +25,7 @@ def record(nats: float, seconds: float, revision: str = "r1") -> dict:
 
 
 def test_build_results_averages_nats_per_byte_over_documents_and_sorts_best_first() -> None:
-    documents = [Document("d1", "word"), Document("d2", "word")]
+    documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]
     models = [Model("weak", trust_remote_code=False), Model("strong", trust_remote_code=False)]
     records = {
         ("d1", "weak"): record(8, 0.1),
@@ -33,13 +36,13 @@ def test_build_results_averages_nats_per_byte_over_documents_and_sorts_best_firs
     pairs, model_rows, _ = build_results(documents, models, records)
     assert len(pairs) == len(documents) * len(models)
     assert [row["model"] for row in model_rows] == ["strong", "weak"]
-    assert math.isclose(model_rows[1]["nats_per_byte"], (8 / 4 + 4 / 4) / 2)
+    assert math.isclose(model_rows[1]["nats_per_byte"], (8 / 8 + 4 / 8) / 2)
     assert math.isclose(model_rows[0]["scoring_seconds"], 0.4)
     assert math.isclose(model_rows[0]["load_seconds"], 100.0)
 
 
 def test_build_results_refuses_a_model_scored_at_two_revisions() -> None:
-    documents = [Document("d1", "word"), Document("d2", "word")]
+    documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]
     models = [Model("m", trust_remote_code=False)]
     records = {("d1", "m"): record(2, 0.1, revision="r1"), ("d2", "m"): record(2, 0.1, revision="r2")}
     with pytest.raises(ValueError, match="more than one model_revision"):

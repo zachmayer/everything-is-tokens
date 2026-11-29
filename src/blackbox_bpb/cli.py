@@ -4,6 +4,7 @@ import csv
 import json
 import re
 import statistics
+import tempfile
 from pathlib import Path
 
 import click
@@ -52,7 +53,10 @@ def score() -> None:
         return
     jobs = [
         remote.Job(
-            model_name=model.name, trust_remote_code=model.trust_remote_code, texts=[d.text for d in docs]
+            model_name=model.name,
+            revision=cached_revision(model.name, documents),
+            trust_remote_code=model.trust_remote_code,
+            texts=[d.text for d in docs],
         )
         for model, docs in todo.items()
     ]
@@ -68,9 +72,19 @@ def score() -> None:
         raise click.ClickException("Models failed:\n" + "\n".join(failures))
 
 
+def cached_revision(model_name: str, documents: list[Document]) -> str | None:
+    """The revision this model's cached scores were made with, so new scores match them. To move a model
+    to a newer revision, delete its score files."""
+    for document in documents:
+        path = score_path(document.doc_id, model_name)
+        if path.exists():
+            return json.loads(path.read_text())["model_revision"]
+    return None
+
+
 def write_scores(model: Model, documents: list[Document], result: JobResult) -> None:
     """One JSON per pair, written whole or not at all. seconds is the document's own scoring time; the
-    call's model load is recorded beside it, not split across documents."""
+    call's download and load times are recorded beside it, not split across documents."""
     for document, text, seconds in zip(documents, result["texts"], result["text_seconds"], strict=True):
         path = score_path(document.doc_id, model.name)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -80,15 +94,18 @@ def write_scores(model: Model, documents: list[Document], result: JobResult) -> 
             "model": model.name,
             "model_revision": result["model_revision"],
             "boundary_token": result["boundary_token"],
-            "vllm_version": result["vllm_version"],
-            "gpu": result["gpu"],
-            "seconds": seconds,
+            "scoring": remote.SCORING,
+            "transformers_version": result["transformers_version"],
+            "gpu": remote.GPU,
+            "call_id": result["call_id"],
+            "call_download_seconds": result["download_seconds"],
             "call_load_seconds": result["load_seconds"],
+            "seconds": seconds,
             **text,
         }
-        partial = path.with_suffix(".partial")
-        partial.write_text(json.dumps(record) + "\n")
-        partial.replace(path)
+        with tempfile.NamedTemporaryFile("w", dir=path.parent, suffix=".partial", delete=False) as partial:
+            partial.write(json.dumps(record) + "\n")
+        Path(partial.name).replace(path)
 
 
 def load_record(doc_id: str, model_name: str) -> dict:
@@ -110,7 +127,7 @@ def build_results(
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Rows per pair, per model (best first) and per target word; records maps (doc_id, model) to its JSON."""
     for model in models:
-        for field in ("model_revision", "vllm_version"):
+        for field in ("model_revision", "boundary_token", "scoring", "transformers_version"):
             values = {records[(doc.doc_id, model.name)][field] for doc in documents}
             if len(values) > 1:
                 msg = f"{model.name} was scored with more than one {field} ({sorted(values)}); rescore it"
@@ -134,7 +151,13 @@ def build_results(
     model_rows = []
     for model in models:
         mine = [pair for pair in pairs if pair["model"] == model.name]
-        load = statistics.median(records[(doc.doc_id, model.name)]["call_load_seconds"] for doc in documents)
+        calls = {
+            records[(doc.doc_id, model.name)]["call_id"]: records[(doc.doc_id, model.name)][
+                "call_load_seconds"
+            ]
+            for doc in documents
+        }
+        load = statistics.median(calls.values())
         scoring = sum(pair["seconds"] for pair in mine)
         model_rows.append(
             {

@@ -5,6 +5,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from blackbox_bpb.remote import SCORING
+
 DOCUMENTS = Path("documents")
 MODELS = Path("models.txt")
 SCORES = Path("scores")
@@ -30,15 +32,29 @@ class Model:
 
 
 def scored_text(markdown: str) -> str:
-    """The Markdown after any front matter (a leading block fenced by --- lines), which isn't scored."""
-    if markdown.startswith("---\n"):
-        markdown = markdown[markdown.index("\n---\n", 3) + len("\n---\n") :]
-    return markdown.strip("\n")
+    """Everything from the "# Title" line on, exactly. A leading front-matter block (between --- lines)
+    and the blank lines after it aren't scored."""
+    lines = markdown.splitlines(keepends=True)
+    if lines and lines[0].rstrip("\n") == "---":
+        closing = next(i for i, line in enumerate(lines[1:], start=1) if line.rstrip("\n") == "---")
+        lines = lines[closing + 1 :]
+    return "".join(lines).lstrip("\n")
 
 
 def read_documents(directory: Path) -> list[Document]:
-    """Every <doc_id>.md in the directory."""
-    return [Document(path.stem, scored_text(path.read_text())) for path in sorted(directory.glob("*.md"))]
+    """Every <doc_id>.md in the directory; there must be at least one, each a "# Title" line then a body."""
+    documents = []
+    for path in sorted(directory.glob("*.md")):
+        text = scored_text(path.read_text())
+        title, _, body = text.partition("\n")
+        if not title.startswith("# ") or not body.strip():
+            msg = f"{path}: a document is a '# Title' line, then a body"
+            raise ValueError(msg)
+        documents.append(Document(path.stem, text))
+    if not documents:
+        msg = f"No documents in {directory}/"
+        raise ValueError(msg)
+    return documents
 
 
 def parse_models(text: str) -> list[Model]:
@@ -61,10 +77,14 @@ def parse_models(text: str) -> list[Model]:
 
 
 def score_path(doc_id: str, model_name: str) -> Path:
-    return SCORES / doc_id / f"{model_name.replace('/', '__')}.json"
+    """scores/<doc_id>/<org>/<model>.json: the model's own name, so no two models can share a file."""
+    return SCORES / doc_id / f"{model_name}.json"
 
 
 def is_scored(document: Document, model_name: str) -> bool:
-    """A cached score counts only if it was made from this exact text."""
+    """A cached score counts only if it was made from this exact text by the current scoring code."""
     path = score_path(document.doc_id, model_name)
-    return path.exists() and json.loads(path.read_text())["text_sha256"] == document.sha256
+    if not path.exists():
+        return False
+    record = json.loads(path.read_text())
+    return record["text_sha256"] == document.sha256 and record["scoring"] == SCORING
