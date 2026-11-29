@@ -1,11 +1,14 @@
 """Score a document's words under several hard-word heuristics, from per-model surprisal.
 
 Usage: uv run --project pilot python pilot/select_words.py pilot/results/<doc_id>
-Reads words.csv; writes selection.csv (one row per word: each model's bits, then each heuristic's
-score, blank where the heuristic rules the word out) and prints each heuristic's top words.
+Reads words.csv and sentence_words.csv; writes selection.csv (one row per word: each model's
+bits, then each heuristic's score, blank where the heuristic rules the word out) and prints
+each heuristic's top words.
 
-The first four are ours; the last four are the rules a model panel proposed on 2026-11-28, from a
+The first four are ours; the next four are the rules a model panel proposed on 2026-11-28, from a
 neutral brief ("hard but knowable"), applied as the panelists ran them on this 5-model pilot.
+The last, "shannon", is the current pick: Shannon's 1951 test of knowability is how much the
+earlier text lowers a word's surprisal, measured here as sentence-only bits minus full-document bits.
 """
 
 import csv
@@ -27,6 +30,8 @@ PUNCTUATION = ".,;:()[]{}\"'!?"
 ASTRA_EASY_MAX, ASTRA_HARD_MIN = 3, 4
 SOL_MEDIAN_MIN, SOL_SUPPORT_MAX = 4, 4
 GEMINI_FIRST_WORD, GEMINI_FLOOR_MAX = 5, 5
+# Earlier sentences must cut the median model's surprisal by at least this much (4x the odds).
+SHANNON_GAIN_MIN = 2
 
 Scorer = Callable[[list[float], dict], float | None]
 
@@ -69,6 +74,13 @@ def strong_weak_gap(bits: list[float], word: dict) -> float | None:
     return statistics.median(bits) - sorted(bits)[1]
 
 
+def shannon(bits: list[float], word: dict) -> float | None:
+    """Max of the min, among words the earlier sentences help (skips each sentence's first word)."""
+    if word["piece_first"] or word["context_gain"] < SHANNON_GAIN_MIN:
+        return None
+    return min(bits)
+
+
 HEURISTICS: dict[str, tuple[str, Scorer]] = {
     "spread": ("Spread (max - min across models)", lambda bits, _: max(bits) - min(bits)),
     "min": ("Max of the min (hard for every model)", lambda bits, _: min(bits)),
@@ -78,6 +90,7 @@ HEURISTICS: dict[str, tuple[str, Scorer]] = {
     "median_support": ("Median with support (panel: GPT-6.2 Sol)", median_with_support),
     "floor_gap": ("Frontier floor gap (panel: Gemini 4 Carbon)", frontier_floor_gap),
     "strong_weak": ("Strong-weak gap, proxy (panel: Claude Opus)", strong_weak_gap),
+    "shannon": ("Final: max of the min, where earlier sentences help (>= 2 bits)", shannon),
 }
 
 # Opus skips the first sentence (here the title) and the 15 words after it.
@@ -95,6 +108,10 @@ def main(result_dir: Path) -> None:
             {"word_index": int(row["word_index"]), "word": row["word"], "char_start": int(row["char_start"])},
         )
         word[row["model"]] = float(row["bits"])
+    sentence_bits: dict[tuple[str, int], float] = {}
+    for row in csv.DictReader((result_dir / "sentence_words.csv").open()):
+        sentence_bits[(row["model"], int(row["word_index"]))] = float(row["bits"])
+        by_word[int(row["word_index"])]["piece_first"] = row["piece_first"] == "True"
     words = sorted(by_word.values(), key=lambda item: item["word_index"])
     title_end = next(word["word_index"] for word in words if word["word"].endswith("."))
 
@@ -104,6 +121,9 @@ def main(result_dir: Path) -> None:
         if len(bits) < len(models) or word["word_index"] < FIRST_ELIGIBLE_WORD:
             continue
         word["past_opening"] = word["word_index"] > title_end + WORDS_AFTER_TITLE
+        word["context_gain"] = statistics.median(
+            sentence_bits[(model, word["word_index"])] - word[model] for model in models
+        )
         for name, (_, scorer) in HEURISTICS.items():
             word[name] = scorer(bits, word)
         table.append(word)
@@ -111,7 +131,7 @@ def main(result_dir: Path) -> None:
     with (result_dir / "selection.csv").open("w", newline="") as handle:
         writer = csv.DictWriter(
             handle,
-            fieldnames=["word_index", "word", "char_start", *models, *HEURISTICS],
+            fieldnames=["word_index", "word", "char_start", *models, "context_gain", *HEURISTICS],
             extrasaction="ignore",
         )
         writer.writeheader()
