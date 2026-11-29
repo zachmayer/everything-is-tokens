@@ -1,19 +1,18 @@
-"""Score a document's words under the hard-word rules still in the running, from per-model surprisal.
+"""Pick a document's hard-but-knowable words from per-model surprisal.
 
 Usage: uv run --project pilot python pilot/select_words.py pilot/results/<doc_id>
 Reads words.csv and tokens.csv; writes selection.csv (one row per word: each model's bits, how
-many models got it, then each rule's score, blank where the rule rules the word out) and prints
-each rule's top words.
+many models got it, then the rule's score, blank where no model got the word) and prints the
+top words.
 
 Bits are surprisal: 0 = the model was certain, and each extra bit halves the probability it gave.
 A model "gets" a word when it ranked every token of the word first, so its own greedy guess was
-the word. "median_one" is the current pick: rank by the median, among words at least one model got.
+the word. The rule: rank by the median, among words at least one model got. Rejected rules (max of
+the min, median, spread, the model panel's rules, a context-gain rule) are in git history.
 """
 
 import csv
 import json
-import math
-import re
 import statistics
 import sys
 from collections.abc import Callable
@@ -23,20 +22,8 @@ TOP_N = 5
 CONTEXT_CHARS = 60
 # The opening word has no context before it, so no model can know it.
 FIRST_ELIGIBLE_WORD = 1
-PUNCTUATION = ".,;:()[]{}\"'!?"
-# GPT-6.2 Sol's thresholds, in bits.
-SOL_MEDIAN_MIN, SOL_SUPPORT_MAX = 4, 4
 
 Scorer = Callable[[list[float], dict], float | None]
-
-
-def median_with_support(bits: list[float], word: dict) -> float | None:
-    """Sol: letters-only words; median >= 4 bits and >= 25% of labs (min 2) at <= 4 bits; score median."""
-    if not re.fullmatch(r"[^\W\d_]+", word["word"].strip(PUNCTUATION)):
-        return None
-    median = statistics.median(bits)
-    support = sum(value <= SOL_SUPPORT_MAX for value in bits)
-    return median if median >= SOL_MEDIAN_MIN and support >= max(2, math.ceil(len(bits) / 4)) else None
 
 
 def median_one(bits: list[float], word: dict) -> float | None:
@@ -44,15 +31,8 @@ def median_one(bits: list[float], word: dict) -> float | None:
     return statistics.median(bits) if word["n_got"] >= 1 else None
 
 
-def median_two(bits: list[float], word: dict) -> float | None:
-    """The median, among words at least two models got."""
-    return statistics.median(bits) if word["n_got"] >= 2 else None  # noqa: PLR2004 -- the rule's own count
-
-
 HEURISTICS: dict[str, tuple[str, Scorer]] = {
-    "median_support": ("Median with support (panel: GPT-6.2 Sol)", median_with_support),
     "median_one": ("Median, where at least one model got the word", median_one),
-    "median_two": ("Median, where at least two models got the word", median_two),
 }
 
 

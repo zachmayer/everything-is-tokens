@@ -31,4 +31,4 @@ Reading the interval plot: each interval includes its lab's unknown offset, whic
 
 ## Pilot: one document, open models (vLLM on Modal)
 
-`make pilot DOC=<doc_id>` scores one ANPI corpus document with up to 5 open models on Modal H100s. One teacher-forced pass per model gives the log-prob of every real token; tokens roll up to whitespace words so models with different tokenizers compare. Outputs land in `pilot/results/<doc_id>/`: `tokens.csv`, `words.csv`, `models.csv` (bits per byte), and `selection.csv` (words ranked by spread, max-of-min, mean and median surprisal).
+`make pilot DOC=<doc_id>` scores one ANPI corpus document with up to 5 open models on Modal H100s. One teacher-forced pass per model gives the log-prob of every real token; tokens roll up to whitespace words so models with different tokenizers compare. Outputs land in `pilot/results/<doc_id>/`: `tokens.csv`, `words.csv`, `models.csv` (bits per byte), and `selection.csv` (hard-but-knowable words: the median surprisal across models, among words at least one model's top guess got), and `highlights.html`.

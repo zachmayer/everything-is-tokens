@@ -12,12 +12,8 @@ from pathlib import Path
 
 from select_words import HEURISTICS as SCORERS
 
-# Blue is the current pick; the rest are ColorBrewer Set1/Set2 colors that aren't blue.
-COLORS = {
-    "median_support": "#F781BF",
-    "median_one": "#377EB8",
-    "median_two": "#4DAF4A",
-}
+# ColorBrewer Set1 blue.
+COLORS = {"median_one": "#377EB8"}
 HEURISTICS = {name: (label, COLORS[name]) for name, (label, _) in SCORERS.items()}
 HIGHLIGHT_ALPHA = "99"  # hex alpha on the highlight background, about 60%
 
