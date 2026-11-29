@@ -1,0 +1,18 @@
+{
+  "hf": "google/gemma-4-31B",
+  "revision": "5bbc2fb1c1b2c611d06e3d9f23c170ba21659d89",
+  "gpu": "H100!",
+  "start_token": "<bos>",
+  "trust_remote_code": false,
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 5",
+  "candidates": [
+    {
+      "token": "<bos>",
+      "nats": 703.9428102223446
+    },
+    {
+      "token": "<eos>",
+      "nats": 941.127855859173
+    }
+  ]
+}

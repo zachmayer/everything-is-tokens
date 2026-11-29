@@ -26,7 +26,7 @@ Nats per byte, the log loss: a model's surprisal summed over every token of a do
 | ---: | --- | ---: | ---: | ---: |
 | 1 | gemma-4-31b | 0.391 | 5 | $0.16 |
 | 2 | nemotron-3-nano-30b-base | 0.417 | 5 | $0.16 |
-| 3 | qwen3-8-27b | 0.423 | 5 | $0.18 |
+| 3 | qwen3.8-27b | 0.423 | 5 | $0.15 |
 | 4 | olmo-3-32b | 0.436 | 5 | $0.09 |
 | 5 | marin-32b-base | 0.459 | 5 | $0.11 |
 <!-- results:end -->

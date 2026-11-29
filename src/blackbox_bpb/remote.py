@@ -30,6 +30,7 @@ app = modal.App("blackbox-bpb", image=image)
 
 with image.imports():
     from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
     from tenacity import retry, stop_after_attempt, wait_exponential
     from transformers import AutoConfig, AutoTokenizer
     from vllm import LLM, SamplingParams
@@ -123,14 +124,23 @@ def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
 
 
 def download(spec: ModelSpec) -> None:
-    """Fetch the pinned weights into the volume, retrying Hugging Face's transient failures; after
-    this, nothing touches the network."""
-    fetch = retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)(
-        snapshot_download
-    )
-    fetch(spec["hf"], revision=spec["revision"])
-    hf_cache.commit()
+    """Make sure the pinned weights are in the volume, which keeps them between runs. Only a model's
+    first run downloads, retrying Hugging Face's transient failures. After this nothing touches the
+    network."""
+    if not is_cached(spec):
+        retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)(
+            snapshot_download
+        )(spec["hf"], revision=spec["revision"])
+        hf_cache.commit()
     os.environ["HF_HUB_OFFLINE"] = "1"
+
+
+def is_cached(spec: ModelSpec) -> bool:
+    try:
+        snapshot_download(spec["hf"], revision=spec["revision"], local_files_only=True)
+    except LocalEntryNotFoundError:
+        return False
+    return True
 
 
 def load(spec: ModelSpec) -> tuple["AutoTokenizer", "LLM"]:

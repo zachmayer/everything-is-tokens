@@ -30,7 +30,7 @@ gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 
-[qwen3-8-27b]
+["qwen3.8-27b"]
 hf = "Qwen/Qwen3.8-27B"
 revision = "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
 gpu = "H100!"

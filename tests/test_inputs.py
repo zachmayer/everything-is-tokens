@@ -71,3 +71,9 @@ def test_a_score_counts_only_for_the_same_text_model_config_and_scoring_code(
 
 def test_score_path_has_one_file_per_pair() -> None:
     assert score_path("doc", "gemma") == Path("scores/doc/gemma.json")
+
+
+def test_parse_models_explains_an_unquoted_dotted_name() -> None:
+    with pytest.raises(ValueError, match="quote a name with dots"):
+        parse_models(GEMMA.replace("[gemma]", "[gemma.4]"))
+    assert parse_models(GEMMA.replace("[gemma]", '["gemma.4"]'))[0].name == "gemma.4"

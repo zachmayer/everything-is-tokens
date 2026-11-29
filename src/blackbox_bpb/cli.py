@@ -16,7 +16,9 @@ from blackbox_bpb import remote
 from blackbox_bpb.analysis import nats_per_byte, targets
 from blackbox_bpb.inputs import (
     CALIBRATION,
+    CALIBRATIONS,
     DOCUMENTS,
+    MODEL_KEYS,
     MODELS,
     RESULTS,
     Document,
@@ -71,13 +73,14 @@ def score() -> None:
 
 
 @main.command()
+@click.argument("name")
 @click.argument("hf")
 @click.option("--revision", help="A commit of the Hugging Face repo; default: its latest.")
 @click.option("--gpu", default="H100!", show_default=True, help="A Modal GPU string.")
 @click.option("--trust-remote-code", is_flag=True, help="Run the repo's own model code.")
-def calibrate(hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool) -> None:
-    """Pick a new model's start token: the one giving calibration.md the lowest log loss. Prints the
-    models.toml entry to paste."""
+def calibrate(name: str, hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool) -> None:
+    """Pick a model's start token: the one giving calibration.md the lowest log loss. Writes every
+    candidate's loss to calibrations/<name>.json and prints the models.toml entry to paste."""
     revision = revision or latest_revision(hf)
     spec = remote.ModelSpec(
         hf=hf, revision=revision, gpu=gpu, start_token=None, trust_remote_code=trust_remote_code
@@ -85,14 +88,19 @@ def calibrate(hf: str, revision: str | None, gpu: str, *, trust_remote_code: boo
     text = read_document(CALIBRATION).text
     with modal.enable_output(), remote.app.run():
         candidates = remote.calibrate.with_options(gpu=gpu).remote(spec, text)
+    record = {
+        **spec,
+        "start_token": candidates[0]["token"],
+        "scoring": remote.SCORING,
+        "candidates": candidates,
+    }
+    CALIBRATIONS.mkdir(exist_ok=True)
+    (CALIBRATIONS / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n")
     for candidate in candidates:
         click.echo(f"{candidate['nats']:10.2f} nats  {candidate['token']!r}")
-    best = json.dumps(candidates[0]["token"])
-    click.echo(
-        f"\n[{re.sub(r'[^a-z0-9_-]', '-', hf.rsplit('/', maxsplit=1)[-1].lower())}]\nhf = {json.dumps(hf)}\n"
-        f"revision = {json.dumps(revision)}\ngpu = {json.dumps(gpu)}\nstart_token = {best}\n"
-        f"trust_remote_code = {str(trust_remote_code).lower()}"
-    )
+    click.echo(f"\n[{json.dumps(name)}]")
+    for key in MODEL_KEYS:
+        click.echo(f"{key} = {json.dumps(record[key])}")
 
 
 def latest_revision(hf: str) -> str:

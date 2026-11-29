@@ -14,6 +14,7 @@ MODELS = Path("models.toml")
 SCORES = Path("scores")
 RESULTS = Path("results")
 CALIBRATION = Path("calibration.md")
+CALIBRATIONS = Path("calibrations")
 
 MODEL_KEYS: dict[str, type] = {
     "hf": str,
@@ -92,8 +93,11 @@ def parse_models(text: str) -> list[Model]:
     """One TOML table per model, named by its short name, with exactly the keys in MODEL_KEYS."""
     models = []
     for name, table in tomllib.loads(text).items():
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
-            msg = f"Model name {name!r}: use letters, digits, '_' or '-' (a '.' nests TOML tables)"
+        if table and all(isinstance(value, dict) for value in table.values()):
+            msg = f'[{name}...] became nested tables: quote a name with dots, as ["qwen3.8-27b"]'
+            raise ValueError(msg)
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
+            msg = f"Model name {name!r}: use letters, digits, '.', '_' or '-'"
             raise ValueError(msg)
         if set(table) != set(MODEL_KEYS):
             msg = f"[{name}] needs exactly {sorted(MODEL_KEYS)}; has {sorted(table)}"

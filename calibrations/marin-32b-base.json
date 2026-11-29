@@ -1,0 +1,18 @@
+{
+  "hf": "marin-community/marin-32b-base",
+  "revision": "f19b346615212ff9a6d92c10861a9cdb100cbf97",
+  "gpu": "H100!",
+  "start_token": "<|begin_of_text|>",
+  "trust_remote_code": false,
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 5",
+  "candidates": [
+    {
+      "token": "<|begin_of_text|>",
+      "nats": 747.3854861138238
+    },
+    {
+      "token": "<|end_of_text|>",
+      "nats": 811.5104997818889
+    }
+  ]
+}

@@ -12,8 +12,8 @@ score: ## Score every (document, model) pair not yet in scores/ (Modal GPUs)
 report: ## results/*.csv and the README table, from scores/ (no GPUs)
 	uv run --locked bpb report
 
-calibrate: ## A new model's models.toml entry: make calibrate HF=org/name [ARGS='--gpu H200 --trust-remote-code']
-	uv run --locked bpb calibrate $(HF) $(ARGS)
+calibrate: ## A model's start token and models.toml entry: make calibrate NAME=short-name HF=org/name [ARGS='--gpu H200 --trust-remote-code']
+	uv run --locked bpb calibrate $(NAME) $(HF) $(ARGS)
 
 lint: ## ruff (lint, format check) and ty
 	uv run --locked ruff check .
