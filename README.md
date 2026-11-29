@@ -11,22 +11,22 @@ Log loss of open models on fresh documents, scored with vLLM on Modal.
 ## Outputs
 
 - `scores/<doc_id>/<model>.json`: every token's log-prob, rank and the model's top guess, plus the model revision, vLLM version and timing.
-- `results/pairs.csv`: bits per byte for each (document, model).
+- `results/pairs.csv`: nats per byte for each (document, model).
 - `results/models.csv`: the table below.
-- `results/targets.csv`: each document's words for the closed-model test, the highest median surprisal across models among words at least one model's top guess got.
+- `results/targets.csv`: each document's words for the closed-model test: body words (not the title) with the highest median surprisal across models, among those at least one model's top guess got.
 
 ## Metric
 
-Bits per byte: a model's surprisal summed over every token of a document (teacher-forced, in bits), divided by the document's UTF-8 bytes, then averaged over documents. Lower is better. Dividing by bytes, not tokens, makes models with different tokenizers comparable. Cost of a full run: one model load plus scoring every document, in GPU time at Modal's H100 list price.
+Nats per byte, the log loss: a model's surprisal summed over every token of a document (teacher-forced, natural log), divided by the document's UTF-8 bytes, then averaged over documents. The title is scored as context. Lower is better. Dividing by bytes, not tokens, makes models with different tokenizers comparable. Cost of a full run: one model load plus scoring every document, in GPU time at Modal's H100 list price.
 
 ## Results
 
 <!-- results:start -->
-| Rank | Model | Bits per byte | Documents | Cost of a full run |
+| Rank | Model | Nats per byte | Documents | Cost of a full run |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | google/gemma-4-31B | 0.560 | 5 | $0.13 |
-| 2 | Qwen/Qwen3.8-27B | 0.607 | 5 | $0.15 |
-| 3 | allenai/Olmo-3-1125-32B | 0.627 | 5 | $0.08 |
-| 4 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 | 0.628 | 5 | $0.18 |
-| 5 | marin-community/marin-32b-base | 0.657 | 5 | $0.14 |
+| 1 | google/gemma-4-31B | 0.388 | 5 | $0.13 |
+| 2 | Qwen/Qwen3.8-27B | 0.420 | 5 | $0.15 |
+| 3 | allenai/Olmo-3-1125-32B | 0.434 | 5 | $0.08 |
+| 4 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 | 0.435 | 5 | $0.18 |
+| 5 | marin-community/marin-32b-base | 0.456 | 5 | $0.14 |
 <!-- results:end -->

@@ -10,7 +10,7 @@ import click
 import modal
 
 from blackbox_bpb import remote
-from blackbox_bpb.analysis import bits_per_byte, targets
+from blackbox_bpb.analysis import nats_per_byte, targets
 from blackbox_bpb.inputs import (
     DOCUMENTS,
     MODELS,
@@ -25,9 +25,9 @@ from blackbox_bpb.inputs import (
 from blackbox_bpb.remote import JobResult, TokenScores
 
 TARGETS_PER_DOCUMENT = 3
-PAIR_COLUMNS = ["doc_id", "model", "bits_per_byte", "seconds"]
-MODEL_COLUMNS = ["model", "bits_per_byte", "documents", "load_seconds", "scoring_seconds", "usd"]
-TARGET_COLUMNS = ["doc_id", "rank", "word_index", "char_start", "word", "median_bits", "got_by"]
+PAIR_COLUMNS = ["doc_id", "model", "nats_per_byte", "seconds"]
+MODEL_COLUMNS = ["model", "nats_per_byte", "documents", "load_seconds", "scoring_seconds", "usd"]
+TARGET_COLUMNS = ["doc_id", "rank", "word_index", "char_start", "word", "median_nats", "got_by"]
 README = Path("README.md")
 TABLE_START, TABLE_END = "<!-- results:start -->", "<!-- results:end -->"
 
@@ -122,7 +122,7 @@ def build_results(
             {
                 "doc_id": doc.doc_id,
                 "model": model.name,
-                "bits_per_byte": bits_per_byte(doc.text, by_model[model.name]),
+                "nats_per_byte": nats_per_byte(doc.text, by_model[model.name]),
                 "seconds": records[(doc.doc_id, model.name)]["seconds"],
             }
             for model in models
@@ -139,14 +139,14 @@ def build_results(
         model_rows.append(
             {
                 "model": model.name,
-                "bits_per_byte": statistics.fmean(pair["bits_per_byte"] for pair in mine),
+                "nats_per_byte": statistics.fmean(pair["nats_per_byte"] for pair in mine),
                 "documents": len(mine),
                 "load_seconds": load,
                 "scoring_seconds": scoring,
                 "usd": (load + scoring) * remote.GPU_USD_PER_HOUR / 3600,
             }
         )
-    return pairs, sorted(model_rows, key=lambda row: row["bits_per_byte"]), target_rows
+    return pairs, sorted(model_rows, key=lambda row: row["nats_per_byte"]), target_rows
 
 
 @main.command()
@@ -183,11 +183,11 @@ def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
 
 def markdown_table(model_rows: list[dict]) -> str:
     lines = [
-        "| Rank | Model | Bits per byte | Documents | Cost of a full run |",
+        "| Rank | Model | Nats per byte | Documents | Cost of a full run |",
         "| ---: | --- | ---: | ---: | ---: |",
     ]
     lines += [
-        f"| {rank} | {row['model']} | {row['bits_per_byte']:.3f} | {row['documents']} | ${row['usd']:.2f} |"
+        f"| {rank} | {row['model']} | {row['nats_per_byte']:.3f} | {row['documents']} | ${row['usd']:.2f} |"
         for rank, row in enumerate(model_rows, start=1)
     ]
     return "\n".join(lines)

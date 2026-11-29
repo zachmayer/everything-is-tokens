@@ -3,7 +3,7 @@ import math
 from hypothesis import given
 from hypothesis import strategies as st
 
-from blackbox_bpb.analysis import bits, bits_per_byte, targets, word_scores, word_spans
+from blackbox_bpb.analysis import nats, nats_per_byte, targets, word_scores, word_spans
 from blackbox_bpb.remote import TokenScores
 
 WORD = st.text(alphabet=st.characters(categories=["L", "N", "P"]), min_size=1, max_size=8)
@@ -54,20 +54,20 @@ def test_every_word_gets_its_own_tokens(case: tuple[str, TokenScores, list[int |
     assert sorted(words) == list(range(len(word_spans(text))))
     for index, word in words.items():
         mine = [i for i, owner in enumerate(owners) if owner == index]
-        assert math.isclose(word.bits, bits([scores["logprob"][i] for i in mine]), abs_tol=1e-9)
+        assert math.isclose(word.nats, nats([scores["logprob"][i] for i in mine]), abs_tol=1e-9)
         assert word.got == all(scores["rank"][i] == 1 for i in mine)
 
 
 @given(tokenized())
-def test_word_bits_plus_whitespace_bits_add_up_to_the_document(
+def test_word_nats_plus_whitespace_nats_add_up_to_the_document(
     case: tuple[str, TokenScores, list[int | None]],
 ) -> None:
     text, scores, owners = case
-    words = sum(word.bits for word in word_scores(text, scores).values())
-    layout = bits(
+    words = sum(word.nats for word in word_scores(text, scores).values())
+    layout = nats(
         [logprob for logprob, owner in zip(scores["logprob"], owners, strict=True) if owner is None]
     )
-    assert math.isclose(words + layout, bits(scores["logprob"]), abs_tol=1e-6)
+    assert math.isclose(words + layout, nats(scores["logprob"]), abs_tol=1e-6)
 
 
 def test_a_token_spanning_two_words_leaves_both_out() -> None:
@@ -92,9 +92,9 @@ def one_token_per_word(text: str, logprobs: list[float], ranks: list[int]) -> To
     )
 
 
-def test_bits_per_byte_divides_by_utf8_bytes() -> None:
-    scores = one_token_per_word("héllo", [-math.log(2) * 3], [1])
-    assert math.isclose(bits_per_byte("héllo", scores), 3 / 6)
+def test_nats_per_byte_divides_by_utf8_bytes() -> None:
+    scores = one_token_per_word("héllo", [-3.0], [1])
+    assert math.isclose(nats_per_byte("héllo", scores), 3 / 6)
 
 
 def test_targets_rank_by_median_among_words_some_model_got() -> None:
@@ -107,4 +107,11 @@ def test_targets_rank_by_median_among_words_some_model_got() -> None:
     picked = targets(text, by_model, count=5)
     assert [target.word for target in picked] == ["beta", "alpha"]  # nobody got gamma
     assert picked[0].got_by == ["a"]
-    assert math.isclose(picked[0].median_bits, 8 / math.log(2))
+    assert math.isclose(picked[0].median_nats, 8)
+
+
+def test_targets_skip_the_title_line() -> None:
+    text = "# Title words\nbody words"
+    got_everything = one_token_per_word(text, [-9.0, -9.0, -9.0, -1.0, -1.0], [1, 1, 1, 1, 1])
+    picked = targets(text, {"a": got_everything}, count=5)
+    assert [target.word for target in picked] == ["body", "words"]

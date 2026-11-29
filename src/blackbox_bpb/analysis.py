@@ -1,7 +1,6 @@
-"""From token log-probs to bits per byte, and to each document's target words."""
+"""From token log-probs to nats per byte, and to each document's target words."""
 
 import bisect
-import math
 import re
 import statistics
 from collections.abc import Mapping
@@ -10,13 +9,13 @@ from dataclasses import dataclass
 from blackbox_bpb.remote import TokenScores
 
 
-def bits(logprobs: list[float]) -> float:
-    """Total surprisal in bits."""
-    return -sum(logprobs) / math.log(2)
+def nats(logprobs: list[float]) -> float:
+    """Total surprisal in nats (natural log), the units of log loss."""
+    return -sum(logprobs)
 
 
-def bits_per_byte(text: str, scores: TokenScores) -> float:
-    return bits(scores["logprob"]) / len(text.encode("utf-8"))
+def nats_per_byte(text: str, scores: TokenScores) -> float:
+    return nats(scores["logprob"]) / len(text.encode("utf-8"))
 
 
 def word_spans(text: str) -> list[tuple[int, int]]:
@@ -26,12 +25,12 @@ def word_spans(text: str) -> list[tuple[int, int]]:
 
 @dataclass(frozen=True)
 class WordScore:
-    bits: float
+    nats: float
     got: bool  # the model's top guess was every token of the word
 
 
 def word_scores(text: str, scores: TokenScores) -> dict[int, WordScore]:
-    """Per word index: its tokens' summed bits, and whether the model got it.
+    """Per word index: its tokens' summed nats, and whether the model got it.
 
     Whitespace-only tokens belong to no word: tokenizers split layout differently. A word that shares
     a token with another word is left out, since no model can be said to have got it alone.
@@ -55,7 +54,7 @@ def word_scores(text: str, scores: TokenScores) -> dict[int, WordScore]:
         logprobs.setdefault(first, []).append(logprob)
         got[first] = got.get(first, True) and rank == 1
     return {
-        index: WordScore(bits(values), got[index])
+        index: WordScore(nats(values), got[index])
         for index, values in logprobs.items()
         if index not in shared
     }
@@ -66,21 +65,31 @@ class Target:
     word_index: int
     char_start: int
     word: str
-    median_bits: float
+    median_nats: float
     got_by: list[str]
 
 
+def body_start(text: str) -> int:
+    """Where the text after a leading "# Title" line begins. The title is scored, as context, but its
+    words are never targets."""
+    if not text.startswith("# "):
+        return 0
+    newline = text.find("\n")
+    return len(text) if newline == -1 else newline + 1
+
+
 def targets(text: str, by_model: Mapping[str, TokenScores], count: int) -> list[Target]:
-    """The hardest words some model got: highest median bits across models, among words at least one
-    model's top guess got."""
+    """The hardest body words some model got: highest median nats across models, among words at least
+    one model's top guess got."""
     spans = word_spans(text)
+    first_body_char = body_start(text)
     per_model = {model: word_scores(text, scores) for model, scores in by_model.items()}
     candidates = []
     for index, (start, end) in enumerate(spans):
-        if not all(index in words for words in per_model.values()):
+        if start < first_body_char or not all(index in words for words in per_model.values()):
             continue
         got_by = [model for model, words in per_model.items() if words[index].got]
         if got_by:
-            median = statistics.median(words[index].bits for words in per_model.values())
+            median = statistics.median(words[index].nats for words in per_model.values())
             candidates.append(Target(index, start, text[start:end], median, got_by))
-    return sorted(candidates, key=lambda target: -target.median_bits)[:count]
+    return sorted(candidates, key=lambda target: -target.median_nats)[:count]
