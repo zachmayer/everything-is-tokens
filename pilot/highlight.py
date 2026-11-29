@@ -10,13 +10,20 @@ import json
 import sys
 from pathlib import Path
 
-# ColorBrewer Set1: orange, blue, green, purple.
-HEURISTICS = {
-    "spread": ("Spread (max - min across models)", "#FF7F00"),
-    "min": ("Max of the min (hard for every model)", "#377EB8"),
-    "mean": ("Highest mean", "#4DAF4A"),
-    "median": ("Highest median", "#984EA3"),
+from select_words import HEURISTICS as SCORERS
+
+# ColorBrewer Set1 (orange, blue, green, purple, red, pink, brown) plus a teal Set1 lacks.
+COLORS = {
+    "spread": "#FF7F00",
+    "min": "#377EB8",
+    "mean": "#4DAF4A",
+    "median": "#984EA3",
+    "lab_gap": "#E41A1C",
+    "median_support": "#F781BF",
+    "floor_gap": "#A65628",
+    "strong_weak": "#17BECF",
 }
+HEURISTICS = {name: (label, COLORS[name]) for name, (label, _) in SCORERS.items()}
 HIGHLIGHT_ALPHA = "99"  # hex alpha on the highlight background, about 60%
 
 PAGE = """<!doctype html>
@@ -56,7 +63,7 @@ word is excluded. Hover a word for every model's bits.</div>
 <div class="legend">{legend}</div>
 <div class="doc">{body}</div>
 <table>
-<tr><th>Heuristic</th><th>Top word</th><th class="num">Score (bits)</th></tr>
+<tr><th>Heuristic</th><th>Top word</th><th class="num">Score</th></tr>
 {rows}
 </table>
 </main>
@@ -95,8 +102,9 @@ def main(result_dir: Path) -> None:
     picks: dict[int, list[str]] = {}
     ranked: dict[str, list[dict]] = {}
     for heuristic in HEURISTICS:
-        best = max(float(row[heuristic]) for row in table)
-        ranked[heuristic] = [row for row in table if float(row[heuristic]) == best]
+        scored = [row for row in table if row[heuristic] != ""]
+        best = max(float(row[heuristic]) for row in scored)
+        ranked[heuristic] = [row for row in scored if float(row[heuristic]) == best]
         for row in ranked[heuristic]:
             picks.setdefault(int(row["char_start"]), []).append(heuristic)
 
