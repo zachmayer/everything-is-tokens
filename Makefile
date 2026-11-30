@@ -1,10 +1,15 @@
-.PHONY: all score report calibrate lint test check help
+.PHONY: all collect score report calibrate lint test check help
 
 all: score ## Score new (document, model) pairs on Modal, then rebuild results/ and the README table
 	$(MAKE) report
 
 help: ## List targets
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
+
+SOURCES ?= $(basename $(notdir $(filter-out %/__init__.py,$(wildcard src/blackbox_bpb/sources/*.py))))
+
+collect: ## This month's documents into documents/: make collect MONTH=YYYY-MM [SOURCES=arxiv]
+	for source in $(SOURCES); do uv run --locked bpb collect $$source --month $(MONTH) --limit 50 || exit 1; done
 
 score: ## Score every (document, model) pair not yet in scores/ (Modal GPUs)
 	uv run --locked bpb score

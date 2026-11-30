@@ -4,9 +4,27 @@ Log loss of open models on fresh documents, scored with vLLM on Modal.
 
 ## Monthly run
 
-1. Replace `documents/` with this month's documents: one `<doc_id>.md` each, starting `# Title`, with no author line. A leading front-matter block between `---` lines (source URL, date) is kept but not scored. Every document must postdate every model's training data.
+1. Replace `documents/` with this month's documents: `make collect MONTH=YYYY-MM` runs every source in `src/blackbox_bpb/sources/`, up to 50 documents per domain (`make collect MONTH=YYYY-MM SOURCES=arxiv` runs one). Raw downloads are cached in `.cache/`; clear a source's folder to refetch. Read a few documents per source before scoring. Each document is `# Title`, then the full text as Markdown, with no author line; a leading front-matter block (URL, first publication, source, domain, license) is kept but not scored. Every document must postdate every model's training data.
 2. Edit `models.toml`: one table per model, named by its short name, with the Hugging Face repo, a pinned revision, the Modal GPU (`"H100!"`, or `"H200:2"` to split a bigger model), the start token and `trust_remote_code`. For a new model, `make calibrate HF=org/name` prints the entry: it scores `calibration.md` from every start or end-of-text token the tokenizer and config name, and picks the one with the lowest log loss.
 3. Run `make`. A pair already in `scores/` is skipped if its text, its model's entry and the scoring code are unchanged; the rest run on Modal, one container per model. Editing a document or a model's entry rescores just those pairs.
+
+## Documents
+
+Full-length documents first published in the month, from openly licensed sources where possible, about 50 per domain. Each source module says what it keeps and skips (translations, reposts, revisions of older text, disclosed AI writing).
+
+| Domain | Source module | Sources |
+| --- | --- | --- |
+| code | `github` | Files added by merged pull requests in mature open-source repositories |
+| math, science | `arxiv` | arXiv papers (v1 that month, CC licensed), from arXiv's HTML |
+| biomed | `europepmc` | Open-access case reports and research articles (CC BY), JATS full text |
+| social | `social` | Humanities and social-science articles (Europe PMC, arXiv econ, Nature HSSC) |
+| law | `law` | US courts of appeals opinions; Federal Register rules |
+| finance | `econ` | Federal Reserve speeches and notes; CRS reports; Monthly Labor Review |
+| reference, multilingual | `wikipedia` | New Wikipedia articles: English; French, German, Spanish, Japanese, Chinese |
+| news | `news` | Global Voices, The Conversation, ProPublica, 360info |
+| dialogue | `dialogue` | UK committee evidence and Hansard; US Congressional Record |
+| fiction | `fiction` | SCP Wiki, Backrooms wiki, Wanderers' Library |
+| specs | `specs` | IETF -00 Internet-Drafts; open-source design proposals (KEPs, PEPs, RFCs) |
 
 ## Outputs
 

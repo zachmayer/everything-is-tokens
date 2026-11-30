@@ -30,6 +30,7 @@ build-backend = "hatchling.build"
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+extend-exclude = ["documents"]  # collected text, not our code
 
 [tool.ruff.lint]
 select = [

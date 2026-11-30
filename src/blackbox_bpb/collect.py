@@ -1,5 +1,6 @@
-"""Shared pieces of the monthly collectors in blackbox_bpb.sources: each source module has
-collect(month, limit) -> list[Item], and bpb collect writes the items to documents/."""
+"""Shared pieces of the monthly collectors in blackbox_bpb.sources. Each source module has DOMAINS,
+the domains it serves, and collect(month, limit) -> Iterator[Item]; bpb collect checks the items and
+writes up to limit per domain to documents/."""
 
 import hashlib
 import re
@@ -17,6 +18,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 USER_AGENT = "blackbox-bpb/0.1 (research benchmark; fetches each page once)"
 MIN_BYTES = 4_000  # shorter documents are noisy; whole documents only, never truncated
 MAX_BYTES = 256_000
+CACHE = Path(".cache")  # raw downloads, one folder per source; gitignored
 
 
 @dataclass(frozen=True)
@@ -70,18 +72,71 @@ def http_get(url: str, headers: dict[str, str] | None = None) -> bytes:
         return response.read()
 
 
+# Plain CommonMark plus pipe tables and math: -smart keeps “typographic” punctuation as written; the
+# rest stop pandoc's own markup ([x]{.class}, ::: divs, m^2^, ~~x~~) in favor of plain text (m², x).
+MARKDOWN = (
+    "commonmark_x-smart-raw_html-attributes-bracketed_spans-fenced_divs-superscript-subscript-strikeout"
+)
+PANDOC_ARGS = ["--wrap=none", "--quiet", f"--lua-filter={Path(__file__).with_name('flat_tables.lua')}"]
+
+
 def html_to_markdown(html: str) -> str:
     """CommonMark with pipe tables and $TeX$ math, unwrapped. Links keep only their text; images,
     scripts, styles and navigation go. Remove a source's own boilerplate before calling this."""
     tree = lxml.html.fromstring(html)
     lxml.etree.strip_elements(tree, "img", "script", "style", "nav", "svg", "noscript", with_tail=False)
     lxml.etree.strip_tags(tree, "a")
-    return pypandoc.convert_text(
+    for pre in tree.iter("pre"):
+        fence_code(pre)
+    markdown = pypandoc.convert_text(
         lxml.html.tostring(tree, encoding="unicode"),
-        "commonmark_x-raw_html-attributes",
+        MARKDOWN,
         format="html+tex_math_dollars-native_divs-native_spans",
-        extra_args=["--wrap=none"],
+        extra_args=PANDOC_ARGS,
     )
+    return unescape(re.sub(rf"^(```+) ?{NO_LANGUAGE}$", r"\1", markdown, flags=re.MULTILINE))
+
+
+NO_LANGUAGE = "nolanguage"
+
+
+def fence_code(pre: lxml.html.HtmlElement) -> None:
+    """Make a <pre> one <code> with a class, which pandoc writes as a fenced block: a bare <pre>
+    becomes a paragraph, and a classless <code> an indented block."""
+    code = pre.find("code")
+    language = next(
+        (
+            name
+            for name in (code.get("class", "") if code is not None else "").split()
+            if name.startswith("language-")
+        ),
+        f"language-{NO_LANGUAGE}",
+    )
+    text = pre.text_content()
+    for child in list(pre):
+        pre.remove(child)
+    pre.text = None
+    lxml.etree.SubElement(pre, "code", {"class": language}).text = text
+
+
+# Spans pandoc writes literally: fenced code, inline code, display and inline math. In pandoc's
+# output an unescaped $ always delimits math, since it escapes literal dollars.
+LITERAL = re.compile(r"^```.*?^```|`[^`\n]*`|\$\$.*?\$\$|(?<!\\)\$.*?(?<!\\)\$", re.MULTILINE | re.DOTALL)
+
+
+def unescape(markdown: str) -> str:
+    """Drop the backslashes pandoc puts in prose before ASCII punctuation (\\$5, a\\*b, \\[1\\]) and
+    at hard line breaks: the text should read as written, and these characters rarely make Markdown
+    ambiguous in practice."""
+    pieces, position = [], 0
+    for match in LITERAL.finditer(markdown):
+        pieces += [unescape_prose(markdown[position : match.start()]), match.group()]
+        position = match.end()
+    return "".join([*pieces, unescape_prose(markdown[position:])])
+
+
+def unescape_prose(text: str) -> str:
+    return re.sub(r"\\([!-/:-@\[-`{-~\n])", r"\1", text)
 
 
 def normalize(text: str) -> str:
@@ -116,9 +171,9 @@ def check(item: Item, month: str) -> str | None:
     size = len(normalize(item.body).encode("utf-8"))
     if not MIN_BYTES <= size <= MAX_BYTES:
         return f"{size} bytes, outside [{MIN_BYTES}, {MAX_BYTES}]"
-    prose = re.sub(r"^```.*?^```", "", item.body, flags=re.MULTILINE | re.DOTALL)
+    prose = LITERAL.sub("", item.body)
     if re.search(r"!\[|\]\(#|data:image|</?(?:div|span|img|a|table|p|br)\b", prose):
-        return "an image, an internal link, a data URI or HTML left outside code blocks"
+        return "an image, an internal link, a data URI or HTML left outside code and math"
     return None
 
 

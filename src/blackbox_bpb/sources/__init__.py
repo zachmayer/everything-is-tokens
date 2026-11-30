@@ -1,1 +1,1 @@
-"""One module per document source, each with collect(month, limit) -> list[collect.Item]."""
+"""One module per document source: see blackbox_bpb.collect for the interface."""

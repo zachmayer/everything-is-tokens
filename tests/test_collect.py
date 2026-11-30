@@ -36,6 +36,7 @@ def test_check_rejects_other_months_short_bodies_and_images() -> None:
     assert "bytes" in str(check(item("short"), "2026-11"))
     assert "image" in str(check(item(long + "![x](y.png)"), "2026-11"))
     assert check(item(long + "\n```rust\nlet v = vec![1];\n```"), "2026-11") is None
+    assert check(item(long + " for $1<p$ and $$[\\![x]\\!]$$"), "2026-11") is None
 
 
 def test_html_to_markdown_keeps_math_and_drops_wrapping() -> None:
@@ -45,3 +46,36 @@ def test_html_to_markdown_keeps_math_and_drops_wrapping() -> None:
     )
     markdown = html_to_markdown(html)
     assert markdown.strip() == "## Intro\n\nLet $x^2$ be a long sentence that would otherwise wrap."
+
+
+def test_html_to_markdown_keeps_punctuation_as_written() -> None:
+    html = (
+        "<p>It costs $5 and $10 \u2013 “quoted” … a*b [1] #tag &lt;x&gt; and $x_1^{*}$.</p>"
+        "<pre><code>s = '\\\\*'</code></pre>"
+    )
+    markdown = html_to_markdown(html)
+    assert "It costs $5 and $10 \u2013 “quoted” … a*b [1] #tag <x> and $x_1^{*}$." in markdown
+    assert "s = '\\\\*'" in markdown
+
+
+def test_html_to_markdown_fences_every_code_block() -> None:
+    markdown = html_to_markdown(
+        '<pre>x = "a*b"\n  y</pre><pre><code class="language-python">z</code></pre>'
+        "<ul><li>a<ul><li>b<ul><li>c [1]</li></ul></li></ul></li></ul>"
+    )
+    assert '```\nx = "a*b"\n  y\n```' in markdown
+    assert "``` python\nz\n```" in markdown
+    assert "    - c [1]" in markdown
+
+
+def test_html_to_markdown_writes_plain_text_for_inline_markup() -> None:
+    markdown = html_to_markdown('<p>5 m<sup>2</sup> of <abbr title="x">NASA</abbr> <small>land</small></p>')
+    assert markdown.strip() == "5 m\u00b2 of NASA land"
+
+
+def test_html_to_markdown_writes_merged_cells_as_a_pipe_table() -> None:
+    markdown = html_to_markdown(
+        '<table><tr><th colspan="2">Group</th></tr><tr><td><p>a</p><p>b</p></td><td>c<br>d</td></tr></table>'
+    )
+    assert "[TABLE]" not in markdown
+    assert "| a b   | c d |" in markdown

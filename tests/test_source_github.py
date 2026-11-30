@@ -1,0 +1,175 @@
+import itertools
+from datetime import UTC, datetime
+
+from blackbox_bpb.sources.github import (
+    ai_reason,
+    body,
+    commits_reason,
+    content_reason,
+    copied_fraction,
+    interleave,
+    language,
+    path_reason,
+    pr_reason,
+    removed_paths,
+    repo_reason,
+    windows,
+)
+
+SOURCE = "\n".join(
+    f"def function_{i}(value: int) -> int:\n    return value * {i} + offset" for i in range(80)
+)
+
+
+def pr(**changes: object) -> dict:
+    listing = {
+        "title": "Add a parser",
+        "author": {"login": "someone", "__typename": "User"},
+        "baseRefName": "main",
+        "changedFiles": 3,
+        "labels": {"nodes": [{"name": "enhancement"}]},
+    }
+    return {**listing, **changes}
+
+
+def detail(messages: list[str], dates: list[str], body_text: str = "") -> dict:
+    nodes = [
+        {"commit": {"message": message, "authoredDate": date}}
+        for message, date in zip(messages, dates, strict=True)
+    ]
+    return {"body": body_text, "commits": {"totalCount": len(nodes), "nodes": nodes}}
+
+
+def test_repo_reason_needs_a_permissive_license_stars_and_age() -> None:
+    info = {
+        "licenseInfo": {"spdxId": "MIT"},
+        "stargazerCount": 5000,
+        "createdAt": "2015-01-01T00:00:00Z",
+        "isArchived": False,
+        "isFork": False,
+    }
+    assert repo_reason(info) is None
+    assert repo_reason({**info, "licenseInfo": {"spdxId": "NOASSERTION"}}) == "license NOASSERTION"
+    assert repo_reason({**info, "stargazerCount": 999}) == "999 stars"
+    assert "created" in str(repo_reason({**info, "createdAt": "2024-03-22T00:00:00Z"}))
+
+
+def test_windows_cover_the_month_without_gaps() -> None:
+    spans = windows("2026-11")
+    assert spans[0][0] == datetime(2026, 11, 1, tzinfo=UTC)
+    assert spans[-1][1] == datetime(2026, 12, 1, tzinfo=UTC)
+    assert all(a[1] == b[0] for a, b in itertools.pairwise(spans))
+
+
+def test_pr_reason_rejects_bots_backports_and_ai_labels() -> None:
+    assert pr_reason(pr(), "main") is None
+    assert pr_reason(pr(author={"login": "dependabot", "__typename": "Bot"}), "main") == "bot author"
+    assert pr_reason(pr(author={"login": "k8s-ci-robot", "__typename": "User"}), "main") == "bot author"
+    assert pr_reason(pr(baseRefName="release-1.2"), "main") == "not merged into the default branch"
+    assert pr_reason(pr(title='Revert "Add a parser"'), "main") == "revert or backport"
+    assert pr_reason(pr(title="[3.x] Backport: fix"), "main") == "revert or backport"
+    assert pr_reason(pr(labels={"nodes": [{"name": "AI-generated"}]}), "main") == "AI label"
+    assert pr_reason(pr(changedFiles=101), "main") == "over 100 files"
+    assert pr_reason(pr(labels={"nodes": [{"name": "llm-assisted"}]}), "main") == "AI label"
+    topical = [
+        {"name": "AI-Free"},
+        {"name": "integration: fritzbox_callmonitor"},
+        {"name": "provider:openai"},
+    ]
+    assert pr_reason(pr(labels={"nodes": topical}), "main") is None
+
+
+def test_language_maps_extensions_and_headers_by_repo() -> None:
+    assert language("src/lib.rs", "Rust") == ("rust", "Rust")
+    assert language("R/frollapply.R", "R") == ("r", "Julia/R")
+    assert language("src/x.h", "C++") == ("cpp", "C++")
+    assert language("src/x.h", "C") == ("c", "C")
+    assert language("Cargo.lock", "Rust") is None
+    assert language("docs/index.md", "Rust") is None
+
+
+def test_path_reason_rejects_vendored_generated_and_fixture_paths() -> None:
+    assert path_reason("pandas/io/sql/base.py") is None
+    assert path_reason("tests/ui/parser.rs") is None
+    assert path_reason("third_party/zlib/inflate.c") == "in third_party/"
+    assert path_reason("pkg/testdata/case.go") == "in testdata/"
+    assert path_reason("api/types.pb.go") == "generated, minified or declaration file name"
+    assert path_reason("web/app.min.js") == "generated, minified or declaration file name"
+    assert path_reason(".agents/skills/review/fetch.py") == "in .agents/"
+
+
+def test_ai_reason_reads_trailers_disclosures_but_not_unchecked_template_boxes() -> None:
+    human = ["Add a parser\n\nSigned-off-by: A Person <a@example.org>"]
+    assert ai_reason("Adds a parser.", human) is None
+    trailer = ["Add a parser\n\nCo-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>"]
+    assert ai_reason("", trailer) == "AI co-author trailer"
+    assert (
+        ai_reason("", ["Add a parser\n\nCo-authored-by: Copilot <copilot@github.com>"])
+        == "AI co-author trailer"
+    )
+    assert ai_reason("", ["Generated with Claude Code"]) == "AI disclosure in a commit"
+    assert ai_reason("", ["Backport of #1.\n\nGenerated-by: Claude Code"]) == "AI co-author trailer"
+    assert ai_reason("", ["Add a parser\n\nAssisted-by: Codex"]) == "AI co-author trailer"
+    assert ai_reason("Generated-by: [Tool Name] following [the guidelines]", human) is None
+    assert ai_reason("Most of this was written with the help of Cursor.", human) == "AI disclosure in the PR"
+    template = "- [ ] This PR was AI-generated\n- [x] Tests pass"
+    assert ai_reason(template, human) is None
+    assert ai_reason("- [x] This PR was AI-generated", human) == "AI disclosure in the PR"
+
+
+def test_commits_reason_rejects_old_commits_and_truncated_lists() -> None:
+    assert commits_reason(detail(["Add"], ["2026-10-02T00:00:00Z"]), "2026-11") is None
+    old = detail(["Add", "Fix"], ["2026-11-10T00:00:00Z", "2026-09-30T23:00:00Z"])
+    assert commits_reason(old, "2026-11") == "a commit before the previous month"
+    revert = detail(["Restore X\n\nThis reverts commit cc50889."], ["2026-11-02T00:00:00Z"])
+    assert commits_reason(revert, "2026-11") == "a revert commit"
+    truncated = {**detail(["Add"], ["2026-11-02T00:00:00Z"]), "commits": {"totalCount": 150, "nodes": []}}
+    assert commits_reason(truncated, "2026-11") == "over 100 commits"
+
+
+def test_content_reason_rejects_generated_minified_data_and_fences() -> None:
+    assert content_reason(SOURCE) is None
+    assert content_reason("// Code generated by protoc-gen-go. DO NOT EDIT.\n" + SOURCE) == "generated header"
+    assert content_reason("var a=1;" * 500) == "minified"
+    table = "static const int t[] = {\n" + "\n".join(
+        "  0x1f, 0x2e, 0x3d, 0x4c, 123, 456," for _ in range(300)
+    )
+    assert content_reason(table + "\n};") == "numeric data"
+    assert (
+        content_reason('"""Example:\n\n```python\nx = 1\n```\n"""\n' + SOURCE)
+        == "a Markdown fence line inside"
+    )
+    assert content_reason("/// ```\n/// let x = 1;\n/// ```\n" + SOURCE) is None
+
+
+def test_copied_fraction_finds_code_moved_out_of_removed_files() -> None:
+    assert copied_fraction(SOURCE, []) == 0.0
+    assert copied_fraction(SOURCE, ["unrelated = True\n" * 10]) == 0.0
+    halves = SOURCE.split("\n")
+    assert copied_fraction(SOURCE, ["\n".join(halves[:80]), "\n".join(halves[80:])]) == 1.0
+
+
+def test_removed_paths_picks_files_that_lost_enough_lines() -> None:
+    files = [
+        {"path": "pkg/sql/base.py", "changeType": "ADDED", "additions": 400, "deletions": 0},
+        {"path": "pkg/sql.py", "changeType": "DELETED", "additions": 0, "deletions": 2000},
+        {"path": "pkg/io.py", "changeType": "MODIFIED", "additions": 5, "deletions": 150},
+        {"path": "pkg/util.py", "changeType": "MODIFIED", "additions": 3, "deletions": 4},
+    ]
+    assert removed_paths(files, "pkg/sql/base.py") == ["pkg/sql.py", "pkg/io.py"]
+
+
+def test_body_is_one_fenced_block() -> None:
+    assert body("\nfn main() {}\n\n", "rust") == "```rust\nfn main() {}\n```"
+
+
+def test_interleave_takes_languages_in_turn() -> None:
+    found = [
+        {"url": f"https://github.com/o/r/blob/x/{i}.{ext}", "lang": (ext, group)}
+        for i in range(3)
+        for ext, group in (("py", "Python"), ("rs", "Rust"))
+    ] + [{"url": "https://github.com/o/r/blob/x/a.hs", "lang": ("haskell", "Haskell/OCaml")}]
+    groups = [candidate["lang"][1] for candidate in interleave(found)]
+    assert groups[:3] == ["Haskell/OCaml", "Python", "Rust"]
+    assert groups[3:] == ["Python", "Rust", "Python", "Rust"]
+    assert interleave(list(reversed(found))) == interleave(found)
