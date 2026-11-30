@@ -170,3 +170,18 @@ def test_parse_arxiv() -> None:
     assert body.rstrip().endswith("## Notes\n\n1.  Measured in dollars of the year 2020.")
     for dropped in ("Ann Smith", "Abstract", "Jones 2001", "(1)", "x1.png"):
         assert dropped not in body
+
+
+def test_parse_arxiv_keeps_thanks_out_of_the_title() -> None:
+    thanks = (
+        '<span class="ltx_pubnotes"><span class="ltx_pubnotes_content">'
+        '<span class="ltx_pubnote ltx_role_thanks"><span class="ltx_note_name">Thanks: </span>'
+        "We thank Bo Lee for comments.</span></span></span>"
+    )
+    parsed = parse_arxiv(
+        ARXIV.replace("<em>weather</em></h1>", f"<em>weather</em>{thanks}</h1>").encode(), ""
+    )
+    assert not isinstance(parsed, str)
+    title, body, _ = parsed
+    assert title == "Wages and weather"
+    assert "Bo Lee" not in body

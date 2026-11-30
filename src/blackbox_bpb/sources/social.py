@@ -711,7 +711,6 @@ def parse_arxiv(raw: bytes, license_: str) -> tuple[str, str, str] | str:
     if declares_ai(" ".join(acknowledgements)):
         return "declares generative-AI use"
     heading = next((e for e in article.iter("h1") if "ltx_title_document" in classes(e)), None)
-    title = text_of(heading) if heading is not None else ""
     dropped = [e for e in article.iter() if classes(e) & ARXIV_DROPPED or e is heading]
     dropped += [e for e in article.iter("h6") if "ltx_title_abstract" in classes(e)]
     dropped += [
@@ -719,6 +718,8 @@ def parse_arxiv(raw: bytes, license_: str) -> tuple[str, str, str] | str:
     ]
     for element in dropped:
         remove(element)
+    # Read after the drops, which take a \thanks note (ltx_pubnotes) out of the heading too.
+    title = text_of(heading) if heading is not None else ""
     notes = arxiv_notes(article)
     rewrite_latexml(article)
     body = markdown(lxml.html.tostring(article, encoding="unicode") + notes)
