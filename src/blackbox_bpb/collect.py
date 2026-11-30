@@ -5,6 +5,7 @@ writes up to limit per domain to documents/."""
 import hashlib
 import re
 import unicodedata
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -13,7 +14,7 @@ from pathlib import Path
 import lxml.etree
 import lxml.html
 import pypandoc
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 USER_AGENT = "blackbox-bpb/0.1 (research benchmark; fetches each page once)"
 MIN_BYTES = 4_000  # shorter documents are noisy; whole documents only, never truncated
@@ -33,20 +34,9 @@ class Item:
 
 
 DOMAINS = {
-    "code": "Source code from mature open-source repositories",
-    "math": "Mathematics and statistics papers",
-    "science": "Physical sciences, engineering and computer science papers",
-    "biomed": "Biomedical research and clinical case reports",
-    "social": "Humanities and social science scholarship",
-    "law": "Court opinions and regulations",
-    "finance": "Economics, central banking and financial reporting",
-    "reference": "New encyclopedia articles",
-    "news": "Original news reporting",
-    "dialogue": "Transcribed spoken debate and questioning",
-    "fiction": "Original fiction",
-    "specs": "Technical standards drafts and patents",
-    "multilingual": "Original non-English text",
-}
+    "code", "math", "science", "biomed", "social", "law", "finance",
+    "reference", "news", "dialogue", "fiction", "specs", "multilingual",
+}  # fmt: skip
 
 
 def month_bounds(month: str) -> tuple[datetime, datetime]:
@@ -61,7 +51,19 @@ def in_month(published: datetime, month: str) -> bool:
     return start <= published < end
 
 
-@retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)
+def transient(error: BaseException) -> bool:
+    """Worth retrying: a timeout, a dropped connection, rate limiting or a server error, not a 404."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code == 429 or error.code >= 500  # noqa: PLR2004 -- HTTP status codes
+    return isinstance(error, urllib.error.URLError | TimeoutError | ConnectionError)
+
+
+@retry(
+    retry=retry_if_exception(transient),
+    stop=stop_after_attempt(5),
+    wait=wait_exponential(min=2, max=60),
+    reraise=True,
+)
 def http_get(url: str, headers: dict[str, str] | None = None) -> bytes:
     if not url.startswith("https://"):
         msg = f"https only: {url}"

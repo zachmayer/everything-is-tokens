@@ -1,6 +1,8 @@
+import urllib.error
 from datetime import UTC, datetime
+from email.message import Message
 
-from blackbox_bpb.collect import Item, check, html_to_markdown, month_bounds, normalize, render
+from blackbox_bpb.collect import Item, check, html_to_markdown, month_bounds, normalize, render, transient
 from blackbox_bpb.inputs import scored_text
 
 
@@ -79,3 +81,19 @@ def test_html_to_markdown_writes_merged_cells_as_a_pipe_table() -> None:
     )
     assert "[TABLE]" not in markdown
     assert "| a b   | c d |" in markdown
+
+
+def test_only_transient_errors_are_retried() -> None:
+    errors = {
+        code: urllib.error.HTTPError("https://example.com", code, "", Message(), None)
+        for code in (503, 429, 404)
+    }
+    try:
+        assert transient(errors[503])
+        assert transient(errors[429])
+        assert not transient(errors[404])
+    finally:
+        for error in errors.values():
+            error.close()
+    assert transient(TimeoutError())
+    assert not transient(ValueError("https only"))

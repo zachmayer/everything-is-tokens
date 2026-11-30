@@ -84,11 +84,11 @@ def gpu_usd_per_hour(gpu: str) -> float:
 @app.function(timeout=4 * 3600, volumes={"/root/.cache/huggingface": hf_cache})
 def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
     """Each text's scores, in order. The weights must already be in the volume (fetch)."""
-    started = time.monotonic()
-    tokenizer, llm = load(spec)
     if spec["start_token"] is None:
         msg = f"{spec['hf']} has no start_token; run bpb calibrate"
         raise ValueError(msg)
+    started = time.monotonic()
+    tokenizer, llm = load(spec)
     start = token_id(tokenizer, spec["start_token"])
     document_scores(llm, start, [start] * WINDOW, [(0, 0)] * WINDOW)  # compile kernels for full windows
     load_seconds = time.monotonic() - started

@@ -159,6 +159,8 @@ def parse_records(xml: bytes, month: str) -> tuple[list[Paper], str | None]:
         license_ = LICENSES.get(meta.findtext("a:license", "", OAI_NS).strip())
         if not paper_id.startswith(prefix) or license_ is None:
             continue
+        if meta.findtext("a:journal-ref", "", OAI_NS).strip():  # published before: older text
+            continue
         authors = tuple(
             " ".join(f"{a.findtext('a:forenames', '', OAI_NS)} {a.findtext('a:keyname', '', OAI_NS)}".split())
             for a in meta.iterfind("a:authors/a:author", OAI_NS)

@@ -1,6 +1,6 @@
 # blackbox-bpb
 
-How well open models predict text written after they were trained: log loss on about 650 full-length documents first published each month, in 13 domains. Every model runs at native precision on one GPU.
+How well open models predict text written after they were trained: log loss on about 650 full-length documents first published each month, in 13 domains. Every model runs in bfloat16 on one GPU.
 
 ## Results
 
