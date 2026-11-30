@@ -68,7 +68,7 @@ def cost_chart(model_rows: list[dict], path: Path) -> None:
         axes.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         axes.spines[side].set_color(DOMINATED)
-    axes.legend(frameon=False, labelcolor=INK, loc="upper right")
+    axes.legend(frameon=False, labelcolor=INK, loc="lower left")
     figure.tight_layout()
     with mpl.rc_context({"svg.hashsalt": "blackbox-bpb", "svg.fonttype": "none"}):
         figure.savefig(path, format="svg", metadata={"Date": None})

@@ -162,7 +162,12 @@ def is_cached(spec: ModelSpec) -> bool:
 
 def load(spec: ModelSpec) -> tuple["AutoTokenizer", "LLM"]:
     tokenizer = AutoTokenizer.from_pretrained(
-        spec["hf"], revision=spec["revision"], trust_remote_code=spec["trust_remote_code"]
+        spec["hf"],
+        revision=spec["revision"],
+        trust_remote_code=spec["trust_remote_code"],
+        # Mistral repos default to mistral-common's tokenizer, which gives no character offsets; their
+        # tokenizer.json has the same vocabulary. A no-op for every other repo.
+        mistral_format=False,
     )
     llm = LLM(
         model=spec["hf"],
@@ -199,8 +204,8 @@ def start_candidates(tokenizer: "AutoTokenizer", spec: ModelSpec) -> list[int]:
         added[0] if added != tokenizer("a", add_special_tokens=False)["input_ids"] else None,
         tokenizer.bos_token_id,
         tokenizer.eos_token_id,
-        config.bos_token_id,
-        *(config.eos_token_id if isinstance(config.eos_token_id, list) else [config.eos_token_id]),
+        getattr(config, "bos_token_id", None),  # some configs (BailingMoeV3) don't define one
+        *(eos if isinstance(eos := getattr(config, "eos_token_id", None), list) else [eos]),
     ]
     return list(dict.fromkeys(token for token in named if token is not None))
 

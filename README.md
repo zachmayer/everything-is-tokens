@@ -5,13 +5,15 @@ How well open models predict text written after they were trained: log loss on a
 ## Results
 
 <!-- results:start -->
-| Rank | Model | Nats per byte | Documents | Cost of a full run |
-| ---: | --- | ---: | ---: | ---: |
-| 1 | gemma-4-31b | 0.338 | 646 | $1.52 |
-| 2 | qwen3.8-27b | 0.359 | 646 | $1.27 |
-| 3 | nemotron-3-nano-30b-base | 0.365 | 646 | $0.57 |
-| 4 | marin-32b-base | 0.373 | 646 | $1.42 |
-| 5 | olmo-3-32b | 0.376 | 646 | $1.49 |
+Mean over 646 documents, each weighted equally.
+
+| Rank | Model | Log loss (nats per byte) | Cost of a monthly run |
+| ---: | --- | ---: | ---: |
+| 1 | gemma-4-31b | 0.338 | $1.52 |
+| 2 | qwen3.8-27b | 0.359 | $1.27 |
+| 3 | nemotron-3-nano-30b-base | 0.365 | $0.57 |
+| 4 | marin-32b-base | 0.373 | $1.42 |
+| 5 | olmo-3-32b | 0.376 | $1.49 |
 <!-- results:end -->
 
 ![Log loss against the cost of a monthly run, with the Pareto frontier](results/cost_vs_log_loss.svg)
