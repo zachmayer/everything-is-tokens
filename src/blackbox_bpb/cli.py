@@ -8,6 +8,7 @@ import re
 import statistics
 import tempfile
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import click
@@ -31,7 +32,7 @@ from blackbox_bpb.inputs import (
     read_documents,
     score_path,
 )
-from blackbox_bpb.remote import JobResult, TokenScores
+from blackbox_bpb.remote import TextResult, TokenScores
 
 TARGETS_PER_DOCUMENT = 3
 PAIR_COLUMNS = ["doc_id", "model", "nats_per_byte", "seconds"]
@@ -48,7 +49,8 @@ def main() -> None:
 
 @main.command()
 def score() -> None:
-    """Score every (document, model) pair not yet in scores/, one Modal container per model."""
+    """Score every (document, model) pair not yet in scores/: one Modal container per model, all running
+    at once, each document's scores written as it finishes."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
     todo = {
@@ -59,40 +61,43 @@ def score() -> None:
     if not todo:
         click.echo("Every pair is already scored.")
         return
-    failures = []
-    with modal.enable_output(), remote.app.run():
-        calls = {
-            model: remote.score.with_options(gpu=model.gpu).spawn(model.spec, [doc.text for doc in docs])
-            for model, docs in todo.items()
-        }
-        for model, call in calls.items():
-            try:
-                write_scores(model, todo[model], call.get())
-            except Exception as error:  # noqa: BLE001 -- reported below; the other models' scores still land
-                failures.append(f"{model.name}: {error!r}")
+    with modal.enable_output(), remote.app.run(), ThreadPoolExecutor(max_workers=len(todo)) as pool:
+        futures = {pool.submit(score_model, model, docs): model for model, docs in todo.items()}
+        failures = [
+            f"{futures[future].name}: {future.exception()!r}" for future in futures if future.exception()
+        ]
     if failures:
         raise click.ClickException("Models failed:\n" + "\n".join(failures))
+
+
+def score_model(model: Model, documents: list[Document]) -> None:
+    call = remote.score.with_options(gpu=model.gpu)
+    for result in call.remote_gen(model.spec, [doc.text for doc in documents]):
+        write_score(model, documents[result["index"]], result)
+        click.echo(f"{model.name}: {documents[result['index']].doc_id} ({result['seconds']:.1f} s)")
 
 
 @main.command()
 @click.argument("source")
 @click.option("--month", required=True, help="YYYY-MM: only documents first published that month.")
-@click.option("--limit", type=int, required=True, help="Most documents to write.")
+@click.option("--limit", type=int, required=True, help="Most documents to write per domain.")
 def collect(source: str, month: str, limit: int) -> None:
-    """Write up to LIMIT of SOURCE's documents from MONTH to documents/. SOURCE names a module in
-    blackbox_bpb.sources."""
+    """Write up to LIMIT documents per domain from SOURCE's MONTH to documents/. SOURCE names a module
+    in blackbox_bpb.sources; its DOMAINS lists the domains it serves."""
     module = importlib.import_module(f"blackbox_bpb.sources.{source}")
     DOCUMENTS.mkdir(exist_ok=True)
-    written = 0
+    written = dict.fromkeys(module.DOMAINS, 0)
     for item in module.collect(month, limit):
+        if written[item.domain] == limit:
+            continue
         if (reason := check(item, month)) is not None:
             click.echo(f"skip {item.url}: {reason}")
             continue
         click.echo(f"wrote {write(item, DOCUMENTS)}")
-        written += 1
-        if written == limit:
+        written[item.domain] += 1
+        if all(count == limit for count in written.values()):
             break
-    click.echo(f"{source}: {written} documents")
+    click.echo(f"{source}: " + ", ".join(f"{count} {domain}" for domain, count in written.items()))
 
 
 @main.command()
@@ -132,28 +137,27 @@ def latest_revision(hf: str) -> str:
         return json.load(response)["sha"]
 
 
-def write_scores(model: Model, documents: list[Document], result: JobResult) -> None:
-    """One JSON per pair, written whole or not at all. seconds is the document's own scoring time; the
+def write_score(model: Model, document: Document, result: TextResult) -> None:
+    """One pair's JSON, written whole or not at all. seconds is the document's own scoring time; the
     call's download and load times are recorded beside it, not split across documents."""
-    for document, text, seconds in zip(documents, result["texts"], result["text_seconds"], strict=True):
-        path = score_path(document.doc_id, model.name)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        record = {
-            "doc_id": document.doc_id,
-            "text_sha256": document.sha256,
-            "model": model.name,
-            "model_config": model.spec,
-            "config_sha256": model.config_sha256,
-            "scoring": remote.SCORING,
-            "call_id": result["call_id"],
-            "call_download_seconds": result["download_seconds"],
-            "call_load_seconds": result["load_seconds"],
-            "seconds": seconds,
-            **text,
-        }
-        with tempfile.NamedTemporaryFile("w", dir=path.parent, suffix=".partial", delete=False) as partial:
-            partial.write(json.dumps(record) + "\n")
-        Path(partial.name).replace(path)
+    path = score_path(document.doc_id, model.name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "doc_id": document.doc_id,
+        "text_sha256": document.sha256,
+        "model": model.name,
+        "model_config": model.spec,
+        "config_sha256": model.config_sha256,
+        "scoring": remote.SCORING,
+        "call_id": result["call_id"],
+        "call_download_seconds": result["download_seconds"],
+        "call_load_seconds": result["load_seconds"],
+        "seconds": result["seconds"],
+        **result["scores"],
+    }
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, suffix=".partial", delete=False) as partial:
+        partial.write(json.dumps(record) + "\n")
+    Path(partial.name).replace(path)
 
 
 def load_record(doc_id: str, model_name: str) -> dict:
