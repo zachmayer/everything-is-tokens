@@ -7,8 +7,8 @@
 - 360info (CC BY 4.0): the WordPress API.
 
 Each outlet's candidates are ordered by sha1(url); outlets take turns, one document each, at most
-PER_OUTLET documents per outlet and PER_KEY per author, series (Global Voices' Spotlights, ProPublica's
-series) or 360info's Energy package. Leading and trailing editor's notes, bylines, author bios, credits
+PER_OUTLET documents per outlet and PER_KEY per author or series (Global Voices' Spotlights, ProPublica's
+series). Leading and trailing editor's notes, bylines, author bios, credits
 and tip requests are dropped; figure captions stay as paragraphs. Skipped: posts republished from
 another outlet, translations, newsletters, photo essays, the outlets' own announcements. Raw downloads
 are cached under CACHE.
@@ -41,7 +41,6 @@ PER_OUTLET = 15
 PER_KEY = 2
 PAGE_SIZE = 100  # the WordPress API's maximum
 REQUEST_PAUSE = 1.0  # seconds between uncached requests
-INFO360_ENERGY = 1425  # 360info's Energy category: its November posts are mostly one package on renewables
 GRAPHIC_SENTENCES = 5  # chart notes run to 3 sentences; storytelling graphics to 7 or more
 CONVERSATION_EDITIONS = ["us", "uk", "au", "africa", "ca", "global", "nz", "europe"]
 
@@ -278,7 +277,7 @@ def info360(month: str) -> list[Candidate]:
         item = wordpress_item(post, "CC-BY-4.0", "")
         if isinstance(item, str):
             return item
-        return item, ["360info-energy"] if INFO360_ENERGY in post["categories"] else []
+        return item, []
 
     return [(post["link"], lambda post=post: build(post)) for post in posts]
 
@@ -317,7 +316,8 @@ def conversation(month: str) -> list[Candidate]:
     year = month[:4]
     urls: set[str] = set()
     for edition in CONVERSATION_EDITIONS:
-        sitemap = cached_get(f"https://theconversation.com/{edition}/sitemap_archive_{year}.xml").decode()
+        # Not cached: the year's sitemap grows every month.
+        sitemap = http_get(f"https://theconversation.com/{edition}/sitemap_archive_{year}.xml").decode()
         urls.update(conversation_urls(sitemap, month))
 
     def build(url: str) -> Built:

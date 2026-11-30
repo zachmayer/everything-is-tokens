@@ -118,11 +118,15 @@ def test_ai_reason_reads_trailers_disclosures_but_not_unchecked_template_boxes()
 
 
 def test_commits_reason_rejects_old_commits_and_truncated_lists() -> None:
-    assert commits_reason(detail(["Add"], ["2026-10-02T00:00:00Z"]), "2026-11") is None
-    old = detail(["Add", "Fix"], ["2026-11-10T00:00:00Z", "2026-09-30T23:00:00Z"])
-    assert commits_reason(old, "2026-11") == "a commit before the previous month"
+    assert commits_reason(detail(["Add"], ["2026-11-02T00:00:00Z"]), "2026-11") is None
+    old = detail(["Add", "Fix"], ["2026-11-10T00:00:00Z", "2026-10-31T23:00:00Z"])
+    assert commits_reason(old, "2026-11") == "a commit from before the month"
     revert = detail(["Restore X\n\nThis reverts commit cc50889."], ["2026-11-02T00:00:00Z"])
     assert commits_reason(revert, "2026-11") == "a revert commit"
+    assert (
+        commits_reason(detail(["Revert the parser"], ["2026-11-02T00:00:00Z"]), "2026-11")
+        == "a revert commit"
+    )
     truncated = {**detail(["Add"], ["2026-11-02T00:00:00Z"]), "commits": {"totalCount": 150, "nodes": []}}
     assert commits_reason(truncated, "2026-11") == "over 100 commits"
 

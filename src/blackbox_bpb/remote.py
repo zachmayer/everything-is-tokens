@@ -4,7 +4,6 @@ document's scores as it finishes. A document longer than one window is scored in
 Imports only the standard library and modal at top level, since the Modal image runs this module.
 """
 
-import os
 import time
 import uuid
 from collections.abc import Iterator
@@ -16,14 +15,18 @@ VLLM_VERSION = "0.34.0"
 TRANSFORMERS_VERSION = "5.22.2"
 TENACITY_VERSION = "9.2.1"
 SCORER_VERSION = 6  # bump when a change here alters scores, so every cached score is redone
-SCORING = f"vllm {VLLM_VERSION}, transformers {TRANSFORMERS_VERSION}, scorer {SCORER_VERSION}"
-GPU_USD_PER_HOUR = {"H100": 3.95, "H200": 4.54, "B200": 6.25}  # Modal list prices, checked 2026-09-25
+GPU_USD_PER_HOUR = {"H100": 3.95, "H200": 4.54}  # Modal list prices, checked 2026-11-30
 MAX_MODEL_LEN = 4096  # fixed for every model and document; every model here supports at least this
 # Text tokens per prompt: the start token comes first, and vLLM needs room for the one generated token.
 WINDOW = MAX_MODEL_LEN - 2
 # Tokens per prefill step. It bounds the prompt log-prob tensors (tokens x vocabulary, float32), which
 # vLLM's memory profiling doesn't count: 2,048 x 262,144 (Gemma's vocabulary) x 4 bytes is 2 GB.
 BATCHED_TOKENS = 2048
+# Everything that decides a score besides the text and the model's entry: part of every cache key.
+SCORING = (
+    f"vllm {VLLM_VERSION}, transformers {TRANSFORMERS_VERSION}, scorer {SCORER_VERSION}, "
+    f"bfloat16, {WINDOW}-token windows"
+)
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -37,7 +40,6 @@ app = modal.App("blackbox-bpb", image=image)
 
 with image.imports():
     from huggingface_hub import snapshot_download
-    from huggingface_hub.errors import LocalEntryNotFoundError
     from tenacity import retry, stop_after_attempt, wait_exponential
     from transformers import AutoConfig, AutoTokenizer
     from vllm import LLM, SamplingParams
@@ -47,7 +49,7 @@ with image.imports():
 class ModelSpec(TypedDict):
     hf: str
     revision: str
-    gpu: str  # a Modal GPU string, such as "H100!" or "H200:2"; more than one GPU splits the model
+    gpu: str  # one Modal GPU: "H100!" (no substitution) or "H200"
     start_token: str | None  # None only when calibrating, which tries the candidates
     trust_remote_code: bool
 
@@ -63,9 +65,8 @@ class TokenScores(TypedDict):
 
 
 class TextResult(TypedDict):
-    call_id: str  # one per container: its download and load times are shared by its texts
-    download_seconds: float  # zero once the weights are in the volume
-    load_seconds: float  # tokenizer, model startup and one warm-up pass
+    call_id: str  # one per container: its load time is shared by its texts
+    load_seconds: float  # tokenizer, model startup and one full-window warm-up pass
     index: int  # which of the call's texts
     seconds: float  # scoring time for this text
     scores: TokenScores
@@ -76,27 +77,20 @@ class Candidate(TypedDict):
     nats: float  # the calibration text's total log loss, starting from this token
 
 
-def gpu_count(gpu: str) -> int:
-    return int(gpu.split(":")[1]) if ":" in gpu else 1
-
-
 def gpu_usd_per_hour(gpu: str) -> float:
-    return GPU_USD_PER_HOUR[gpu.split(":", maxsplit=1)[0].rstrip("!")] * gpu_count(gpu)
+    return GPU_USD_PER_HOUR[gpu.rstrip("!")]
 
 
 @app.function(timeout=4 * 3600, volumes={"/root/.cache/huggingface": hf_cache})
 def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
-    started = time.monotonic()
-    download(spec)
-    download_seconds = time.monotonic() - started
-
+    """Each text's scores, in order. The weights must already be in the volume (fetch)."""
     started = time.monotonic()
     tokenizer, llm = load(spec)
     if spec["start_token"] is None:
         msg = f"{spec['hf']} has no start_token; run bpb calibrate"
         raise ValueError(msg)
     start = token_id(tokenizer, spec["start_token"])
-    document_scores(llm, start, [start], [(0, 0)])  # warm up
+    document_scores(llm, start, [start] * WINDOW, [(0, 0)] * WINDOW)  # compile kernels for full windows
     load_seconds = time.monotonic() - started
 
     call_id = uuid.uuid4().hex
@@ -105,7 +99,6 @@ def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
         scores = document_scores(llm, start, *encode(tokenizer, text))
         yield TextResult(
             call_id=call_id,
-            download_seconds=download_seconds,
             load_seconds=load_seconds,
             index=index,
             seconds=time.monotonic() - text_started,
@@ -115,8 +108,8 @@ def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
 
 @app.function(timeout=3600, volumes={"/root/.cache/huggingface": hf_cache})
 def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
-    """The calibration text's log loss from each plausible start token, best first."""
-    download(spec)
+    """The calibration text's log loss from each plausible start token, best first. The weights must
+    already be in the volume (fetch)."""
     tokenizer, llm = load(spec)
     ids, offsets = encode(tokenizer, text)
     candidates = []
@@ -128,36 +121,20 @@ def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
 
 @app.function(timeout=4 * 3600, volumes={"/root/.cache/huggingface": hf_cache}, cpu=2.0, memory=4096)
 def fetch(spec: ModelSpec) -> float:
-    """Download a model's weights into the volume on a CPU-only container, so no GPU waits for the
-    download; the seconds it took (near zero once cached)."""
+    """Put a model's weights in the volume on a CPU-only container, so no GPU waits for a download;
+    the seconds it took. Every file is checked against the pinned revision, so an interrupted
+    download is finished rather than mistaken for a complete one."""
     started = time.monotonic()
-    download(spec)
+    retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)(snapshot_download)(
+        spec["hf"], revision=spec["revision"], ignore_patterns=DUPLICATE_WEIGHTS
+    )
+    hf_cache.commit()
     return time.monotonic() - started
 
 
 # Copies of the weights vLLM doesn't load: the original checkpoint (gpt-oss), Apple Metal weights,
 # and Mistral's own format beside the Hugging Face one.
 DUPLICATE_WEIGHTS = ["original/*", "metal/*", "consolidated*"]
-
-
-def download(spec: ModelSpec) -> None:
-    """Make sure the pinned weights are in the volume, which keeps them between runs. Only a model's
-    first run downloads, retrying Hugging Face's transient failures. After this nothing touches the
-    network."""
-    if not is_cached(spec):
-        retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)(
-            snapshot_download
-        )(spec["hf"], revision=spec["revision"], ignore_patterns=DUPLICATE_WEIGHTS)
-        hf_cache.commit()
-    os.environ["HF_HUB_OFFLINE"] = "1"
-
-
-def is_cached(spec: ModelSpec) -> bool:
-    try:
-        snapshot_download(spec["hf"], revision=spec["revision"], local_files_only=True)
-    except LocalEntryNotFoundError:
-        return False
-    return True
 
 
 def load(spec: ModelSpec) -> tuple["AutoTokenizer", "LLM"]:
@@ -173,7 +150,6 @@ def load(spec: ModelSpec) -> tuple["AutoTokenizer", "LLM"]:
         model=spec["hf"],
         revision=spec["revision"],
         trust_remote_code=spec["trust_remote_code"],
-        tensor_parallel_size=gpu_count(spec["gpu"]),
         dtype="bfloat16",
         max_model_len=MAX_MODEL_LEN,
         max_num_batched_tokens=BATCHED_TOKENS,
@@ -199,9 +175,10 @@ def start_candidates(tokenizer: "AutoTokenizer", spec: ModelSpec) -> list[int]:
     config = AutoConfig.from_pretrained(
         spec["hf"], revision=spec["revision"], trust_remote_code=spec["trust_remote_code"]
     ).get_text_config()
+    plain = tokenizer("a", add_special_tokens=False)["input_ids"]
     added = tokenizer("a", add_special_tokens=True)["input_ids"]
     named = [
-        added[0] if added != tokenizer("a", add_special_tokens=False)["input_ids"] else None,
+        added[0] if added[1:] == plain else None,  # a token the tokenizer prepends, not text
         tokenizer.bos_token_id,
         tokenizer.eos_token_id,
         getattr(config, "bos_token_id", None),  # some configs (BailingMoeV3) don't define one
@@ -218,6 +195,9 @@ def encode(tokenizer: "AutoTokenizer", text: str) -> tuple[list[int], list[tuple
         text, add_special_tokens=False, split_special_tokens=True, return_offsets_mapping=True
     )
     ids = list(encoded["input_ids"])
+    if special := set(ids) & set(tokenizer.all_special_ids):
+        msg = f"{tokenizer.name_or_path} encoded text as control tokens {sorted(special)}: {text[:60]!r}"
+        raise ValueError(msg)
     if tokenizer.decode(ids, clean_up_tokenization_spaces=False) != text:
         msg = f"{tokenizer.name_or_path} can't reproduce the text from its tokens: {text[:60]!r}"
         raise ValueError(msg)

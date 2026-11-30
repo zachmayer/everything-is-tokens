@@ -2,8 +2,9 @@
   "hf": "google/gemma-4-31B",
   "revision": "5bbc2fb1c1b2c611d06e3d9f23c170ba21659d89",
   "gpu": "H100!",
-  "start_token": "<bos>",
   "trust_remote_code": false,
+  "weights_committed": "2026-04-02T10:52:54.000Z",
+  "start_token": "<bos>",
   "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 5",
   "candidates": [
     {

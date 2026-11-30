@@ -14,6 +14,7 @@ Proposals come first, up to PROPOSAL_SHARE of the limit; drafts fill the rest. A
 documents share a project, a draft's first author (the name's second word) or its target group.
 """
 
+import base64
 import hashlib
 import json
 import re
@@ -483,7 +484,9 @@ def proposal_items(month: str, used: Counter[str]) -> Iterator[Item]:
         if pr["state"] == "closed" and not pr["pull_request"].get("merged_at"):
             skip(url, "closed without merging")
             continue
-        text = http_get(added[0]["raw_url"]).decode()
+        if (text := text_in_month(repo, pr["number"], added[0]["filename"], month)) is None:
+            skip(url, "no commit of the file before the month ended")
+            continue
         title, body, own_license = proposal_markdown(added[0]["filename"], text, pr["title"])
         if not project.license and own_license not in BIP_LICENSES:
             skip(url, f"license {own_license or 'missing'}")
@@ -497,6 +500,23 @@ def proposal_items(month: str, used: Counter[str]) -> Iterator[Item]:
         if check(item, month) is None:
             used[project.key] += 1
         yield item
+
+
+def text_in_month(repo: str, number: int, filename: str, month: str) -> str | None:
+    """The file as of the pull request's last commit before the month ended, so recollecting a past
+    month doesn't pick up later edits; None if the file isn't in that commit."""
+    end = month_bounds(month)[1]
+    commits = gh(f"repos/{repo}/pulls/{number}/commits", per_page="100")
+    shas = [c["sha"] for c in commits if datetime.fromisoformat(c["commit"]["committer"]["date"]) < end]
+    if not shas:
+        return None
+    try:
+        content = gh(f"repos/{repo}/contents/{filename}", ref=shas[-1])
+    except subprocess.CalledProcessError:  # a 404: the file was added after that commit
+        return None
+    if not isinstance(content, dict):  # a directory listing, not a file
+        return None
+    return base64.b64decode(content["content"]).decode()
 
 
 def proposal_markdown(filename: str, text: str, pr_title: str) -> tuple[str, str, str]:

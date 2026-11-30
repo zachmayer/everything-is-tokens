@@ -18,6 +18,6 @@ Mean over 646 documents, each weighted equally.
 
 ![Log loss against the cost of a monthly run, with the Pareto frontier](results/cost_vs_log_loss.svg)
 
-- **Log loss** (cross-entropy), in nats per byte: a model's surprisal summed over every token of a document, divided by the document's UTF-8 bytes. Lower is better, and the tokenizer doesn't matter. Each document counts once, whatever its length.
+- **Log loss** (cross-entropy), in nats per byte: a model's surprisal summed over every token of a document, divided by the document's UTF-8 bytes, so models with different tokenizers compare. Lower is better. Each document counts once, whatever its length.
 - **Cost:** GPU time for one model load plus every document, at Modal list prices.
 - **More:** [how it works](docs/method.md), [the documents](docs/documents.md), and `make help` for the commands.

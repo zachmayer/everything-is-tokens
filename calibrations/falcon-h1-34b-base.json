@@ -1,0 +1,19 @@
+{
+  "hf": "tiiuae/Falcon-H1-34B-Base",
+  "revision": "db4eb5f380b8a94f2842ba5cc1b49095a244509d",
+  "gpu": "H200",
+  "trust_remote_code": false,
+  "weights_committed": "2025-05-01T06:04:58.000Z",
+  "start_token": "<|end_of_text|>",
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6",
+  "candidates": [
+    {
+      "token": "<|end_of_text|>",
+      "nats": 676.7693638669516
+    },
+    {
+      "token": ">>ABSTRACT<<",
+      "nats": 691.7694209656147
+    }
+  ]
+}

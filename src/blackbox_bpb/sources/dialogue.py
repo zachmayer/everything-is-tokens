@@ -9,9 +9,9 @@
 
 The first round yields about 40% committee evidence, 30% Hansard and 30% Congressional Record of
 `limit`; later rounds fill from whichever sub-source still has documents. Each document is one
-session or debate item; one longer than MAX_BYTES keeps its leading speaker turns up to that size,
-never cutting a speech. Material that was not spoken (Congressional Record bill texts and letters,
-Hansard divisions and column numbers, editorial italics, cover pages) is dropped."""
+session or debate item, whole; one too long for a document is skipped. Material that was not
+spoken (Congressional Record bill texts and letters, Hansard divisions and column numbers,
+editorial italics, cover pages) is dropped."""
 
 import base64
 import hashlib
@@ -22,13 +22,14 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from itertools import islice
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import click
 import lxml.etree
 import lxml.html
 
 from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import MAX_BYTES, Item, check, http_get, in_month, month_bounds
+from blackbox_bpb.collect import Item, check, http_get, in_month, month_bounds
 
 DOMAINS = ("dialogue",)
 
@@ -44,7 +45,6 @@ SHARES = {"committee": 0.4, "hansard": 0.3, "crec": 0.3}
 PER_COMMITTEE = 2
 MIN_SPEAKERS = 3
 MAX_LABEL = 80  # a longer first span is prose, not a speaker label
-BUDGET = MAX_BYTES - 6_000  # room for the title and normalize()
 HANSARD_SECTIONS = {"Commons": ("Debate", "WestHall"), "Lords": ("Debate",)}
 # Hansard item tags kept: spoken paragraphs, quotations read out, and (when attributed) the
 # question or motion a Lords item opens with. Headings, amendments, procedure and dates go.
@@ -96,10 +96,9 @@ def prune(turns: list[Turn]) -> list[Turn]:
 
 
 def render(turns: list[Turn]) -> str:
-    """Turns as "**Name:** text" paragraphs and "## Heading" lines, stopping before the turn that
-    would take the body past BUDGET bytes."""
+    """Turns as "**Name:** text" paragraphs and "## Heading" lines, the whole debate: one too long for
+    a document fails check()."""
     blocks: list[str] = []
-    size = 0
     for speaker, paragraphs in turns:
         if speaker is None:
             block = f"## {paragraphs[0]}"
@@ -107,9 +106,6 @@ def render(turns: list[Turn]) -> str:
             block = f"**{speaker}:** " + "\n\n".join(paragraphs)
         else:
             block = "\n\n".join(paragraphs)
-        size += len(block.encode()) + 2
-        if size > BUDGET:
-            break
         blocks.append(block)
     while blocks and blocks[-1].startswith("## "):
         blocks.pop()
@@ -233,8 +229,8 @@ def committee_items(month: str) -> Iterator[Item]:
 
 
 def utc(timestamp: str) -> datetime:
-    """A naive UK timestamp from the Parliament APIs; UK time is UTC in November."""
-    return datetime.fromisoformat(timestamp).replace(tzinfo=UTC)
+    """A naive UK timestamp from the Parliament APIs, in UTC."""
+    return datetime.fromisoformat(timestamp).replace(tzinfo=ZoneInfo("Europe/London")).astimezone(UTC)
 
 
 # UK Hansard
@@ -398,7 +394,7 @@ def crec_turns(html: str) -> list[Turn]:
 def crec_candidates(month: str) -> list[tuple[str, str, datetime]]:
     """(url, title, publication date) of each House and Senate granule with two or more Members
     speaking in the month's daily issues."""
-    sitemap = fetch(f"{GOVINFO}/sitemap/CREC_{month[:4]}_sitemap.xml").decode()
+    sitemap = http_get(f"{GOVINFO}/sitemap/CREC_{month[:4]}_sitemap.xml").decode()  # grows all year
     candidates = []
     for package in sorted(set(re.findall(rf"CREC-{month}-\d\d", sitemap))):
         mods = lxml.etree.fromstring(fetch(f"{GOVINFO}/metadata/pkg/{package}/mods.xml"))

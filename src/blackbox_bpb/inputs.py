@@ -5,9 +5,10 @@ import json
 import re
 import tomllib
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
-from blackbox_bpb.remote import SCORING, ModelSpec
+from blackbox_bpb.remote import GPU_USD_PER_HOUR, SCORING, ModelSpec
 
 DOCUMENTS = Path("documents")
 MODELS = Path("models.toml")
@@ -22,6 +23,7 @@ MODEL_KEYS: dict[str, type] = {
     "gpu": str,
     "start_token": str,
     "trust_remote_code": bool,
+    "base": bool,
 }
 
 
@@ -29,6 +31,7 @@ MODEL_KEYS: dict[str, type] = {
 class Document:
     doc_id: str
     text: str
+    published: str = ""  # the front matter's first-publication timestamp; calibration.md has none
 
     @property
     def sha256(self) -> str:
@@ -43,6 +46,7 @@ class Model:
     gpu: str
     start_token: str
     trust_remote_code: bool
+    base: bool  # a pretrained checkpoint, not chat-tuned; for reports only, not part of the cache key
 
     @property
     def spec(self) -> ModelSpec:
@@ -60,6 +64,14 @@ class Model:
         return hashlib.sha256(json.dumps(self.spec, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def front_matter(markdown: str) -> dict[str, str]:
+    """The leading front-matter block's "key: value" lines, or {} if there is none."""
+    lines = markdown.splitlines()
+    if not lines or lines[0] != "---":
+        return {}
+    return dict(line.split(": ", 1) for line in lines[1 : lines.index("---", 1)] if ": " in line)
+
+
 def scored_text(markdown: str) -> str:
     """Everything from the "# Title" line on, exactly. A leading front-matter block (between --- lines)
     and the blank lines after it aren't scored."""
@@ -72,12 +84,13 @@ def scored_text(markdown: str) -> str:
 
 def read_document(path: Path) -> Document:
     """A "# Title" line, then a body."""
-    text = scored_text(path.read_text())
+    markdown = path.read_text()
+    text = scored_text(markdown)
     title, _, body = text.partition("\n")
     if not title.startswith("# ") or not body.strip():
         msg = f"{path}: a document is a '# Title' line, then a body"
         raise ValueError(msg)
-    return Document(path.stem, text)
+    return Document(path.stem, text, front_matter(markdown).get("published", ""))
 
 
 def read_documents(directory: Path) -> list[Document]:
@@ -87,6 +100,34 @@ def read_documents(directory: Path) -> list[Document]:
         msg = f"No documents in {directory}/"
         raise ValueError(msg)
     return documents
+
+
+def check_fresh(documents: list[Document], models: list[Model]) -> str:
+    """The one month (YYYY-MM) all the documents were first published in. Raises unless there is
+    exactly one, and unless every model's weights were committed before it began: a model can't have
+    trained on text published after its weights existed."""
+    months = sorted({doc.published[:7] for doc in documents})
+    if len(months) != 1 or not months[0]:
+        msg = f"documents/ should hold one month's documents; first published in {months}"
+        raise ValueError(msg)
+    start = datetime.strptime(months[0], "%Y-%m").replace(tzinfo=UTC)
+    late = [
+        f"{model.name} ({committed:%Y-%m-%d})"
+        for model in models
+        if (committed := weights_committed(model)) >= start
+    ]
+    if late:
+        msg = (
+            f"Weights committed after {months[0]} began, so not eligible for its documents: {', '.join(late)}"
+        )
+        raise ValueError(msg)
+    return months[0]
+
+
+def weights_committed(model: Model) -> datetime:
+    """When the model's weight files were last committed, from its calibration record."""
+    path = CALIBRATIONS / f"{model.name}.json"
+    return datetime.fromisoformat(json.loads(path.read_text())["weights_committed"])
 
 
 def parse_models(text: str) -> list[Model]:
@@ -106,6 +147,9 @@ def parse_models(text: str) -> list[Model]:
             if not isinstance(table[key], kind):
                 msg = f"[{name}] {key} should be a {kind.__name__}"
                 raise TypeError(msg)
+        if table["gpu"].rstrip("!") not in GPU_USD_PER_HOUR:
+            msg = f"[{name}] gpu {table['gpu']!r}: one of {sorted(GPU_USD_PER_HOUR)}, with an optional '!'"
+            raise ValueError(msg)
         models.append(Model(name=name, **table))
     if not models:
         msg = "No models"
@@ -117,15 +161,20 @@ def score_path(doc_id: str, model_name: str) -> Path:
     return SCORES / doc_id / f"{model_name}.json"
 
 
-def is_scored(document: Document, model: Model) -> bool:
-    """A cached score counts only if it was made from this exact text, this exact model configuration,
-    and the current scoring code."""
+def cached_score(document: Document, model: Model) -> dict | None:
+    """The pair's cached score, or None if there is none made from this exact text, this exact model
+    configuration and the current scoring code."""
     path = score_path(document.doc_id, model.name)
     if not path.exists():
-        return False
+        return None
     record = json.loads(path.read_text())
-    return (
+    current = (
         record["text_sha256"] == document.sha256
         and record["config_sha256"] == model.config_sha256
         and record["scoring"] == SCORING
     )
+    return record if current else None
+
+
+def is_scored(document: Document, model: Model) -> bool:
+    return cached_score(document, model) is not None

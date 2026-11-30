@@ -1,6 +1,6 @@
 # Documents
 
-About 50 full-length documents per domain, first published in the month and openly licensed where possible. `make collect MONTH=YYYY-MM` runs every module in `src/blackbox_bpb/sources/`; each module says what it keeps and skips (translations, reposts, revisions of older text, disclosed AI writing). Raw downloads are cached in `.cache/`; clear a source's folder to refetch.
+About 50 full-length documents per domain, first published in the month and openly licensed where possible. `make collect MONTH=YYYY-MM` runs every module in `src/blackbox_bpb/sources/`; each module says what it keeps and skips (translations, reposts, revisions of older text, disclosed AI writing). Run it once the month is over: listings and pages keep changing, so the committed `documents/` is the reproducible input, not a later rerun. Raw downloads are cached in `.cache/`; clear a source's folder to refetch.
 
 | Domain | Source module | Sources |
 | --- | --- | --- |

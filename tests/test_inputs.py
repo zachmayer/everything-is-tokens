@@ -3,7 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from blackbox_bpb.inputs import Document, Model, is_scored, parse_models, read_documents, score_path
+from blackbox_bpb.inputs import (
+    Document,
+    Model,
+    check_fresh,
+    is_scored,
+    parse_models,
+    read_document,
+    read_documents,
+    score_path,
+)
 from blackbox_bpb.remote import SCORING
 
 GEMMA = """
@@ -13,11 +22,14 @@ revision = "abc123"
 gpu = "H100!"
 start_token = "<bos>"
 trust_remote_code = false
+base = true
 """
 
 
 def model(start_token: str = "<bos>") -> Model:
-    return Model("gemma", "google/gemma-4-31B", "abc123", "H100!", start_token, trust_remote_code=False)
+    return Model(
+        "gemma", "google/gemma-4-31B", "abc123", "H100!", start_token, trust_remote_code=False, base=True
+    )
 
 
 def test_parse_models_reads_one_table_per_model() -> None:
@@ -77,3 +89,26 @@ def test_parse_models_explains_an_unquoted_dotted_name() -> None:
     with pytest.raises(ValueError, match="quote a name with dots"):
         parse_models(GEMMA.replace("[gemma]", "[gemma.4]"))
     assert parse_models(GEMMA.replace("[gemma]", '["gemma.4"]'))[0].name == "gemma.4"
+
+
+def test_check_fresh_wants_one_month_and_weights_from_before_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "calibrations").mkdir()
+    (tmp_path / "calibrations" / "gemma.json").write_text('{"weights_committed": "2026-10-31T23:00:00.000Z"}')
+    november = [Document("a", "# A\nx", "2026-11-02T00:00:00+00:00"), Document("b", "# B\ny", "2026-11-30")]
+    assert check_fresh(november, [model("<bos>")]) == "2026-11"
+    with pytest.raises(ValueError, match="one month"):
+        check_fresh([*november, Document("c", "# C\nz", "2026-10-30")], [model("<bos>")])
+    with pytest.raises(ValueError, match="not eligible"):
+        check_fresh([Document("a", "# A\nx", "2026-10-15")], [model("<bos>")])
+
+
+def test_read_document_keeps_the_publication_date(tmp_path: Path) -> None:
+    path = tmp_path / "news_x_1.md"
+    path.write_text(
+        "---\nurl: https://example.com/a\npublished: 2026-11-05T00:00:00+00:00\n---\n\n# Title\nBody\n"
+    )
+    document = read_document(path)
+    assert (document.text, document.published) == ("# Title\nBody\n", "2026-11-05T00:00:00+00:00")

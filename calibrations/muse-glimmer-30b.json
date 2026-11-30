@@ -1,0 +1,19 @@
+{
+  "hf": "meta-models/Muse-Glimmer-30B",
+  "revision": "1297fd7dfeac4598948a5d15886968435c81c2b7",
+  "gpu": "H100!",
+  "trust_remote_code": false,
+  "weights_committed": "2026-08-10T07:51:02.000Z",
+  "start_token": "<|begin_of_text|>",
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6",
+  "candidates": [
+    {
+      "token": "<|begin_of_text|>",
+      "nats": 677.0002562160939
+    },
+    {
+      "token": "<|end_of_text|>",
+      "nats": 904.2057526795888
+    }
+  ]
+}

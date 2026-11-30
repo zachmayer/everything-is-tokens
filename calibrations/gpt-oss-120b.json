@@ -1,0 +1,19 @@
+{
+  "hf": "openai/gpt-oss-120b",
+  "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
+  "gpu": "H100!",
+  "trust_remote_code": false,
+  "weights_committed": "2025-08-04T23:36:56.000Z",
+  "start_token": "<|return|>",
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6",
+  "candidates": [
+    {
+      "token": "<|return|>",
+      "nats": 690.4550953440194
+    },
+    {
+      "token": "<|startoftext|>",
+      "nats": 1168.389243662532
+    }
+  ]
+}

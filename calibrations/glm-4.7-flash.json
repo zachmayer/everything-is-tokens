@@ -1,0 +1,27 @@
+{
+  "hf": "zai-org/GLM-4.7-Flash",
+  "revision": "7dd20894a642a0aa287e9827cb1a1f7f91386b67",
+  "gpu": "H100!",
+  "trust_remote_code": false,
+  "weights_committed": "2026-01-19T11:16:13.000Z",
+  "start_token": "<|endoftext|>",
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6",
+  "candidates": [
+    {
+      "token": "<|endoftext|>",
+      "nats": 813.8252772358019
+    },
+    {
+      "token": "!",
+      "nats": 823.9892238468133
+    },
+    {
+      "token": "<|user|>",
+      "nats": 831.7158051940564
+    },
+    {
+      "token": "<|observation|>",
+      "nats": 855.6914521342419
+    }
+  ]
+}

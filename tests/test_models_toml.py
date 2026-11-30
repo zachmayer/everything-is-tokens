@@ -13,5 +13,6 @@ def test_every_model_starts_from_its_best_calibrated_token() -> None:
         calibration = json.loads(path.read_text())
         for key in ("hf", "revision", "gpu", "trust_remote_code"):
             assert calibration[key] == getattr(model, key), f"{model.name}: {key} differs from {path}"
+        assert "weights_committed" in calibration, f"{model.name}: {path} has no weights_committed"
         best = min(calibration["candidates"], key=lambda candidate: candidate["nats"])
         assert model.start_token == best["token"], f"{model.name}: {path} picks {best['token']!r}"

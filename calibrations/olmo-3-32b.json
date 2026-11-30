@@ -2,8 +2,9 @@
   "hf": "allenai/Olmo-3-1125-32B",
   "revision": "c2b61dae89a1ad10e4ad5653d0e46b590902607b",
   "gpu": "H100!",
-  "start_token": "<|endoftext|>",
   "trust_remote_code": false,
+  "weights_committed": "2025-11-17T21:25:56.000Z",
+  "start_token": "<|endoftext|>",
   "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 5",
   "candidates": [
     {

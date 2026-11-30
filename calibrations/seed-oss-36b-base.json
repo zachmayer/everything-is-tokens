@@ -1,0 +1,19 @@
+{
+  "hf": "ByteDance-Seed/Seed-OSS-36B-Base",
+  "revision": "866afe247a1b86c297a2343900a6aa63747d2a67",
+  "gpu": "H200",
+  "trust_remote_code": false,
+  "weights_committed": "2025-08-20T17:29:45.000Z",
+  "start_token": "<seed:eos>",
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6",
+  "candidates": [
+    {
+      "token": "<seed:eos>",
+      "nats": 710.5985664024619
+    },
+    {
+      "token": "<seed:bos>",
+      "nats": 714.9391177791958
+    }
+  ]
+}

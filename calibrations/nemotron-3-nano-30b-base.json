@@ -2,8 +2,9 @@
   "hf": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16",
   "revision": "e0ac9ee3dfd02be21b5479edfc2f671ed269d0a2",
   "gpu": "H100!",
-  "start_token": "</s>",
   "trust_remote_code": true,
+  "weights_committed": "2025-12-03T06:23:18.000Z",
+  "start_token": "</s>",
   "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 5",
   "candidates": [
     {

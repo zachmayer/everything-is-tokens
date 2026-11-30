@@ -2,8 +2,9 @@
   "hf": "marin-community/marin-32b-base",
   "revision": "f19b346615212ff9a6d92c10861a9cdb100cbf97",
   "gpu": "H100!",
-  "start_token": "<|begin_of_text|>",
   "trust_remote_code": false,
+  "weights_committed": "2025-10-25T04:43:19.000Z",
+  "start_token": "<|begin_of_text|>",
   "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 5",
   "candidates": [
     {

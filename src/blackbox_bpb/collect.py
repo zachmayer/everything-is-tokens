@@ -121,7 +121,9 @@ def fence_code(pre: lxml.html.HtmlElement) -> None:
 
 # Spans pandoc writes literally: fenced code, inline code, display and inline math. In pandoc's
 # output an unescaped $ always delimits math, since it escapes literal dollars.
-LITERAL = re.compile(r"^```.*?^```|`[^`\n]*`|\$\$.*?\$\$|(?<!\\)\$.*?(?<!\\)\$", re.MULTILINE | re.DOTALL)
+LITERAL = re.compile(
+    r"^(`{3,}).*?^\1(?!`)|`[^`\n]+`|\$\$.*?\$\$|(?<!\\)\$[^$\n]*?(?<!\\)\$", re.MULTILINE | re.DOTALL
+)
 
 
 def unescape(markdown: str) -> str:

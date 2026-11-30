@@ -1,0 +1,15 @@
+{
+  "hf": "Qwen/Qwen3.5-35B-A3B-Base",
+  "revision": "0f0813072d2358973511097385626f21fcb6d422",
+  "gpu": "H200",
+  "trust_remote_code": false,
+  "weights_committed": "2026-02-24T11:03:10.000Z",
+  "start_token": "<|endoftext|>",
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6",
+  "candidates": [
+    {
+      "token": "<|endoftext|>",
+      "nats": 697.6257348494655
+    }
+  ]
+}

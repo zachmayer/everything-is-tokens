@@ -1,0 +1,19 @@
+{
+  "hf": "swiss-ai/Apertus-8B-2509",
+  "revision": "3162c99675aa588097cecd4a24b9aa1f712af477",
+  "gpu": "H100!",
+  "trust_remote_code": false,
+  "weights_committed": "2025-09-02T01:05:05.000Z",
+  "start_token": "<s>",
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6",
+  "candidates": [
+    {
+      "token": "<s>",
+      "nats": 820.1489242033016
+    },
+    {
+      "token": "</s>",
+      "nats": 965.7201678817801
+    }
+  ]
+}

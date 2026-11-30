@@ -9,15 +9,15 @@
 
 ## Log loss
 
-- **Per document:** surprisal summed over every token, which is −log p(document) for any tokenizer, divided by the document's UTF-8 bytes.
+- **Per document:** surprisal summed over every token, divided by the document's UTF-8 bytes. The sum is −log of the probability the model gives the document as its own tokenizer splits it, the usual stand-in for −log p(document).
 - **Per model:** the mean over documents, each weighted equally. Without the division, long documents would dominate: the longest tenth hold over a third of the bytes.
 
 ## Models
 
 - **One GPU each:** every model fits an H100 or H200 at native precision, which also means it runs on a 96 GB Mac or a 128 GB DGX Spark.
-- **Fresh enough:** a model scores a month's documents only if its weight files were committed to Hugging Face before the month began.
+- **Fresh enough:** a model scores a month's documents only if its weight files were committed to Hugging Face before the month began. `make calibrate` records that date in `calibrations/`, and `bpb score` and `bpb report` refuse a model committed later, or a `documents/` that mixes months.
 - **`models.toml`:** one table per model, named by its short name: the Hugging Face repo, a pinned revision, the Modal GPU, the start token and `trust_remote_code`. `make calibrate` prints a new model's entry. Changing an entry rescores that model.
-- **Downloads** run on CPU-only containers before any GPU starts, into a Modal Volume that keeps the weights between runs.
+- **Downloads** run on CPU-only containers before any GPU starts, into a Modal Volume that keeps the weights between runs; every file is checked against the pinned revision first.
 
 ## Cost
 

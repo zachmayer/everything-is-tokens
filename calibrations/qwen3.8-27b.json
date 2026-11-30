@@ -2,8 +2,9 @@
   "hf": "Qwen/Qwen3.8-27B",
   "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
   "gpu": "H100!",
-  "start_token": "<|im_end|>",
   "trust_remote_code": false,
+  "weights_committed": "2026-08-13T08:23:30.000Z",
+  "start_token": "<|im_end|>",
   "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 5",
   "candidates": [
     {

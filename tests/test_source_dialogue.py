@@ -1,7 +1,6 @@
 from typing import Any
 
 from blackbox_bpb.sources.dialogue import (
-    BUDGET,
     Turn,
     committee_turns,
     crec_turns,
@@ -177,12 +176,7 @@ def test_render_labels_turns_and_stops_at_a_turn_boundary() -> None:
     assert render([(None, ["Questions"]), ("Chair", ["Hello.", "Next."]), ("", ["Narration."])]) == (
         "## Questions\n\n**Chair:** Hello.\n\nNext.\n\nNarration."
     )
-    half = "word " * (BUDGET // 12)
-    body = render([("A", [half]), ("B", [half]), (None, ["Later"]), ("C", [half])])
-    assert body.startswith("**A:**")
-    assert "**B:**" in body
-    assert "**C:**" not in body
-    assert not body.endswith("Later")
+    assert render([("A", ["One."]), (None, ["Later"])]) == "**A:** One."
 
 
 def test_speakers_count_a_member_once_with_or_without_seat() -> None:

@@ -1,6 +1,31 @@
 # One table per model; the table name is its short name in reports. Every key is required.
 # start_token: from `make calibrate`, the start or end-of-text token giving calibration.md the lowest log loss.
-# gpu: a Modal GPU string. "H100!" keeps Modal from substituting an H200; "H200:2" splits a model over two.
+# gpu: one Modal GPU, "H100!" (no substitution) or "H200".
+# base: a pretrained checkpoint; false for chat-tuned models, which score raw text worse.
+
+[apertus-8b]
+hf = "swiss-ai/Apertus-8B-2509"
+revision = "3162c99675aa588097cecd4a24b9aa1f712af477"
+gpu = "H100!"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+
+[falcon-h1-34b-base]
+hf = "tiiuae/Falcon-H1-34B-Base"
+revision = "db4eb5f380b8a94f2842ba5cc1b49095a244509d"
+gpu = "H200"
+start_token = "<|end_of_text|>"
+trust_remote_code = false
+base = true
+
+[gemma-4-26b-a4b]
+hf = "google/gemma-4-26B-A4B"
+revision = "24548b62aa021d562695c04aaf7758a1ea47990b"
+gpu = "H100!"
+start_token = "<bos>"
+trust_remote_code = false
+base = true
 
 [gemma-4-31b]
 hf = "google/gemma-4-31B"
@@ -8,6 +33,47 @@ revision = "5bbc2fb1c1b2c611d06e3d9f23c170ba21659d89"
 gpu = "H100!"
 start_token = "<bos>"
 trust_remote_code = false
+base = true
+
+["glm-4.7-flash"]
+hf = "zai-org/GLM-4.7-Flash"
+revision = "7dd20894a642a0aa287e9827cb1a1f7f91386b67"
+gpu = "H100!"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = false
+
+[gpt-oss-120b]
+hf = "openai/gpt-oss-120b"
+revision = "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"
+gpu = "H100!"
+start_token = "<|return|>"
+trust_remote_code = false
+base = false
+
+["granite-4.1-30b-base"]
+hf = "ibm-granite/granite-4.1-30b-base"
+revision = "9bb22a92d17f4a51788c4750d32764ed068d94f2"
+gpu = "H100!"
+start_token = "<|end_of_text|>"
+trust_remote_code = false
+base = true
+
+["lfm2.5-24b-a2b-base"]
+hf = "LiquidAI/LFM2.5-24B-A2B-Base"
+revision = "9156f24f4a227a259b09011f4e0295aa8f57db01"
+gpu = "H100!"
+start_token = "<|startoftext|>"
+trust_remote_code = false
+base = true
+
+["ling-3.0-tiny-base"]
+hf = "inclusionAI/Ling-3.0-tiny-base"
+revision = "bab7297fa02713af237e378bf21107718b8e0e1a"
+gpu = "H100!"
+start_token = "<|endoftext|>"
+trust_remote_code = true
+base = true
 
 [marin-32b-base]
 hf = "marin-community/marin-32b-base"
@@ -15,13 +81,31 @@ revision = "f19b346615212ff9a6d92c10861a9cdb100cbf97"
 gpu = "H100!"
 start_token = "<|begin_of_text|>"
 trust_remote_code = false
+base = true
 
-[nemotron-3-nano-30b-base]
-hf = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16"
-revision = "e0ac9ee3dfd02be21b5479edfc2f671ed269d0a2"
+[ministral-3-14b-base]
+hf = "mistralai/Ministral-3-14B-Base-2512"
+revision = "5b0ceedbb42dff466ae60b258ba296f32da51384"
+gpu = "H100!"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+
+[muse-glimmer-30b]
+hf = "meta-models/Muse-Glimmer-30B"
+revision = "1297fd7dfeac4598948a5d15886968435c81c2b7"
+gpu = "H100!"
+start_token = "<|begin_of_text|>"
+trust_remote_code = false
+base = false
+
+["nemotron-3.5-lightning-30b-a3b-base"]
+hf = "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16"
+revision = "434456c9a6753f29d24e23c95d622aaf17111b3b"
 gpu = "H100!"
 start_token = "</s>"
-trust_remote_code = true
+trust_remote_code = false
+base = true
 
 [olmo-3-32b]
 hf = "allenai/Olmo-3-1125-32B"
@@ -29,6 +113,15 @@ revision = "c2b61dae89a1ad10e4ad5653d0e46b590902607b"
 gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
+base = true
+
+["qwen3.5-35b-a3b-base"]
+hf = "Qwen/Qwen3.5-35B-A3B-Base"
+revision = "0f0813072d2358973511097385626f21fcb6d422"
+gpu = "H200"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
 
 ["qwen3.8-27b"]
 hf = "Qwen/Qwen3.8-27B"
@@ -36,3 +129,12 @@ revision = "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
 gpu = "H100!"
 start_token = "<|im_end|>"
 trust_remote_code = false
+base = false
+
+[seed-oss-36b-base]
+hf = "ByteDance-Seed/Seed-OSS-36B-Base"
+revision = "866afe247a1b86c297a2343900a6aa63747d2a67"
+gpu = "H200"
+start_token = "<seed:eos>"
+trust_remote_code = false
+base = true

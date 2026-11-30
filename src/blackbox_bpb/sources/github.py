@@ -122,7 +122,7 @@ AI_LABEL = re.compile(
 UNCHECKED_BOX = re.compile(r"^\s*[-*]\s*\[ \].*$", re.M)
 BOT_LOGIN = re.compile(r"bot$|\[bot\]$", re.I)
 NOT_ORIGINAL = re.compile(r"^\s*(?:\[[^\]]*\]\s*)*(?:revert|backport|cherry[- ]pick)|\(backport", re.I)
-REVERT = re.compile(r"^revert\\b|this reverts commit", re.I | re.M)
+REVERT = re.compile(r"^revert\b|this reverts commit", re.I | re.M)
 FENCE_LINE = re.compile(r"^ {0,3}```", re.M)
 
 REPO_FIELDS = """
@@ -393,9 +393,8 @@ def commits_reason(detail: dict, month: str) -> str | None:
     if commits["totalCount"] > len(commits["nodes"]):
         return "over 100 commits"
     first = min(datetime.fromisoformat(node["commit"]["authoredDate"]) for node in commits["nodes"])
-    previous_month = (month_bounds(month)[0] - timedelta(days=1)).replace(day=1)
-    if first < previous_month:
-        return "a commit before the previous month"
+    if first < month_bounds(month)[0]:
+        return "a commit from before the month"
     if any(REVERT.search(node["commit"]["message"]) for node in commits["nodes"]):
         return "a revert commit"
     return ai_reason(detail["body"], [node["commit"]["message"] for node in commits["nodes"]])

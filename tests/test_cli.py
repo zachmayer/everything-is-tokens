@@ -8,7 +8,7 @@ from blackbox_bpb.inputs import Document, Model
 
 
 def model(name: str) -> Model:
-    return Model(name, f"org/{name}", "rev", "H100!", "<s>", trust_remote_code=False)
+    return Model(name, f"org/{name}", "rev", "H100!", "<s>", trust_remote_code=False, base=True)
 
 
 def record(nats: float, seconds: float) -> dict:
@@ -33,7 +33,9 @@ def test_build_results_averages_nats_per_byte_over_documents_and_sorts_best_firs
         ("d1", "strong"): record(2, 0.2),
         ("d2", "strong"): record(2, 0.2),
     }
-    pairs, model_rows, _ = build_results(documents, models, records)
+    pairs, model_rows, _ = build_results(
+        documents, models, lambda doc, model: records[(doc.doc_id, model.name)]
+    )
     assert len(pairs) == len(documents) * len(models)
     assert [row["model"] for row in model_rows] == ["strong", "weak"]
     assert math.isclose(model_rows[1]["nats_per_byte"], (8 / 8 + 4 / 8) / 2)
@@ -49,3 +51,11 @@ def test_replace_table_rewrites_only_between_markers() -> None:
 def test_replace_table_needs_the_markers() -> None:
     with pytest.raises(click.ClickException):
         replace_table("no markers", "new")
+
+
+def test_build_results_names_every_unscored_pair() -> None:
+    documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]
+    with pytest.raises(click.ClickException, match="d2 x strong"):
+        build_results(
+            documents, [model("strong")], lambda doc, _: record(2, 0.2) if doc.doc_id == "d1" else None
+        )
