@@ -27,7 +27,7 @@
 
 ## Cost
 
-Cost per document: one model load plus scoring every document, in GPU time at Modal list prices (`GPU_USD_PER_HOUR` in `remote.py`), divided by the number of documents. Teacher forcing reads a document rather than generating it, but the cost tracks the model's size and speed. A model's first download is extra but costs no GPU time.
+Cost per 1,000 documents: one model load plus scoring every document, in GPU time at Modal list prices (`GPU_USD_PER_HOUR` in `remote.py`), scaled to 1,000 documents. Teacher forcing reads a document rather than generating it, but the cost tracks the model's size and speed. A model's first download is extra but costs no GPU time.
 
 ## Files
 
@@ -35,3 +35,4 @@ Cost per document: one model load plus scoring every document, in GPU time at Mo
 - `outputs/results/pairs.csv`: score, cross-entropy and baseline for each (document, model).
 - `outputs/results/models.csv`: the README table, with load and scoring seconds and cost.
 - `outputs/results/cost_vs_score.svg`: the README chart.
+- `outputs/results/domains.html`: each model's score in each domain, sortable; published as the README's "Scores by domain" page (https://claude.ai/artifact/GDMTPQV8o1sdswY6u8XZ3B).

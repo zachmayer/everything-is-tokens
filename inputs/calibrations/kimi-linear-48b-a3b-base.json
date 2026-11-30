@@ -1,0 +1,23 @@
+{
+  "hf": "moonshotai/Kimi-Linear-48B-A3B-Base",
+  "revision": "3b171c17bfc4ee348599b6781a2ca8715c21c8dc",
+  "gpu": "H200",
+  "start_token": "[BOS]",
+  "trust_remote_code": true,
+  "weights_committed": "2025-10-30T12:51:18.000Z",
+  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6, bfloat16, 4094-token windows",
+  "candidates": [
+    {
+      "token": "[BOS]",
+      "nats": 740.5297321680573
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 753.4994079745275
+    },
+    {
+      "token": "[EOS]",
+      "nats": 848.5868521587972
+    }
+  ]
+}

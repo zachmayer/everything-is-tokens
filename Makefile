@@ -1,4 +1,4 @@
-.PHONY: all collect score report calibrate lint test check help
+.PHONY: all collect audit score report calibrate lint test check help
 
 all: score ## Score new (document, model) pairs on Modal, then rebuild outputs/results/ and the README table
 	$(MAKE) report
@@ -10,6 +10,9 @@ SOURCES ?= $(basename $(notdir $(filter-out %/__init__.py,$(wildcard src/blackbo
 
 collect: ## MONTH's documents into inputs/documents/, replacing each source's old ones: make collect MONTH=YYYY-MM [SOURCES=arxiv]
 	for source in $(SOURCES); do uv run --locked bpb collect $$source --month $(MONTH) --limit 50 || exit 1; done
+
+audit: ## This month's documents against last month's (git HEAD), then the lowest- and highest-scoring ones
+	uv run --locked bpb audit
 
 score: ## Score every (document, model) pair not yet in outputs/scores/ (Modal GPUs)
 	uv run --locked bpb score

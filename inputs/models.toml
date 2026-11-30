@@ -59,6 +59,14 @@ start_token = "<|end_of_text|>"
 trust_remote_code = false
 base = true
 
+[kimi-linear-48b-a3b-base]
+hf = "moonshotai/Kimi-Linear-48B-A3B-Base"
+revision = "3b171c17bfc4ee348599b6781a2ca8715c21c8dc"
+gpu = "H200"
+start_token = "[BOS]"
+trust_remote_code = true
+base = true
+
 ["lfm2.5-24b-a2b-base"]
 hf = "LiquidAI/LFM2.5-24B-A2B-Base"
 revision = "9156f24f4a227a259b09011f4e0295aa8f57db01"

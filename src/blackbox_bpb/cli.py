@@ -1,14 +1,17 @@
 """bpb score: score uncached (document, model) pairs on Modal. bpb report: outputs/results/ and the
-README tables. bpb collect: a month's documents. bpb calibrate: a new model's models.toml entry."""
+README table. bpb collect: a month's documents; bpb audit: how they compare with last month's.
+bpb calibrate: a new model's models.toml entry."""
 
 import csv
 import importlib
 import json
 import re
 import statistics
+import subprocess
 import tempfile
 import urllib.request
-from collections.abc import Callable
+from collections import defaultdict
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -37,6 +40,7 @@ from blackbox_bpb.inputs import (
 )
 from blackbox_bpb.remote import TextResult
 
+DOMAIN_PAGE = Path(__file__).with_name("domains.html")  # template for outputs/results/domains.html
 PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "seconds"]
 MODEL_COLUMNS = [
     "model",
@@ -265,7 +269,7 @@ def build_results(
 
 @main.command()
 def report() -> None:
-    """Write outputs/results/ (pairs.csv, models.csv, domains.md, cost_vs_score.svg) and the README
+    """Write outputs/results/ (pairs.csv, models.csv, domains.html, cost_vs_score.svg) and the README
     ranking, from outputs/scores/."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
@@ -275,10 +279,56 @@ def report() -> None:
     write_csv(RESULTS / "pairs.csv", pairs, PAIR_COLUMNS)
     write_csv(RESULTS / "models.csv", model_rows, MODEL_COLUMNS)
     cost_chart(model_rows, RESULTS / "cost_vs_score.svg")
-    (RESULTS / "domains.md").write_text(domain_table(model_rows, pairs, month))
+    (RESULTS / "domains.html").write_text(domain_page(model_rows, models, pairs, month))
     ranking = ranking_table(model_rows, models, len(documents), month)
     README.write_text(replace_table(README.read_text(), ranking))
     click.echo(f"{len(models)} models x {len(documents)} documents: outputs/results/ and README.md updated.")
+
+
+@main.command()
+def audit() -> None:
+    """Last month's documents (git HEAD) against this month's: each domain and source's count and median
+    size. Then, once outputs/results/pairs.csv scores these documents, the five lowest- and
+    highest-scoring (median over models): garbled text scores low; boilerplate, generated or
+    memorized text scores high."""
+    listing = subprocess.run(  # noqa: S603 -- fixed arguments, no shell
+        ["git", "ls-tree", "-r", "-l", "HEAD", f"{DOCUMENTS}/"],  # noqa: S607 -- git from PATH, as for every commit
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    before = by_source((Path(line.split("\t")[1]).name, int(line.split()[3])) for line in listing)
+    now = by_source((path.name, path.stat().st_size) for path in DOCUMENTS.glob("*.md"))
+    for key in sorted(before.keys() | now.keys()):
+        last, this = before.get(key, []), now.get(key, [])
+        click.echo(f"{key:24} last {describe(last):24} now {describe(this)}")
+    scores = defaultdict(list)
+    with (RESULTS / "pairs.csv").open() as handle:
+        for row in csv.DictReader(handle):
+            scores[row["doc_id"]].append(float(row["score"]))
+    if set(scores) != {path.stem for path in DOCUMENTS.glob("*.md")}:
+        click.echo(
+            "\noutputs/results/pairs.csv doesn't score these documents yet: run make, then audit again."
+        )
+        return
+    ranked = sorted((statistics.median(values), doc) for doc, values in scores.items())
+    for label, rows in (("Lowest", ranked[:5]), ("Highest", ranked[-5:])):
+        click.echo(f"\n{label} median score:")
+        for score, doc in rows:
+            click.echo(f"  {score:.3f}  {DOCUMENTS / doc}.md")
+
+
+def by_source(files: Iterable[tuple[str, int]]) -> dict[str, list[int]]:
+    """Sizes of documents named domain_source_hash.md, grouped as "domain source"."""
+    groups = defaultdict(list)
+    for name, size in files:
+        domain, source, _ = name.split("_", 2)
+        groups[f"{domain} {source}"].append(size)
+    return groups
+
+
+def describe(sizes: list[int]) -> str:
+    return f"{len(sizes)} docs, median {statistics.median(sizes) / 1000:.0f} KB" if sizes else "none"
 
 
 def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
@@ -294,36 +344,43 @@ def ranking_table(model_rows: list[dict], models: list[Model], documents: int, m
     lines = [
         f"{documents} documents first published in {month}.",
         "",
-        "| Rank | Model | Base | Score | Cross-entropy per byte | Cost per document |",
-        "| ---: | --- | :---: | ---: | ---: | ---: |",
+        "| Rank | Model | Base | Score | Cost per 1,000 documents |",
+        "| ---: | --- | :---: | ---: | ---: |",
     ]
     lines += [
         f"| {rank} | {row['model']} | {'✓' if base[row['model']] else 'chat'} | {row['score']:.3f} "
-        f"| {row['cross_entropy']:.3f} | {100 * row['usd_per_document']:.2f}¢ |"
+        f"| ${1000 * row['usd_per_document']:.2f} |"
         for rank, row in enumerate(model_rows, start=1)
     ]
     return "\n".join(lines)
 
 
-def domain_table(model_rows: list[dict], pairs: list[dict], month: str) -> str:
-    """outputs/results/domains.md: each model's mean score in each domain (the doc_id's prefix)."""
+def domain_page(model_rows: list[dict], models: list[Model], pairs: list[dict], month: str) -> str:
+    """outputs/results/domains.html: each model's mean score in each domain (the doc_id's prefix),
+    sortable by any column; the template is domains.html beside this module."""
+    base = {model.name: model.base for model in models}
     by_domain: dict[tuple[str, str], list[float]] = {}
     for pair in pairs:
         by_domain.setdefault((pair["model"], pair["doc_id"].split("_")[0]), []).append(pair["score"])
     domains = sorted({domain for _, domain in by_domain})
-    lines = [
-        f"# Scores by domain, {month}",
-        "",
-        "| Model | " + " | ".join(domains) + " |",
-        "| --- | " + " | ".join("---:" for _ in domains) + " |",
-    ]
-    lines += [
-        f"| {row['model']} | "
-        + " | ".join(f"{statistics.fmean(by_domain[(row['model'], domain)]):.3f}" for domain in domains)
-        + " |"
-        for row in model_rows
-    ]
-    return "\n".join(lines) + "\n"
+    data = {
+        "month": month,
+        "documents": model_rows[0]["documents"],
+        "domains": domains,
+        "models": [
+            {
+                "name": row["model"],
+                "base": base[row["model"]],
+                "overall": round(row["score"], 4),
+                "scores": [
+                    round(statistics.fmean(by_domain[(row["model"], domain)]), 4) for domain in domains
+                ],
+            }
+            for row in model_rows
+        ],
+    }
+    page = DOMAIN_PAGE.read_text()
+    return page.replace("/*DATA*/null", json.dumps(data).replace("</", "<\\/"))
 
 
 def replace_table(readme: str, table: str) -> str:

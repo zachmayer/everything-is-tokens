@@ -3,7 +3,7 @@ import math
 import click
 import pytest
 
-from blackbox_bpb.cli import build_results, replace_table
+from blackbox_bpb.cli import build_results, by_source, describe, replace_table
 from blackbox_bpb.inputs import Document, Model
 
 
@@ -53,3 +53,12 @@ def test_build_results_names_every_unscored_pair() -> None:
         build_results(
             documents, [model("strong")], lambda doc, _: record(2, 0.2) if doc.doc_id == "d1" else None
         )
+
+
+def test_audit_groups_documents_by_domain_and_source() -> None:
+    groups = by_source(
+        [("code_github_ab12.md", 3000), ("code_github_cd34.md", 5000), ("math_arxiv_ef56.md", 9000)]
+    )
+    assert groups == {"code github": [3000, 5000], "math arxiv": [9000]}
+    assert describe(groups["code github"]) == "2 docs, median 4 KB"
+    assert describe([]) == "none"
