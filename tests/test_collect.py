@@ -1,0 +1,47 @@
+from datetime import UTC, datetime
+
+from blackbox_bpb.collect import Item, check, html_to_markdown, month_bounds, normalize, render
+from blackbox_bpb.inputs import scored_text
+
+
+def item(body: str, published: datetime = datetime(2026, 11, 15, tzinfo=UTC)) -> Item:
+    return Item(
+        domain="reference",
+        source="wikipedia",
+        url="https://en.wikipedia.org/wiki/Example",
+        published=published,
+        license="CC-BY-SA-4.0",
+        title="Example",
+        body=body,
+    )
+
+
+def test_month_bounds_roll_over_the_year() -> None:
+    assert month_bounds("2026-12") == (datetime(2026, 12, 1, tzinfo=UTC), datetime(2027, 1, 1, tzinfo=UTC))
+
+
+def test_normalize_collapses_blank_lines_and_trailing_space() -> None:
+    assert normalize("a  \r\n\n\n\nb\n") == "a\n\nb"
+
+
+def test_rendered_document_scores_from_the_title() -> None:
+    text = scored_text(render(item("Body text.")))
+    assert text == "# Example\n\nBody text.\n"
+
+
+def test_check_rejects_other_months_short_bodies_and_images() -> None:
+    long = "word " * 1000
+    assert check(item(long), "2026-11") is None
+    assert "outside 2026-11" in str(check(item(long, datetime(2026, 10, 31, 23, tzinfo=UTC)), "2026-11"))
+    assert "bytes" in str(check(item("short"), "2026-11"))
+    assert "image" in str(check(item(long + "![x](y.png)"), "2026-11"))
+    assert check(item(long + "\n```rust\nlet v = vec![1];\n```"), "2026-11") is None
+
+
+def test_html_to_markdown_keeps_math_and_drops_wrapping() -> None:
+    html = (
+        '<div><h2>Intro</h2><p>Let $x^2$ be a <a href="#s1">long</a> sentence that would otherwise wrap.'
+        '<img src="f.png"></p></div>'
+    )
+    markdown = html_to_markdown(html)
+    assert markdown.strip() == "## Intro\n\nLet $x^2$ be a long sentence that would otherwise wrap."

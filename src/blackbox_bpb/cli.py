@@ -2,6 +2,7 @@
 bpb calibrate: a new model's models.toml entry."""
 
 import csv
+import importlib
 import json
 import re
 import statistics
@@ -14,6 +15,7 @@ import modal
 
 from blackbox_bpb import remote
 from blackbox_bpb.analysis import nats_per_byte, targets
+from blackbox_bpb.collect import check, write
 from blackbox_bpb.inputs import (
     CALIBRATION,
     CALIBRATIONS,
@@ -70,6 +72,27 @@ def score() -> None:
                 failures.append(f"{model.name}: {error!r}")
     if failures:
         raise click.ClickException("Models failed:\n" + "\n".join(failures))
+
+
+@main.command()
+@click.argument("source")
+@click.option("--month", required=True, help="YYYY-MM: only documents first published that month.")
+@click.option("--limit", type=int, required=True, help="Most documents to write.")
+def collect(source: str, month: str, limit: int) -> None:
+    """Write up to LIMIT of SOURCE's documents from MONTH to documents/. SOURCE names a module in
+    blackbox_bpb.sources."""
+    module = importlib.import_module(f"blackbox_bpb.sources.{source}")
+    DOCUMENTS.mkdir(exist_ok=True)
+    written = 0
+    for item in module.collect(month, limit):
+        if (reason := check(item, month)) is not None:
+            click.echo(f"skip {item.url}: {reason}")
+            continue
+        click.echo(f"wrote {write(item, DOCUMENTS)}")
+        written += 1
+        if written == limit:
+            break
+    click.echo(f"{source}: {written} documents")
 
 
 @main.command()
