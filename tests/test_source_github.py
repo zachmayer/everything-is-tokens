@@ -1,6 +1,10 @@
 import itertools
 from datetime import UTC, datetime
+from pathlib import Path
 
+import pytest
+
+from blackbox_bpb.sources import github
 from blackbox_bpb.sources.github import (
     ai_reason,
     body,
@@ -177,3 +181,35 @@ def test_interleave_takes_languages_in_turn() -> None:
     assert groups[:3] == ["Haskell/OCaml", "Python", "Rust"]
     assert groups[3:] == ["Python", "Rust", "Python", "Rust"]
     assert interleave(list(reversed(found))) == interleave(found)
+
+
+def offline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, answers: list[dict]) -> None:
+    """github's requests answered in turn from answers, cached under tmp_path."""
+    replies = iter(answers)
+    monkeypatch.setattr(github, "CACHE", tmp_path)
+    monkeypatch.setattr(github, "_request", lambda _url, _payload: next(replies))
+    monkeypatch.setattr(github.time, "sleep", lambda _seconds: None)
+
+
+def test_a_new_month_asks_for_repo_metadata_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    info = {
+        "licenseInfo": {"spdxId": "MIT"},
+        "stargazerCount": 5000,
+        "createdAt": "2015-01-01T00:00:00Z",
+        "isArchived": False,
+        "isFork": False,
+    }
+    answers = [
+        {"data": {f"r{i}": {**info, "isArchived": archived} for i in range(len(github.REPOS))}}
+        for archived in (False, True)
+    ]
+    offline(monkeypatch, tmp_path, answers)
+    assert len(github.repos("2026-11")) == len(github.repos("2026-11")) == len(github.REPOS)
+    assert github.repos("2026-12") == {}
+
+
+def test_a_new_month_searches_for_namesakes_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    offline(monkeypatch, tmp_path, [{"items": [{"path": f"{month}/parser.py"}]} for month in ("nov", "dec")])
+    assert github.namesakes("o/r", "src/parser.py", "2026-11") == ["nov/parser.py"]
+    assert github.namesakes("o/r", "src/parser.py", "2026-11") == ["nov/parser.py"]
+    assert github.namesakes("o/r", "src/parser.py", "2026-12") == ["dec/parser.py"]

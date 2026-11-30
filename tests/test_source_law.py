@@ -1,3 +1,9 @@
+from pathlib import Path
+
+import pytest
+
+from blackbox_bpb import collect
+from blackbox_bpb.sources import law
 from blackbox_bpb.sources.law import (
     Row,
     author,
@@ -166,3 +172,22 @@ def test_render_rows_ragged_right_and_headings() -> None:
         "## A. Factual Background\n\n"
         "The informant told agents about a man named Fox, who sold drugs on May 3\u20134, 2024.\n\nA. Yes"
     )
+
+
+def test_a_new_month_fetches_a_cases_record_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    december = MODS.replace(
+        b"</mods>",
+        b"""<relatedItem type="constituent">
+  <titleInfo><title>USA v. Doe</title><subTitle>PRECEDENTIAL OPINION. Authoring Judge: Hardiman</subTitle>
+  </titleInfo>
+  <originInfo><dateIssued>2026-12-03</dateIssued></originInfo>
+  <relatedItem type="otherFormat" xlink:href="https://www.govinfo.gov/content/pkg/X/pdf/X-1.pdf"/>
+</relatedItem>
+</mods>""",
+    )
+    records = iter([MODS, december])
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "http_get", lambda _url: next(records))
+    monkeypatch.setattr(law, "sitemap_packages", lambda court, _month: ["X"] if court == "ca3" else [])
+    for month, pdf in (("2026-11", "X-0.pdf"), ("2026-11", "X-0.pdf"), ("2026-12", "X-1.pdf")):
+        assert [url.rsplit("/", 1)[-1] for url, _ in law.opinion_candidates(month)] == [pdf]

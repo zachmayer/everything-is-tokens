@@ -177,30 +177,32 @@ def _request(url: str, payload: bytes | None) -> dict:
     return answer
 
 
-def cached(url: str, payload: bytes | None, spacing: float) -> dict:
-    """_request, cached on disk by its payload (a POST) or URL (a GET); spacing is the pause after a
-    real request."""
+def cached(url: str, payload: bytes | None, spacing: float, month: str = "") -> dict:
+    """_request, cached on disk by its payload (a POST) or URL (a GET); an answer that changes over
+    time names the month whose run it serves, and is kept in that month's folder. spacing is the
+    pause after a real request."""
     key = hashlib.sha1(payload or url.encode()).hexdigest()  # noqa: S324 -- a cache key, not security
-    path = CACHE / f"{key}.json"
+    path = CACHE / month / f"{key}.json"
     if path.exists():
         return json.loads(path.read_text())
     answer = _request(url, payload)
-    CACHE.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(answer))
     time.sleep(spacing)
     return answer
 
 
-def graphql(query: str, variables: dict) -> dict:
+def graphql(query: str, variables: dict, month: str = "") -> dict:
     payload = json.dumps({"query": query, "variables": variables}, sort_keys=True).encode()
-    return cached(GRAPHQL, payload, 0.5)["data"]
+    return cached(GRAPHQL, payload, 0.5, month)["data"]
 
 
-def namesakes(repo: str, path: str) -> list[str]:
-    """Other paths in the repo's default branch with the same file name, by code search."""
+def namesakes(repo: str, path: str, month: str) -> list[str]:
+    """Other paths in the repo's default branch with the same file name, by code search in the
+    month's run."""
     name = PurePosixPath(path).name
     query = urllib.parse.quote(f"filename:{name} repo:{repo}")
-    found = cached(f"{CODE_SEARCH}?q={query}&per_page=100", None, 6.5)["items"]
+    found = cached(f"{CODE_SEARCH}?q={query}&per_page=100", None, 6.5, month)["items"]
     return sorted({hit["path"] for hit in found if PurePosixPath(hit["path"]).name == name} - {path})[:10]
 
 
@@ -220,13 +222,13 @@ def repo_reason(info: dict | None) -> str | None:
     return None
 
 
-def repos() -> dict[str, dict]:
-    """The pool's eligible repos by owner/name, with their metadata."""
+def repos(month: str) -> dict[str, dict]:
+    """The pool's eligible repos by owner/name, with their metadata as of the month's run."""
     parts = []
     for i, full in enumerate(REPOS):
         owner, name = full.split("/")
         parts.append(f'r{i}: repository(owner: "{owner}", name: "{name}") {{{REPO_FIELDS}}}')
-    data = graphql("{" + "\n".join(parts) + "}", {})
+    data = graphql("{" + "\n".join(parts) + "}", {}, month)
     eligible = {}
     for i, full in enumerate(REPOS):
         info = data[f"r{i}"]
@@ -408,7 +410,7 @@ def removed_paths(files: list[dict], path: str) -> list[str]:
     return [f["path"] for f in sorted(cut, key=lambda f: -f["deletions"])[:10]]
 
 
-def copy_reason(candidate: dict, text: str) -> str | None:
+def copy_reason(candidate: dict, text: str, month: str) -> str | None:
     """Why the file looks copied from one already in the repo, or None: most of its lines are in the
     files the PR deleted or cut, or in one file of the same name."""
     repo, pr, path = candidate["repo"], candidate["pr"], candidate["path"]
@@ -416,7 +418,7 @@ def copy_reason(candidate: dict, text: str) -> str | None:
     removed = blobs(repo, [f"{pr['baseRefOid']}:{other}" for other in removed_paths(files, path)])
     if copied_fraction(text, [old["text"] for old in removed if old and old["text"]]) > COPIED:
         return "copied from code the PR removed"
-    same_name = blobs(repo, [f"{pr['baseRefOid']}:{other}" for other in namesakes(repo, path)])
+    same_name = blobs(repo, [f"{pr['baseRefOid']}:{other}" for other in namesakes(repo, path, month)])
     if any(copied_fraction(text, [old["text"]]) > COPIED for old in same_name if old and old["text"]):
         return "copied from a file of the same name"
     return None
@@ -434,7 +436,7 @@ def file_reason(candidate: dict, month: str) -> tuple[str | None, str]:
         return "missing or binary at the merge commit", ""
     if before is not None:
         return "already at the PR's base", ""
-    return content_reason(new["text"]) or copy_reason(candidate, new["text"]), new["text"]
+    return content_reason(new["text"]) or copy_reason(candidate, new["text"], month), new["text"]
 
 
 def interleave(found: list[dict]) -> list[dict]:
@@ -448,7 +450,7 @@ def interleave(found: list[dict]) -> list[dict]:
 
 
 def collect(month: str, limit: int) -> Iterator[Item]:
-    eligible = repos()
+    eligible = repos(month)
     rejected: Counter = Counter()
     pool = interleave([c for repo, info in eligible.items() for c in candidates(repo, info, month, rejected)])
     per_repo: Counter = Counter()

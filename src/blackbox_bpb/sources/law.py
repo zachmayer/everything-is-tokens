@@ -152,7 +152,8 @@ def opinion_candidates(month: str) -> list[tuple[str, dict[str, str]]]:
     found: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
     for court in APPEALS_COURTS:
         for package in sitemap_packages(court, month):
-            mods = cached_get(f"{GOVINFO}/metadata/pkg/{package}/mods.xml", SOURCE)
+            # A case's record gains filings over the months, so each month keeps its own copy.
+            mods = cached_get(f"{GOVINFO}/metadata/pkg/{package}/mods.xml", f"{SOURCE}/{month}")
             filed = sorted(
                 (g for g in granules(mods) if g["date"].startswith(month) and g["pdf"]),
                 key=lambda g: g["pdf"],
