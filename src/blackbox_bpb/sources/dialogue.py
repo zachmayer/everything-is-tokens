@@ -14,7 +14,6 @@ spoken (Congressional Record bill texts and letters, Hansard divisions and colum
 editorial italics, cover pages) is dropped."""
 
 import base64
-import hashlib
 import json
 import re
 from collections import Counter
@@ -24,18 +23,15 @@ from itertools import islice
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import click
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import Item, check, http_get, in_month, month_bounds
+from blackbox_bpb.collect import Item, cached_get, check, http_get, in_month, month_bounds, skip, url_hash
 
 DOMAINS = ("dialogue",)
 
 SOURCE = "dialogue"
 DOMAIN = "dialogue"
-CACHE = CACHE_ROOT / "dialogue"
 OPEN_PARLIAMENT = "https://www.parliament.uk/site-information/copyright-parliament/open-parliament-licence/"
 COMMITTEES_API = "https://committees-api.parliament.uk/api"
 HANSARD_API = "https://hansard-api.parliament.uk"
@@ -64,21 +60,6 @@ CREC_NOISE = re.compile(r"^\s*(?:\[\[Page [^\]]*\]\]|\{time\}.*|_+)\s*$")
 # A speaker turn: (label, paragraphs). Label None marks a "## heading" (paragraphs[0] is its text);
 # "" marks narration before anyone speaks.
 Turn = tuple[str | None, list[str]]
-
-
-def fetch(url: str) -> bytes:
-    """http_get, cached on disk by URL so reruns don't refetch."""
-    path = CACHE / hashlib.sha1(url.encode()).hexdigest()  # noqa: S324 -- a cache key, not security
-    if path.exists():
-        return path.read_bytes()
-    data = http_get(url)
-    CACHE.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    return data
-
-
-def order(url: str) -> str:
-    return hashlib.sha1(url.encode()).hexdigest()  # noqa: S324 -- a deterministic order, not security
 
 
 def clean(text: str) -> str:
@@ -122,7 +103,7 @@ def accept(item: Item, turns: list[Turn], month: str) -> bool:
     if reason is None and speakers(turns) < MIN_SPEAKERS:
         reason = f"{speakers(turns)} speakers"
     if reason is not None:
-        click.echo(f"skip {item.url}: {reason}", err=True)
+        skip(item.url, reason)
     return reason is None
 
 
@@ -183,12 +164,11 @@ def committee_items(month: str) -> Iterator[Item]:
     start, end = month_bounds(month)
     sessions: list[dict[str, Any]] = []
     while True:
-        page = json.loads(
-            fetch(
-                f"{COMMITTEES_API}/OralEvidence?StartDate={start:%Y-%m-%d}&EndDate={end:%Y-%m-%d}"
-                f"&Take=100&Skip={len(sessions)}"
-            )
+        url = (
+            f"{COMMITTEES_API}/OralEvidence?StartDate={start:%Y-%m-%d}&EndDate={end:%Y-%m-%d}"
+            f"&Take=100&Skip={len(sessions)}"
         )
+        page = json.loads(cached_get(url, SOURCE))
         sessions += page["items"]
         if not page["items"] or len(sessions) >= page["totalResults"]:
             break
@@ -203,11 +183,13 @@ def committee_items(month: str) -> Iterator[Item]:
             )
     taken: Counter[int] = Counter()
     bodies: set[str] = set()  # a session can be listed twice with the same transcript
-    for url, session in sorted(candidates, key=lambda candidate: order(candidate[0])):
+    for url, session in sorted(candidates, key=lambda candidate: url_hash(candidate[0])):
         committee = session["committees"][0]
         if taken[committee["id"]] >= PER_COMMITTEE:
             continue
-        document = json.loads(fetch(f"{COMMITTEES_API}/OralEvidence/{session['id']}/Document/Html"))
+        document = json.loads(
+            cached_get(f"{COMMITTEES_API}/OralEvidence/{session['id']}/Document/Html", SOURCE)
+        )
         turns = committee_turns(base64.b64decode(document["data"]).decode("utf-8-sig"))
         businesses = session["committeeBusinesses"]
         topic = f": {businesses[0]['title']}" if businesses else ""
@@ -221,7 +203,7 @@ def committee_items(month: str) -> Iterator[Item]:
             body=render(turns),
         )
         if item.body in bodies:
-            click.echo(f"skip {url}: same transcript as an earlier session", err=True)
+            skip(url, "same transcript as an earlier session")
         elif accept(item, turns, month):
             taken[committee["id"]] += 1
             bodies.add(item.body)
@@ -291,14 +273,18 @@ def hansard_candidates(month: str) -> list[tuple[str, str, str]]:
     candidates = []
     for house, sections in HANSARD_SECTIONS.items():
         days = json.loads(
-            fetch(f"{HANSARD_API}/overview/calendar.json?year={start.year}&month={start.month}&house={house}")
+            cached_get(
+                f"{HANSARD_API}/overview/calendar.json?year={start.year}&month={start.month}&house={house}",
+                SOURCE,
+            )
         )
         for day in days:
             date = day["ItemDate"][:10]
             for section in sections:
                 trees = json.loads(
-                    fetch(
-                        f"{HANSARD_API}/overview/sectiontrees.json?date={date}&house={house}&section={section}"
+                    cached_get(
+                        f"{HANSARD_API}/overview/sectiontrees.json?date={date}&house={house}&section={section}",
+                        SOURCE,
                     )
                 )
                 for tree in trees:
@@ -321,10 +307,12 @@ def hansard_candidates(month: str) -> list[tuple[str, str, str]]:
 
 def hansard_items(month: str) -> Iterator[Item]:
     seen: set[str] = set()
-    for url, debate_id, title in sorted(hansard_candidates(month), key=lambda candidate: order(candidate[0])):
+    for url, debate_id, title in sorted(
+        hansard_candidates(month), key=lambda candidate: url_hash(candidate[0])
+    ):
         if title.lower() in seen:
             continue
-        debate = json.loads(fetch(f"{HANSARD_API}/debates/debate/{debate_id}.json"))
+        debate = json.loads(cached_get(f"{HANSARD_API}/debates/debate/{debate_id}.json", SOURCE))
         turns = hansard_turns(debate)
         item = Item(
             domain=DOMAIN,
@@ -397,7 +385,7 @@ def crec_candidates(month: str) -> list[tuple[str, str, datetime]]:
     sitemap = http_get(f"{GOVINFO}/sitemap/CREC_{month[:4]}_sitemap.xml").decode()  # grows all year
     candidates = []
     for package in sorted(set(re.findall(rf"CREC-{month}-\d\d", sitemap))):
-        mods = lxml.etree.fromstring(fetch(f"{GOVINFO}/metadata/pkg/{package}/mods.xml"))
+        mods = lxml.etree.fromstring(cached_get(f"{GOVINFO}/metadata/pkg/{package}/mods.xml", SOURCE))
         ingested = utc(mods.findtext(f"{MODS}extension/{MODS}dateIngested") or "")
         for granule in mods.iterfind(f"{MODS}relatedItem[@type='constituent']"):
             extension = granule.find(f"{MODS}extension")
@@ -413,10 +401,10 @@ def crec_candidates(month: str) -> list[tuple[str, str, datetime]]:
 
 def crec_items(month: str) -> Iterator[Item]:
     seen: set[str] = set()
-    for url, title, published in sorted(crec_candidates(month), key=lambda candidate: order(candidate[0])):
+    for url, title, published in sorted(crec_candidates(month), key=lambda candidate: url_hash(candidate[0])):
         if title.lower() in seen:
             continue
-        turns = crec_turns(fetch(url).decode())
+        turns = crec_turns(cached_get(url, SOURCE).decode())
         item = Item(
             domain=DOMAIN,
             source=SOURCE,

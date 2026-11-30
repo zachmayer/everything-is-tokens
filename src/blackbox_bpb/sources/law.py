@@ -16,7 +16,6 @@ collect() yields opinions until limit * 3 // 5 of them pass check(), then rules 
 stops. Candidates are ordered by sha1(url). Raw downloads are cached under CACHE.
 """
 
-import hashlib
 import json
 import re
 import subprocess
@@ -31,14 +30,12 @@ from urllib.parse import urlencode
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import Item, check, html_to_markdown, http_get, month_bounds
+from blackbox_bpb.collect import Item, cached_get, check, html_to_markdown, http_get, month_bounds, url_hash
 
 DOMAINS = ("law",)
 
 SOURCE = "law"
 DOMAIN = "law"
-CACHE = CACHE_ROOT / "law"
 GOVINFO = "https://www.govinfo.gov"
 # The Eighth Circuit is left out: its GovInfo PDFs are the clerk's cover letters, not the opinions.
 APPEALS_COURTS = ("ca1", "ca2", "ca3", "ca4", "ca5", "ca6", "ca7", "ca9", "ca10", "ca11", "caDC", "ca13")
@@ -64,19 +61,6 @@ FR_SKIP_TITLE = re.compile(
     r"|Atlantic Highly Migratory|International Fisheries|Extension of|.*\bTolerances?\b)",
     re.IGNORECASE,
 )
-
-
-def cached_get(url: str) -> bytes:
-    """http_get, kept on disk: GovInfo and Federal Register documents don't change once issued."""
-    path = CACHE / hashlib.sha1(url.encode()).hexdigest()  # noqa: S324 -- a file name, not security
-    if not path.exists():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(http_get(url))
-    return path.read_bytes()
-
-
-def by_url_hash[T](items: list[tuple[str, T]]) -> list[tuple[str, T]]:
-    return sorted(items, key=lambda pair: hashlib.sha1(pair[0].encode()).hexdigest())  # noqa: S324 -- an ordering, not security
 
 
 def collect(month: str, limit: int) -> Iterator[Item]:
@@ -167,7 +151,7 @@ def opinion_candidates(month: str) -> list[tuple[str, dict[str, str]]]:
     found: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
     for court in APPEALS_COURTS:
         for package in sitemap_packages(court, month):
-            mods = cached_get(f"{GOVINFO}/metadata/pkg/{package}/mods.xml")
+            mods = cached_get(f"{GOVINFO}/metadata/pkg/{package}/mods.xml", SOURCE)
             filed = sorted(
                 (g for g in granules(mods) if g["date"].startswith(month) and g["pdf"]),
                 key=lambda g: g["pdf"],
@@ -176,7 +160,7 @@ def opinion_candidates(month: str) -> list[tuple[str, dict[str, str]]]:
             if first is not None:
                 case = (court, re.sub(r"\W+", " ", first["title"].lower()).strip())
                 found.setdefault(case, (first["pdf"], {**first, "court": court}))
-    return by_url_hash(list(found.values()))
+    return sorted(found.values(), key=lambda pair: url_hash(pair[0]))
 
 
 def opinions(month: str) -> Iterator[Item]:
@@ -186,7 +170,7 @@ def opinions(month: str) -> Iterator[Item]:
         judge = author(meta["subtitle"])
         if per_court[meta["court"]] >= MAX_PER_COURT or (judge and per_author[judge] >= MAX_PER_KEY):
             continue
-        pages = pdf_rows(cached_get(url))
+        pages = pdf_rows(cached_get(url, SOURCE))
         if reissued(" ".join(row.text for page in pages[:2] for row in page)):
             continue
         item = Item(
@@ -522,7 +506,7 @@ def fr_candidates(month: str) -> list[tuple[str, dict]]:
         for doc in results
         if not FR_SKIP_ACTION.search(doc["action"] or "") and not FR_SKIP_TITLE.search(doc["title"])
     ]
-    return by_url_hash([(doc["html_url"], doc) for doc in eligible])
+    return sorted(((doc["html_url"], doc) for doc in eligible), key=lambda pair: url_hash(pair[0]))
 
 
 def agency(doc: dict) -> str:
@@ -538,7 +522,7 @@ def rules(month: str) -> Iterator[Item]:
         keys = (f"agency:{agency(doc)}", f"series:{doc['title'].split(';')[0].strip().lower()}")
         if any(seen[key] >= MAX_PER_KEY for key in keys):
             continue
-        body = clean_rule(cached_get(doc["body_html_url"]).decode("utf-8"))
+        body = clean_rule(cached_get(doc["body_html_url"], SOURCE).decode("utf-8"))
         item = Item(
             domain=DOMAIN,
             source=SOURCE,

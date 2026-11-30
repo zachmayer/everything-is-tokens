@@ -15,12 +15,9 @@ are cached under CACHE.
 """
 
 import copy
-import hashlib
 import html
 import json
 import re
-import sys
-import time
 from collections import Counter
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
@@ -29,14 +26,21 @@ from urllib.parse import urlencode
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import Item, check, html_to_markdown, http_get, month_bounds
+from blackbox_bpb.collect import (
+    Item,
+    cached_get,
+    check,
+    html_to_markdown,
+    http_get,
+    month_bounds,
+    skip,
+    url_hash,
+)
 
 DOMAINS = ("news",)
 
 SOURCE = "news"
 DOMAIN = "news"
-CACHE = CACHE_ROOT / "news"
 PER_OUTLET = 15
 PER_KEY = 2
 PAGE_SIZE = 100  # the WordPress API's maximum
@@ -65,22 +69,6 @@ HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 
 type Built = tuple[Item, list[str]] | str  # the item and its author/series keys, or why it was skipped
 type Candidate = tuple[str, Callable[[], Built]]
-
-
-def cached_get(url: str) -> bytes:
-    """http_get, cached on disk by sha1(url), pausing before each uncached request."""
-    path = CACHE / hashlib.sha1(url.encode()).hexdigest()  # noqa: S324 -- a file name, not security
-    if path.exists():
-        return path.read_bytes()
-    time.sleep(REQUEST_PAUSE)
-    data = http_get(url)
-    CACHE.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    return data
-
-
-def url_hash(url: str) -> str:
-    return hashlib.sha1(url.encode()).hexdigest()  # noqa: S324 -- an ordering key, not security
 
 
 def text_of(fragment: str) -> str:
@@ -196,7 +184,7 @@ def wordpress_posts(api: str, month: str, fields: str) -> list[dict]:
                 "_fields": fields,
             }
         )
-        batch = json.loads(cached_get(f"{api}?{query}"))
+        batch = json.loads(cached_get(f"{api}?{query}", SOURCE, spacing=REQUEST_PAUSE))
         posts += batch
         if len(batch) < PAGE_SIZE:
             return posts
@@ -321,7 +309,7 @@ def conversation(month: str) -> list[Candidate]:
         urls.update(conversation_urls(sitemap, month))
 
     def build(url: str) -> Built:
-        return conversation_item(url, cached_get(url).decode())
+        return conversation_item(url, cached_get(url, SOURCE, spacing=REQUEST_PAUSE).decode())
 
     return [(url, lambda url=url: build(url)) for url in urls]
 
@@ -344,14 +332,14 @@ def take_turns(queues: dict[str, list[Candidate]], month: str) -> Iterator[Item]
                 url, build = queue.pop(0)
                 built = build()
                 if isinstance(built, str):
-                    print(f"skip {url}: {built}", file=sys.stderr)
+                    skip(url, built)
                     continue
                 item, keys = built
                 if reason := check(item, month):
-                    print(f"skip {url}: {reason}", file=sys.stderr)
+                    skip(url, reason)
                     continue
                 if crowded := [key for key in keys if taken[key] >= PER_KEY]:
-                    print(f"skip {url}: {PER_KEY} already from {crowded[0]}", file=sys.stderr)
+                    skip(url, f"{PER_KEY} already from {crowded[0]}")
                     continue
                 taken.update([name, *keys])
                 yield item

@@ -20,12 +20,10 @@ section. Raw article downloads are cached under CACHE; feeds and listings are al
 
 import copy
 import csv
-import hashlib
 import html
 import io
 import json
 import re
-import sys
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -35,15 +33,13 @@ from email.utils import parsedate_to_datetime
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import Item, check, html_to_markdown, http_get, in_month
+from blackbox_bpb.collect import Item, cached_get, check, html_to_markdown, http_get, in_month, skip, url_hash
 
 DOMAINS = ("finance",)
 
 SOURCE = "econ"
 DOMAIN = "finance"
 LICENSE = "public-domain"
-CACHE = CACHE_ROOT / "econ"
 FED = "https://www.federalreserve.gov"
 CRS = "https://www.everycrsreport.com"
 MLR = "https://www.bls.gov/opub/mlr/"
@@ -86,19 +82,6 @@ class Candidate:
     authors: tuple[str, ...]  # known before fetching; parsers may add more
 
 
-def url_hash(url: str) -> str:
-    return hashlib.sha1(url.encode()).hexdigest()  # noqa: S324 -- an ordering and a file name, not security
-
-
-def cached_get(url: str) -> bytes:
-    """http_get, kept on disk: published articles don't change."""
-    path = CACHE / url_hash(url)
-    if not path.exists():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(http_get(url))
-    return path.read_bytes()
-
-
 def parse_html(data: bytes | str) -> lxml.html.HtmlElement:
     text = data.decode("utf-8") if isinstance(data, bytes) else data
     return lxml.html.fromstring(text)
@@ -116,9 +99,9 @@ def collect(month: str, limit: int) -> Iterator[Item]:
         if yielded == limit:
             return
         if any(per_author[name] >= MAX_PER_AUTHOR for name in candidate.authors):
-            print(f"skip {candidate.url}: author limit", file=sys.stderr)
+            skip(candidate.url, "author limit")
             continue
-        body, authors = PARSERS[candidate.kind](cached_get(candidate.fetch_url))
+        body, authors = PARSERS[candidate.kind](cached_get(candidate.fetch_url, SOURCE))
         item = Item(
             domain=DOMAIN,
             source=SOURCE,
@@ -130,7 +113,7 @@ def collect(month: str, limit: int) -> Iterator[Item]:
         )
         names = {*candidate.authors, *authors}
         if any(per_author[name] >= MAX_PER_AUTHOR for name in names):
-            print(f"skip {candidate.url}: author limit", file=sys.stderr)
+            skip(candidate.url, "author limit")
             continue
         if check(item, month) is None:
             per_author.update(names)
@@ -179,7 +162,7 @@ def crs_candidates(month: str) -> list[Candidate]:
     for row in rows:
         if not row["latestPubDate"].startswith(month) or row["number"].startswith("LSB"):
             continue
-        report = json.loads(cached_get(f"{CRS}/{row['url']}"))
+        report = json.loads(cached_get(f"{CRS}/{row['url']}", SOURCE))
         topics = set(report["topics"])
         economic = "Economic Policy" in topics and "Foreign Affairs" not in topics
         if not (economic or CRS_TITLE.search(row["title"])) or len(report["versions"]) != 1:
@@ -201,7 +184,7 @@ def mlr_candidates(month: str) -> list[Candidate]:
     candidates = []
     for link in links:
         url = "https://www.bls.gov" + link
-        article = parse_html(cached_get(url)).get_element_by_id("mlr-main-article")
+        article = parse_html(cached_get(url, SOURCE)).get_element_by_id("mlr-main-article")
         dated = article.find_class("date")[0].text_content().strip()
         published = datetime.strptime(dated, "%m/%d/%Y").replace(tzinfo=UTC)
         title = squash(article.xpath(".//h1")[0].text_content())
