@@ -33,6 +33,7 @@ from blackbox_bpb.collect import (
     pace,
     remove,
     skip,
+    text_of,
     url_hash,
 )
 
@@ -231,10 +232,6 @@ def flagged(parsed: dict) -> str | None:
 Element = lxml.etree._Element  # the lxml stubs' name for a parsed element
 
 
-def text_of(element: Element) -> str:
-    return "".join(str(text) for text in element.itertext())
-
-
 def heading_level(element: Element) -> int | None:
     if element.tag in {"h2", "h3", "h4", "h5", "h6"}:
         return int(str(element.tag)[1])
@@ -249,7 +246,7 @@ def drop_sections(root: Element) -> None:
     for child in list(root):
         level = heading_level(child)
         if level is not None and (dropping is None or level <= dropping):
-            title = re.sub(r"[\s:\uff1a]+$", "", text_of(child).strip()).lower()
+            title = re.sub(r"[\s:\uff1a]+$", "", text_of(child)).lower()
             dropping = level if title in DROP_SECTIONS else None
         if dropping is not None:
             remove(child)
