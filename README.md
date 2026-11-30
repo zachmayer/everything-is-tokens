@@ -28,7 +28,7 @@ Full-length documents first published in the month, from openly licensed sources
 
 ## Outputs
 
-- `scores/<doc_id>/<model>.json`: every token's log-prob, rank and the model's top guess, plus the model's entry, the scoring code's versions and timing.
+- `scores/<doc_id>/<model>.json`: every token's log-prob, rank and the model's top guess, plus the model's entry, the scoring code's versions and timing. Not in git (about 1.3 GB per month for five models): a fresh checkout rescores everything.
 - `results/pairs.csv`: nats per byte for each (document, model).
 - `results/models.csv`: the table below.
 - `results/targets.csv`: each document's words for the closed-model test: body words (not the title) with the highest median surprisal across models, among those at least one model's top guess got.
@@ -42,9 +42,9 @@ Nats per byte, the log loss: a model's surprisal summed over every token of a do
 <!-- results:start -->
 | Rank | Model | Nats per byte | Documents | Cost of a full run |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | gemma-4-31b | 0.391 | 5 | $0.16 |
-| 2 | nemotron-3-nano-30b-base | 0.417 | 5 | $0.16 |
-| 3 | qwen3.8-27b | 0.423 | 5 | $0.15 |
-| 4 | olmo-3-32b | 0.436 | 5 | $0.09 |
-| 5 | marin-32b-base | 0.459 | 5 | $0.11 |
+| 1 | gemma-4-31b | 0.338 | 646 | $1.52 |
+| 2 | qwen3.8-27b | 0.359 | 646 | $1.27 |
+| 3 | nemotron-3-nano-30b-base | 0.365 | 646 | $0.57 |
+| 4 | marin-32b-base | 0.373 | 646 | $1.42 |
+| 5 | olmo-3-32b | 0.376 | 646 | $1.49 |
 <!-- results:end -->
