@@ -217,9 +217,8 @@ def parse(candidate: Candidate) -> tuple[Item, str] | str:
     if isinstance(parsed, str):
         return parsed
     title, body, license_ = parsed
-    return Item(
-        DOMAIN, SOURCE, candidate.url, candidate.published, license_, title or candidate.title, body
-    ), discipline
+    item = Item(DOMAIN, SOURCE, candidate.url, candidate.published, license_, title or candidate.title, body)
+    return item, discipline
 
 
 def author_key(family: str, given: str) -> str:
@@ -291,9 +290,8 @@ def epmc_search(query: str) -> Iterator[dict]:
     cursor = "*"
     while True:
         params = {"query": query, "format": "json", "pageSize": 1000, "resultType": "core"}
-        page = json.loads(
-            http_get(f"{EPMC}/search?{urllib.parse.urlencode({**params, 'cursorMark': cursor})}")
-        )
+        url = f"{EPMC}/search?{urllib.parse.urlencode({**params, 'cursorMark': cursor})}"
+        page = json.loads(http_get(url))
         results = page["resultList"]["result"]
         yield from results
         if not results or page.get("nextCursorMark", cursor) == cursor:
@@ -418,7 +416,7 @@ def jats_notes(article: Element) -> Element | None:
         for fn in article.iter("fn")
         if fn.find("label") is not None
         and not any(a.tag in outside for a in fn.iterancestors())
-        and len(text_of(fn).split()) > MIN_NOTE_WORDS
+        and prose_note(fn)
     ]
     if not notes:
         return None
@@ -539,10 +537,7 @@ def parse_hssc(raw: bytes) -> tuple[tuple[str, str, str] | str, str]:
     article_type = meta(page, "citation_article_type")
     if article_type not in HSSC_TYPES:
         return f"article type {article_type!r}", ""
-    licenses = [
-        cc_license(a.get("href", "")) for a in page.iter("a") if "creativecommons.org" in a.get("href", "")
-    ]
-    license_ = next((x for x in licenses if x), "")
+    license_ = next(filter(None, (cc_license(a.get("href", "")) for a in page.iter("a"))), "")
     if not license_:
         return "no CC BY license on the page", ""
     subjects = [m.get("content", "") for m in page.iterfind(".//meta[@name='dc.subject']")]
@@ -562,14 +557,10 @@ def parse_hssc(raw: bytes) -> tuple[tuple[str, str, str] | str, str]:
             continue
         clean_hssc(content)
         if title == "Notes":
-            notes = [inner_html(li) for li in content.iter("li") if len(text_of(li).split()) > MIN_NOTE_WORDS]
-            parts += (
-                ["<h2>Notes</h2><ol>" + "".join(f"<li>{n}</li>" for n in notes) + "</ol>"] if notes else []
-            )
+            parts.append(notes_html([inner_html(li) for li in content.iter("li") if prose_note(li)]))
         else:
-            parts.append(
-                ("" if title == "Abstract" else f"<h2>{html.escape(title)}</h2>") + inner_html(content)
-            )
+            heading = "" if title == "Abstract" else f"<h2>{html.escape(title)}</h2>"
+            parts.append(heading + inner_html(content))
     body = markdown("<div>" + "".join(parts) + "</div>")
     return (meta(page, "dc.title"), body, license_), discipline
 
@@ -646,9 +637,8 @@ def arxiv_records(root: Element, month: str) -> list[Candidate]:
         license_ = cc_license(record.findtext("a:license", "", ARXIV_NS))
         primary = (record.findtext("a:categories", "", ARXIV_NS).split() or [""])[0]
         v1 = record.findtext("a:version[@version='v1']/a:date", "", ARXIV_NS)
-        if not (license_ and primary.startswith("econ.") and v1) or record.findtext(
-            "a:journal-ref", None, ARXIV_NS
-        ):
+        journal_ref = record.findtext("a:journal-ref", None, ARXIV_NS)
+        if not (license_ and primary.startswith("econ.") and v1) or journal_ref:
             continue
         published = parsedate_to_datetime(v1).astimezone(UTC)
         if not in_month(published, month):
@@ -742,9 +732,8 @@ def rewrite_latexml(article: Element) -> None:
         replace_with(table, "p", " ".join(f"$${tex}$$" for tex in map(math_tex, table.iter("math")) if tex))
     for math in list(article.iter("math")):
         tex = math_tex(math)
-        replace_with(
-            math, "span", (f"$${tex}$$" if math.get("display") == "block" else f"${tex}$") if tex else ""
-        )
+        delimiter = "$$" if math.get("display") == "block" else "$"
+        replace_with(math, "span", f"{delimiter}{tex}{delimiter}" if tex else "")
     tabulars = [t for t in article.iter("table") if "ltx_tabular" in classes(t)]
     for table in tabulars:
         if any(a.tag in {"td", "th"} for a in table.iterancestors()):
@@ -775,9 +764,16 @@ def arxiv_notes(article: Element) -> str:
     notes = []
     for note in [e for e in article.iter() if {"ltx_note", "ltx_role_footnote"} <= classes(e)]:
         content = next((e for e in note.iter() if "ltx_note_content" in classes(e)), None)
-        if content is not None and len(text_of(content).split()) > MIN_NOTE_WORDS:
+        if content is not None and prose_note(content):
             notes.append(lxml.html.tostring(content, encoding="unicode", with_tail=False))
         remove(note)
-    if not notes:
-        return ""
-    return "<h2>Notes</h2><ol>" + "".join(f"<li>{n}</li>" for n in notes) + "</ol>"
+    return notes_html(notes)
+
+
+def prose_note(note: Element) -> bool:
+    return len(text_of(note).split()) > MIN_NOTE_WORDS
+
+
+def notes_html(notes: list[str]) -> str:
+    """A "Notes" section of the numbered notes, as HTML; nothing without notes."""
+    return "<h2>Notes</h2><ol>" + "".join(f"<li>{note}</li>" for note in notes) + "</ol>" if notes else ""

@@ -88,55 +88,34 @@ AUTHOR_LINE = re.compile(
 class Project:
     key: str  # counts toward PER_KEY
     query: str  # GitHub search qualifiers naming the repositories
-    path: re.Pattern[str]  # the proposal file a pull request adds
+    path: str  # a regex matching the whole path of the proposal file a pull request adds
     license: str  # empty: read from the file's own "License:" header
 
 
 PROJECTS = [
     # Languages
     # 81xx PEPs are the steering council elections, copied from a template each year.
-    Project("peps", "repo:python/peps", re.compile(r"peps/pep-(?!81\d\d)\d+\.rst"), "CC0-1.0"),
-    Project("rust-rfcs", "repo:rust-lang/rfcs", re.compile(r"text/\d+-[^/]+\.md"), "MIT OR Apache-2.0"),
-    Project(
-        "swift", "repo:swiftlang/swift-evolution", re.compile(r"proposals/(?:[^/]+/)?[^/]+\.md"), "Apache-2.0"
-    ),
-    Project("dart", "repo:dart-lang/language", re.compile(r"(?:working|accepted)/.+\.md"), "BSD-3-Clause"),
+    Project("peps", "repo:python/peps", r"peps/pep-(?!81\d\d)\d+\.rst", "CC0-1.0"),
+    Project("rust-rfcs", "repo:rust-lang/rfcs", r"text/\d+-[^/]+\.md", "MIT OR Apache-2.0"),
+    Project("swift", "repo:swiftlang/swift-evolution", r"proposals/(?:[^/]+/)?[^/]+\.md", "Apache-2.0"),
+    Project("dart", "repo:dart-lang/language", r"(?:working|accepted)/.+\.md", "BSD-3-Clause"),
     # Infrastructure
-    Project(
-        "keps", "repo:kubernetes/enhancements", re.compile(r"keps/[^/]+/\d+-[^/]+/README\.md"), "Apache-2.0"
-    ),
-    Project(
-        "gateway-api", "repo:kubernetes-sigs/gateway-api", re.compile(r"geps/gep-\d+/index\.md"), "Apache-2.0"
-    ),
-    Project("prometheus", "repo:prometheus/proposals", re.compile(r"proposals/\d+-[^/]+\.md"), "Apache-2.0"),
-    Project(
-        "otel", "repo:open-telemetry/opentelemetry-specification", re.compile(r"oteps/.+\.md"), "Apache-2.0"
-    ),
-    Project("tekton", "repo:tektoncd/community", re.compile(r"teps/\d+-[^/]+\.md"), "Apache-2.0"),
-    Project("cilium", "repo:cilium/design-cfps", re.compile(r"[^/]+/CFP-[^/]+\.md"), "Apache-2.0"),
+    Project("keps", "repo:kubernetes/enhancements", r"keps/[^/]+/\d+-[^/]+/README\.md", "Apache-2.0"),
+    Project("gateway-api", "repo:kubernetes-sigs/gateway-api", r"geps/gep-\d+/index\.md", "Apache-2.0"),
+    Project("prometheus", "repo:prometheus/proposals", r"proposals/\d+-[^/]+\.md", "Apache-2.0"),
+    Project("otel", "repo:open-telemetry/opentelemetry-specification", r"oteps/.+\.md", "Apache-2.0"),
+    Project("tekton", "repo:tektoncd/community", r"teps/\d+-[^/]+\.md", "Apache-2.0"),
+    Project("cilium", "repo:cilium/design-cfps", r"[^/]+/CFP-[^/]+\.md", "Apache-2.0"),
     # Applications and the web
+    Project("matrix", "repo:matrix-org/matrix-spec-proposals", r"proposals/\d+-[^/]+\.md", "Apache-2.0"),
+    Project("jupyter", "repo:jupyter/enhancement-proposals", r"[^/]+/[^/]+\.md", "BSD-3-Clause"),
+    Project("w3c", "org:WICG org:w3c explainer", r"(?i)(?:.*/)?[^/]*explainer[^/]*\.md", W3C_LICENSE),
     Project(
-        "matrix",
-        "repo:matrix-org/matrix-spec-proposals",
-        re.compile(r"proposals/\d+-[^/]+\.md"),
-        "Apache-2.0",
-    ),
-    Project("jupyter", "repo:jupyter/enhancement-proposals", re.compile(r"[^/]+/[^/]+\.md"), "BSD-3-Clause"),
-    Project(
-        "w3c",
-        "org:WICG org:w3c explainer",
-        re.compile(r"(?:.*/)?[^/]*explainer[^/]*\.md", re.IGNORECASE),
-        W3C_LICENSE,
-    ),
-    Project(
-        "edge-explainers",
-        "repo:MicrosoftEdge/MSEdgeExplainers",
-        re.compile(r"(?:.*/)?explainer\.md", re.IGNORECASE),
-        "CC-BY-4.0",
+        "edge-explainers", "repo:MicrosoftEdge/MSEdgeExplainers", r"(?i)(?:.*/)?explainer\.md", "CC-BY-4.0"
     ),
     # Ledgers
-    Project("eips", "repo:ethereum/EIPs", re.compile(r"EIPS/eip-[^/]+\.md"), "CC0-1.0"),
-    Project("bips", "repo:bitcoin/bips", re.compile(r"bip-[^/]+\.md"), ""),
+    Project("eips", "repo:ethereum/EIPs", r"EIPS/eip-[^/]+\.md", "CC0-1.0"),
+    Project("bips", "repo:bitcoin/bips", r"bip-[^/]+\.md", ""),
 ]
 
 
@@ -457,7 +436,7 @@ def proposal_items(month: str, used: Counter[str]) -> Iterator[Item]:
             continue
         repo = pr["repository_url"].removeprefix("https://api.github.com/repos/")
         files = gh(f"repos/{repo}/pulls/{pr['number']}/files", per_page="100")
-        added = [f for f in files if f["status"] == "added" and project.path.fullmatch(f["filename"])]
+        added = [f for f in files if f["status"] == "added" and re.fullmatch(project.path, f["filename"])]
         if not added:
             continue
         if pr["state"] == "closed" and not pr["pull_request"].get("merged_at"):

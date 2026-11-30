@@ -73,28 +73,11 @@ def has_class(name: str) -> str:
 # info panels, license box, listing preview, content warnings, embedded comments, series navigation,
 # footnote markers, and the toggle labels of collapsible blocks.
 BOILERPLATE_CLASSES = (
-    "page-rate-widget-box",
-    "rate-box-with-credit-button",
-    "creditRate",
-    "credit",
-    "authorbox",
-    "authorlink-wrapper",
-    "author-label",
-    "byline",
-    "info-container",
-    "infobox",
-    "licensebox",
-    "preview",
-    "content-separator",
-    "modal-wrapper",
-    "comments-box",
-    "footer-wikiwalk-nav",
-    "earthworm",
-    "footnoteref",
-    "collapsible-block-folded",
-    "collapsible-block-unfolded-link",
-    "colmod-link-top",
-)
+    "page-rate-widget-box", "rate-box-with-credit-button", "creditRate", "credit", "authorbox",
+    "authorlink-wrapper", "author-label", "byline", "info-container", "infobox", "licensebox", "preview",
+    "content-separator", "modal-wrapper", "comments-box", "footer-wikiwalk-nav", "earthworm",
+    "footnoteref", "collapsible-block-folded", "collapsible-block-unfolded-link", "colmod-link-top",
+)  # fmt: skip
 # Hidden blocks hold theme source; collapsible bodies and inactive tabs are story.
 HIDDEN = (
     "contains(translate(@style, ' ', ''), 'display:none')"
