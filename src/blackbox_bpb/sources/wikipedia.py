@@ -125,8 +125,15 @@ def api(lang: str, params: dict[str, str], *, cache: bool) -> dict:
     return json.loads(http_get(url))
 
 
-def stamp(text: str) -> datetime:
-    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+def answers(lang: str, params: dict[str, str]) -> Iterator[dict]:
+    """Each answer to a query, following its continuations."""
+    more: dict[str, str] = {}
+    while True:
+        answer = api(lang, {**params, **more}, cache=False)
+        yield answer
+        if "continue" not in answer:
+            return
+        more = answer["continue"]
 
 
 def creations(lang: str, month: str) -> list[dict]:
@@ -145,14 +152,7 @@ def creations(lang: str, month: str) -> list[dict]:
         "rcprop": "title|ids|timestamp|user|comment|tags",
         "rclimit": "max",
     }
-    found: list[dict] = []
-    more: dict[str, str] = {}
-    while True:
-        answer = api(lang, {**params, **more}, cache=False)
-        found += answer["query"]["recentchanges"]
-        if "continue" not in answer:
-            return found
-        more = answer["continue"]
+    return [change for answer in answers(lang, params) for change in answer["query"]["recentchanges"]]
 
 
 def borrowed(revision: dict) -> str | None:
@@ -179,81 +179,40 @@ def page_info(lang: str, pageids: list[int]) -> dict[int, dict]:
         "lllimit": "max",
     }
     pages: dict[int, dict] = {}
-    more: dict[str, str] = {}
-    while True:
-        answer = api(lang, {**params, **more}, cache=False)
+    for answer in answers(lang, params):
         for page in answer["query"]["pages"]:
             known = pages.setdefault(page["pageid"], page)
             if known is not page:
                 known.setdefault("langlinks", []).extend(page.get("langlinks", []))
-        if "continue" not in answer:
-            return pages
-        more = answer["continue"]
+    return pages
 
 
 def translated_talk(lang: str, talkids: list[int]) -> set[int]:
     """The talk pages, of up to 50, that carry the wiki's translation-credit template."""
     if not talkids:
         return set()
-    answer = api(
-        lang,
-        {
-            "action": "query",
-            "pageids": "|".join(map(str, talkids)),
-            "prop": "templates",
-            "tltemplates": TRANSLATION_TEMPLATES[lang],
-            "tllimit": "max",
-        },
-        cache=False,
-    )
+    ids, template = "|".join(map(str, talkids)), TRANSLATION_TEMPLATES[lang]
+    params = {
+        "action": "query",
+        "pageids": ids,
+        "prop": "templates",
+        "tltemplates": template,
+        "tllimit": "max",
+    }
+    answer = api(lang, params, cache=False)
     return {page["pageid"] for page in answer["query"]["pages"] if page.get("templates")}
 
 
-def revision_at(lang: str, pageid: int, end: datetime) -> int:
-    """The page's revision current at `end`."""
-    answer = api(
-        lang,
-        {
-            "action": "query",
-            "pageids": str(pageid),
-            "prop": "revisions",
-            "rvprop": "ids",
-            "rvlimit": "1",
-            "rvdir": "older",
-            "rvstart": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        },
-        cache=True,
-    )
-    return answer["query"]["pages"][0]["revisions"][0]["revid"]
-
-
-def first_revision(lang: str, pageid: int) -> dict:
-    answer = api(
-        lang,
-        {
-            "action": "query",
-            "pageids": str(pageid),
-            "prop": "revisions",
-            "rvprop": "ids|timestamp|comment|tags",
-            "rvlimit": "1",
-            "rvdir": "newer",
-        },
-        cache=True,
-    )
-    return answer["query"]["pages"][0]["revisions"][0]
+def revision(lang: str, pageid: int, **params: str) -> dict:
+    """One revision of the page: its first (rvdir="newer"), or the one current at rvstart (rvdir="older")."""
+    query = {"action": "query", "pageids": str(pageid), "prop": "revisions", "rvlimit": "1", **params}
+    return api(lang, query, cache=True)["query"]["pages"][0]["revisions"][0]
 
 
 def parse(lang: str, revid: int) -> dict:
-    return api(
-        lang,
-        {
-            "action": "parse",
-            "oldid": str(revid),
-            "prop": "text|categories|templates",
-            "disableeditsection": "1",
-        },
-        cache=True,
-    )["parse"]
+    prop = "text|categories|templates"
+    params = {"action": "parse", "oldid": str(revid), "prop": prop, "disableeditsection": "1"}
+    return api(lang, params, cache=True)["parse"]
 
 
 def flagged(parsed: dict) -> str | None:
@@ -447,14 +406,16 @@ def articles(lang: str, domain: str, month: str, quota: int) -> Iterator[Item]:
             skip(created["url"], "creator already has two")
             continue
         latest = page["revisions"][0]
-        revid = (
-            latest["revid"] if stamp(latest["timestamp"]) < end else revision_at(lang, page["pageid"], end)
-        )
-        parsed = parse(lang, revid)
+        if datetime.fromisoformat(latest["timestamp"]) >= end:
+            latest = revision(
+                lang, page["pageid"], rvprop="ids", rvdir="older", rvstart=f"{end:%Y-%m-%dT%H:%M:%SZ}"
+            )
+        parsed = parse(lang, latest["revid"])
         body = clean(parsed["text"])
-        first = first_revision(lang, page["pageid"])
-        url = article_url(lang, parsed["title"], revid)
-        item = Item(domain, "wikipedia", url, stamp(first["timestamp"]), LICENSE, parsed["title"], body)
+        first = revision(lang, page["pageid"], rvprop="ids|timestamp|comment|tags", rvdir="newer")
+        url = article_url(lang, parsed["title"], latest["revid"])
+        published = datetime.fromisoformat(first["timestamp"])
+        item = Item(domain, "wikipedia", url, published, LICENSE, parsed["title"], body)
         share = prose_share(body)
         reason = (
             flagged(parsed)

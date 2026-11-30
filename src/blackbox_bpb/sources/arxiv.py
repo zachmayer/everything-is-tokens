@@ -168,8 +168,7 @@ def parse_published(xml: bytes) -> dict[str, datetime]:
     published = {}
     for entry in root.iterfind("atom:entry", ATOM_NS):
         paper_id = re.sub(r"v\d+$", "", entry.findtext("atom:id", "", ATOM_NS).rsplit("/abs/", 1)[-1])
-        stamp = entry.findtext("atom:published", "", ATOM_NS)
-        published[paper_id] = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        published[paper_id] = datetime.fromisoformat(entry.findtext("atom:published", "", ATOM_NS))
     return published
 
 

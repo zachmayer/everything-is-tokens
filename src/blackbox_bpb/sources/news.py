@@ -82,19 +82,11 @@ def republished(text: str) -> bool:
 
 
 def nodes(root: lxml.html.HtmlElement, path: str) -> list[lxml.html.HtmlElement]:
-    result = root.xpath(path)
-    if not isinstance(result, list):
-        msg = f"{path} is not a node set"
-        raise TypeError(msg)
-    return [node for node in result if isinstance(node, lxml.html.HtmlElement)]
+    return [node for node in root.xpath(path) if isinstance(node, lxml.html.HtmlElement)]
 
 
 def strings(root: lxml.html.HtmlElement, path: str) -> list[str]:
-    result = root.xpath(path)
-    if not isinstance(result, list):
-        msg = f"{path} is not a node set"
-        raise TypeError(msg)
-    return [str(value) for value in result if isinstance(value, str)]
+    return [str(value) for value in root.xpath(path) if isinstance(value, str)]
 
 
 def formatted_only(element: lxml.html.HtmlElement) -> bool:

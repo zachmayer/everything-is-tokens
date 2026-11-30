@@ -88,7 +88,7 @@ def sitemap_packages(court: str, month: str) -> list[str]:
     ids = []
     for url in root.iter(f"{ns}url"):
         lastmod = url.findtext(f"{ns}lastmod") or ""
-        if datetime.fromisoformat(lastmod.replace("Z", "+00:00")) >= start:
+        if datetime.fromisoformat(lastmod) >= start:
             ids.append((url.findtext(f"{ns}loc") or "").rsplit("/", 1)[-1])
     return ids
 
