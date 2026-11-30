@@ -267,21 +267,13 @@ def hansard_candidates(month: str) -> list[tuple[str, str, str]]:
     start, _ = month_bounds(month)
     candidates = []
     for house, sections in HANSARD_SECTIONS.items():
-        days = json.loads(
-            cached_get(
-                f"{HANSARD_API}/overview/calendar.json?year={start.year}&month={start.month}&house={house}",
-                SOURCE,
-            )
-        )
+        url = f"{HANSARD_API}/overview/calendar.json?year={start.year}&month={start.month}&house={house}"
+        days = json.loads(cached_get(url, SOURCE))
         for day in days:
             date = day["ItemDate"][:10]
             for section in sections:
-                trees = json.loads(
-                    cached_get(
-                        f"{HANSARD_API}/overview/sectiontrees.json?date={date}&house={house}&section={section}",
-                        SOURCE,
-                    )
-                )
+                url = f"{HANSARD_API}/overview/sectiontrees.json?date={date}&house={house}"
+                trees = json.loads(cached_get(f"{url}&section={section}", SOURCE))
                 for tree in trees:
                     nodes = tree["SectionTreeItems"]
                     roots = {node["Id"] for node in nodes if node["ParentId"] is None}

@@ -162,20 +162,11 @@ def utc(stamp: str) -> datetime:
 
 
 def wordpress_posts(api: str, month: str, fields: str) -> list[dict]:
-    start, end = month_bounds(month)
+    start, end = (f"{bound:%Y-%m-%dT%H:%M:%S}" for bound in month_bounds(month))
     posts, page = [], 1
     while True:
-        query = urlencode(
-            {
-                "after": start.strftime("%Y-%m-%dT%H:%M:%S"),
-                "before": end.strftime("%Y-%m-%dT%H:%M:%S"),
-                "per_page": PAGE_SIZE,
-                "page": page,
-                "orderby": "date",
-                "order": "asc",
-                "_fields": fields,
-            }
-        )
+        params = {"after": start, "before": end, "per_page": PAGE_SIZE, "page": page}
+        query = urlencode({**params, "orderby": "date", "order": "asc", "_fields": fields})
         batch = json.loads(cached_get(f"{api}?{query}", SOURCE, spacing=REQUEST_PAUSE))
         posts += batch
         if len(batch) < PAGE_SIZE:

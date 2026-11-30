@@ -611,12 +611,8 @@ def clean_hssc(content: HtmlElement) -> None:
 
 
 def arxiv_candidates(month: str) -> list[Candidate]:
-    params = {
-        "verb": "ListRecords",
-        "metadataPrefix": "arXivRaw",
-        "set": "econ",
-        "from": month_days(month)[0],
-    }
+    first, _ = month_days(month)
+    params = {"verb": "ListRecords", "metadataPrefix": "arXivRaw", "set": "econ", "from": first}
     url = f"{ARXIV_OAI}?{urllib.parse.urlencode(params)}"
     candidates = []
     while url:

@@ -155,14 +155,8 @@ def fence_code(pre: lxml.html.HtmlElement) -> None:
     """Make a <pre> one <code> with a class, which pandoc writes as a fenced block: a bare <pre>
     becomes a paragraph, and a classless <code> an indented block."""
     code = pre.find("code")
-    language = next(
-        (
-            name
-            for name in (code.get("class", "") if code is not None else "").split()
-            if name.startswith("language-")
-        ),
-        f"language-{NO_LANGUAGE}",
-    )
+    names = (code.get("class") or "").split() if code is not None else []
+    language = next((name for name in names if name.startswith("language-")), f"language-{NO_LANGUAGE}")
     text = pre.text_content()
     for child in list(pre):
         pre.remove(child)
