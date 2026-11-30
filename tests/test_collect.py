@@ -1,7 +1,12 @@
+import io
 import urllib.error
 from datetime import UTC, datetime
 from email.message import Message
+from pathlib import Path
 
+import pytest
+
+from blackbox_bpb import collect
 from blackbox_bpb.collect import Item, check, html_to_markdown, month_bounds, normalize, render, transient
 from blackbox_bpb.inputs import scored_text
 
@@ -97,3 +102,31 @@ def test_only_transient_errors_are_retried() -> None:
             error.close()
     assert transient(TimeoutError())
     assert not transient(ValueError("https only"))
+
+
+def test_cached_get_fetches_each_page_once_and_keeps_404s(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fetched: list[str] = []
+    errors: list[urllib.error.HTTPError] = []
+
+    def fake_get(url: str) -> bytes:
+        fetched.append(url)
+        if url.endswith("gone"):
+            errors.append(urllib.error.HTTPError(url, 404, "Not Found", Message(), io.BytesIO()))
+            raise errors[-1]
+        return b"page"
+
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "http_get", fake_get)
+    try:
+        for _ in range(2):
+            assert collect.cached_get("https://example.org/a", "src") == b"page"
+            assert collect.cached_get("https://example.org/gone", "src", missing_ok=True) == b""
+        assert fetched == ["https://example.org/a", "https://example.org/gone"]
+        with pytest.raises(urllib.error.HTTPError):
+            collect.cached_get("https://example.org/also-gone", "src")
+        assert not (tmp_path / "src" / collect.url_hash("https://example.org/also-gone")).exists()
+    finally:
+        for error in errors:
+            error.close()
