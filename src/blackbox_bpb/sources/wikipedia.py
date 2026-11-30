@@ -453,15 +453,8 @@ def articles(lang: str, domain: str, month: str, quota: int) -> Iterator[Item]:
         parsed = parse(lang, revid)
         body = clean(parsed["text"])
         first = first_revision(lang, page["pageid"])
-        item = Item(
-            domain=domain,
-            source="wikipedia",
-            url=article_url(lang, parsed["title"], revid),
-            published=stamp(first["timestamp"]),
-            license=LICENSE,
-            title=parsed["title"],
-            body=body,
-        )
+        url = article_url(lang, parsed["title"], revid)
+        item = Item(domain, "wikipedia", url, stamp(first["timestamp"]), LICENSE, parsed["title"], body)
         share = prose_share(body)
         reason = (
             flagged(parsed)

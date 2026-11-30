@@ -194,15 +194,11 @@ def wordpress_posts(api: str, month: str, fields: str) -> list[dict]:
 def wordpress_item(post: dict, license_id: str, caption_xpath: str) -> Item | str:
     if republished(OWN_LICENSE_LINE.sub("", text_of(post["content"]["rendered"]))):
         return "republished, translated or a newsletter"
-    return Item(
-        domain=DOMAIN,
-        source=SOURCE,
-        url=post["link"],
-        published=utc(post["date_gmt"]),
-        license=license_id,
-        title=text_of(post["title"]["rendered"]),
-        body=body_from_html(post["content"]["rendered"], caption_xpath),
+    title, body = (
+        text_of(post["title"]["rendered"]),
+        body_from_html(post["content"]["rendered"], caption_xpath),
     )
+    return Item(DOMAIN, SOURCE, post["link"], utc(post["date_gmt"]), license_id, title, body)
 
 
 def global_voices(month: str) -> list[Candidate]:

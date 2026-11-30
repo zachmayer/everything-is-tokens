@@ -285,15 +285,9 @@ def collect(month: str, limit: int) -> Iterator[Item]:
         if NOT_ORIGINAL_NOTE.search(removed):
             skip(url, "credits name a rewrite or translation")
             continue
-        item = Item(
-            domain=DOMAIN,
-            source=SOURCE,
-            url=url,
-            published=datetime.fromisoformat(page["wikidotInfo"]["createdAt"]),
-            license=LICENSE,
-            title=page["wikidotInfo"]["title"] or url.rsplit("/", 1)[-1],
-            body=body,
-        )
+        published = datetime.fromisoformat(page["wikidotInfo"]["createdAt"])
+        title = page["wikidotInfo"]["title"] or url.rsplit("/", 1)[-1]
+        item = Item(DOMAIN, SOURCE, url, published, LICENSE, title, body)
         if check(item, month) is not None:
             yield item  # bpb collect reports why and skips it
             continue

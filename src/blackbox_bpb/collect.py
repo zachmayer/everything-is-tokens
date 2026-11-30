@@ -54,6 +54,11 @@ def in_month(published: datetime, month: str) -> bool:
     return start <= published < end
 
 
+def day(text: str) -> datetime:
+    """Midnight UTC of a date written YYYY-MM-DD or YYYY/MM/DD."""
+    return datetime.strptime(text.replace("/", "-"), "%Y-%m-%d").replace(tzinfo=UTC)
+
+
 def month_days(month: str) -> tuple[str, str]:
     """The month's first and last day, as YYYY-MM-DD."""
     start, end = month_bounds(month)

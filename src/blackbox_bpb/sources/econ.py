@@ -102,15 +102,7 @@ def collect(month: str, limit: int) -> Iterator[Item]:
             skip(candidate.url, "author limit")
             continue
         body, authors = PARSERS[candidate.kind](cached_get(candidate.fetch_url, SOURCE))
-        item = Item(
-            domain=DOMAIN,
-            source=SOURCE,
-            url=candidate.url,
-            published=candidate.published,
-            license=LICENSE,
-            title=candidate.title,
-            body=body,
-        )
+        item = Item(DOMAIN, SOURCE, candidate.url, candidate.published, LICENSE, candidate.title, body)
         names = {*candidate.authors, *authors}
         if any(per_author[name] >= MAX_PER_AUTHOR for name in names):
             skip(candidate.url, "author limit")
@@ -255,8 +247,7 @@ def note_html(element: lxml.html.HtmlElement) -> str:
     element = copy.deepcopy(element)
     drop(element.xpath('.//a[starts-with(@href, "#f") or starts-with(@href, "#if")]'))
     drop(element.xpath(".//a[@name]"))
-    for span in element.find_class("MsoEndnoteReference"):
-        drop([span])
+    drop(element.find_class("MsoEndnoteReference"))
     lxml.etree.strip_tags(element, "sup", "sub")
     inner = "".join(
         [html.escape(element.text or ""), *(lxml.html.tostring(c, encoding="unicode") for c in element)]
@@ -427,8 +418,7 @@ def parse_mlr(data: bytes) -> tuple[str, list[str]]:
     drop(article.find_class("citation"))
     drop(article.find_class("notes"))
     drop(article.xpath('.//div[starts-with(@id, "chart") and not(normalize-space(.))]'))
-    for span in article.find_class("MsoEndnoteReference"):
-        drop([span])
+    drop(article.find_class("MsoEndnoteReference"))
     retag(article, {"h3": "h2", "h4": "h3"})
     return finish(article, notes), authors
 

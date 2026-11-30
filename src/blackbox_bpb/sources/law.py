@@ -36,6 +36,7 @@ DOMAINS = ("law",)
 
 SOURCE = "law"
 DOMAIN = "law"
+LICENSE = "public-domain"
 GOVINFO = "https://www.govinfo.gov"
 # The Eighth Circuit is left out: its GovInfo PDFs are the clerk's cover letters, not the opinions.
 APPEALS_COURTS = ("ca1", "ca2", "ca3", "ca4", "ca5", "ca6", "ca7", "ca9", "ca10", "ca11", "caDC", "ca13")
@@ -173,15 +174,8 @@ def opinions(month: str) -> Iterator[Item]:
         pages = pdf_rows(cached_get(url, SOURCE))
         if reissued(" ".join(row.text for page in pages[:2] for row in page)):
             continue
-        item = Item(
-            domain=DOMAIN,
-            source=SOURCE,
-            url=url,
-            published=datetime.strptime(meta["date"], "%Y-%m-%d").replace(tzinfo=UTC),
-            license="public-domain",
-            title=meta["title"],
-            body=opinion_markdown(pages),
-        )
+        published = datetime.strptime(meta["date"], "%Y-%m-%d").replace(tzinfo=UTC)
+        item = Item(DOMAIN, SOURCE, url, published, LICENSE, meta["title"], opinion_markdown(pages))
         if check(item, month) is None:
             per_court[meta["court"]] += 1
             per_author[judge] += 1
@@ -523,15 +517,8 @@ def rules(month: str) -> Iterator[Item]:
         if any(seen[key] >= MAX_PER_KEY for key in keys):
             continue
         body = clean_rule(cached_get(doc["body_html_url"], SOURCE).decode("utf-8"))
-        item = Item(
-            domain=DOMAIN,
-            source=SOURCE,
-            url=url,
-            published=datetime.strptime(doc["publication_date"], "%Y-%m-%d").replace(tzinfo=UTC),
-            license="public-domain",
-            title=doc["title"],
-            body=body,
-        )
+        published = datetime.strptime(doc["publication_date"], "%Y-%m-%d").replace(tzinfo=UTC)
+        item = Item(DOMAIN, SOURCE, url, published, LICENSE, doc["title"], body)
         if check(item, month) is None:
             seen.update(keys)
         yield item

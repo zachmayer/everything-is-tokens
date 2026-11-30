@@ -467,15 +467,10 @@ def collect(month: str, limit: int) -> Iterator[Item]:
                 continue
             reason, text = file_reason(candidate, month)
             if reason is None:
-                item = Item(
-                    domain="code",
-                    source="github",
-                    url=candidate["url"],
-                    published=datetime.fromisoformat(pr["mergedAt"]),
-                    license=eligible[candidate["repo"]]["licenseInfo"]["spdxId"],
-                    title=f"{candidate['repo']}:{candidate['path']}",
-                    body=body(text, tag),
-                )
+                license_ = eligible[candidate["repo"]]["licenseInfo"]["spdxId"]
+                title = f"{candidate['repo']}:{candidate['path']}"
+                published = datetime.fromisoformat(pr["mergedAt"])
+                item = Item("code", "github", candidate["url"], published, license_, title, body(text, tag))
                 reason = check(item, month)
             if reason is not None:
                 rejected["size out of bounds" if "bytes" in reason else reason] += 1

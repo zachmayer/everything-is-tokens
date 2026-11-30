@@ -32,6 +32,7 @@ from blackbox_bpb.collect import (
     Item,
     cached_get,
     check,
+    day,
     in_month,
     month_days,
     remove,
@@ -424,21 +425,12 @@ def item_of(record: dict, xml: bytes) -> Item | str:
     license_ = license_of(root)
     if reason is not None or license_ is None:
         return reason or "license not CC BY or CC0"
-    title = root.find(".//article-meta/title-group/article-title")
-    published = first_published(root) or datetime.fromisoformat(record["firstPublicationDate"]).replace(
-        tzinfo=UTC
-    )
+    heading = root.find(".//article-meta/title-group/article-title")
+    title = text_of(heading) if heading is not None else record["title"].rstrip(".")
+    published = first_published(root) or day(record["firstPublicationDate"])
     article = article_jats(root)
     clean(article)
-    return Item(
-        domain="biomed",
-        source="europepmc",
-        url=url_of(record),
-        published=published,
-        license=license_,
-        title=text_of(title) if title is not None else record["title"].rstrip("."),
-        body=to_markdown(article),
-    )
+    return Item("biomed", "europepmc", url_of(record), published, license_, title, to_markdown(article))
 
 
 def candidate(record: dict, month: str) -> Item | str:

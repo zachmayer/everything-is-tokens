@@ -193,14 +193,9 @@ def committee_items(month: str) -> Iterator[Item]:
         turns = committee_turns(base64.b64decode(document["data"]).decode("utf-8-sig"))
         businesses = session["committeeBusinesses"]
         topic = f": {businesses[0]['title']}" if businesses else ""
+        title = f"{committee['name']}, oral evidence{topic}"
         item = Item(
-            domain=DOMAIN,
-            source=SOURCE,
-            url=url,
-            published=utc(session["publicationDate"]),
-            license=OPEN_PARLIAMENT,
-            title=f"{committee['name']}, oral evidence{topic}",
-            body=render(turns),
+            DOMAIN, SOURCE, url, utc(session["publicationDate"]), OPEN_PARLIAMENT, title, render(turns)
         )
         if item.body in bodies:
             skip(url, "same transcript as an earlier session")
@@ -314,15 +309,8 @@ def hansard_items(month: str) -> Iterator[Item]:
             continue
         debate = json.loads(cached_get(f"{HANSARD_API}/debates/debate/{debate_id}.json", SOURCE))
         turns = hansard_turns(debate)
-        item = Item(
-            domain=DOMAIN,
-            source=SOURCE,
-            url=url,
-            published=utc(max(hansard_times(debate), default=debate["Overview"]["Date"])),
-            license=OPEN_PARLIAMENT,
-            title=title,
-            body=render(turns),
-        )
+        published = utc(max(hansard_times(debate), default=debate["Overview"]["Date"]))
+        item = Item(DOMAIN, SOURCE, url, published, OPEN_PARLIAMENT, title, render(turns))
         if accept(item, turns, month):
             seen.add(title.lower())
             yield item
@@ -405,15 +393,7 @@ def crec_items(month: str) -> Iterator[Item]:
         if title.lower() in seen:
             continue
         turns = crec_turns(cached_get(url, SOURCE).decode())
-        item = Item(
-            domain=DOMAIN,
-            source=SOURCE,
-            url=url,
-            published=published,
-            license="public-domain",
-            title=title,
-            body=render(turns),
-        )
+        item = Item(DOMAIN, SOURCE, url, published, "public-domain", title, render(turns))
         if accept(item, turns, month):
             seen.add(title.lower())
             yield item

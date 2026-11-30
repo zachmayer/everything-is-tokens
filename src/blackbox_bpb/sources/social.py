@@ -42,6 +42,7 @@ from blackbox_bpb.collect import (
     cached_get,
     check,
     classes,
+    day,
     html_to_markdown,
     http_get,
     in_month,
@@ -216,21 +217,9 @@ def parse(candidate: Candidate) -> tuple[Item, str] | str:
     if isinstance(parsed, str):
         return parsed
     title, body, license_ = parsed
-    item = Item(
-        domain=DOMAIN,
-        source=SOURCE,
-        url=candidate.url,
-        published=candidate.published,
-        license=license_,
-        title=title or candidate.title,
-        body=body,
-    )
-    return item, discipline
-
-
-def day(text: str) -> datetime:
-    """Midnight UTC of a date written YYYY-MM-DD or YYYY/MM/DD."""
-    return datetime.strptime(text.replace("/", "-"), "%Y-%m-%d").replace(tzinfo=UTC)
+    return Item(
+        DOMAIN, SOURCE, candidate.url, candidate.published, license_, title or candidate.title, body
+    ), discipline
 
 
 def author_key(family: str, given: str) -> str:
