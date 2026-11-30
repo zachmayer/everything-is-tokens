@@ -1,5 +1,5 @@
-"""The README's chart: each model's cross-entropy against its cost per document, with the Pareto
-frontier (the models no other model beats on both)."""
+"""The README's chart: each model's score against its cost per document, with the Pareto frontier
+(the models no other model beats on both)."""
 
 from pathlib import Path
 
@@ -16,7 +16,8 @@ SURFACE = "#ffffff"
 
 
 def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
-    """Names of the (cost, loss) points that no other point matches or beats on both, cheapest first."""
+    """Names of the (cost, loss) points that no other point matches or beats on both, cheapest first;
+    lower is better on both."""
     frontier, best = [], float("inf")
     for name, (_, loss) in sorted(points.items(), key=lambda item: item[1]):
         if loss < best:
@@ -26,11 +27,11 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
 
 
 def cost_chart(model_rows: list[dict], path: Path) -> None:
-    """An SVG scatter of cross-entropy against cost per document, every model named, the frontier as a
-    step line.
+    """An SVG scatter of score against cost per document, every model named, the frontier as a step
+    line.
     The SVG is byte-identical for the same rows."""
-    points = {row["model"]: (100 * row["usd_per_document"], row["cross_entropy"]) for row in model_rows}
-    frontier = pareto(points)
+    points = {row["model"]: (100 * row["usd_per_document"], row["score"]) for row in model_rows}
+    frontier = pareto({name: (cost, -value) for name, (cost, value) in points.items()})
     figure = Figure(figsize=(8, 5.5), facecolor=SURFACE)
     FigureCanvasAgg(figure)  # adjust_text measures labels with this canvas's renderer
     axes = figure.add_subplot()
@@ -61,7 +62,7 @@ def cost_chart(model_rows: list[dict], path: Path) -> None:
     ]
     adjust_text(texts, ax=axes, arrowprops={"arrowstyle": "-", "color": DOMINATED, "linewidth": 0.5})
     axes.set_xlabel("Cost per document (US cents of GPU time at Modal list prices)", color=INK)
-    axes.set_ylabel("Cross-entropy per byte (lower is better)", color=INK)
+    axes.set_ylabel("Score (0 = English token frequencies, 1 = perfect)", color=INK)
     axes.tick_params(colors=MUTED)
     axes.grid(color="#e5e5e5", linewidth=0.5)
     axes.set_axisbelow(True)
@@ -69,7 +70,7 @@ def cost_chart(model_rows: list[dict], path: Path) -> None:
         axes.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         axes.spines[side].set_color(DOMINATED)
-    axes.legend(frameon=False, labelcolor=INK, loc="lower left")
+    axes.legend(frameon=False, labelcolor=INK, loc="lower right")
     figure.tight_layout()
     with mpl.rc_context({"svg.hashsalt": "blackbox-bpb", "svg.fonttype": "none"}):
         figure.savefig(path, format="svg", metadata={"Date": None})

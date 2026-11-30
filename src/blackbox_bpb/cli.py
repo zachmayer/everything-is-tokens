@@ -15,8 +15,7 @@ from pathlib import Path
 import click
 import modal
 
-from blackbox_bpb import remote
-from blackbox_bpb.analysis import cross_entropy
+from blackbox_bpb import analysis, remote
 from blackbox_bpb.chart import cost_chart
 from blackbox_bpb.collect import check, doc_id, write
 from blackbox_bpb.inputs import (
@@ -38,9 +37,10 @@ from blackbox_bpb.inputs import (
 )
 from blackbox_bpb.remote import TextResult
 
-PAIR_COLUMNS = ["doc_id", "model", "cross_entropy", "seconds"]
+PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "seconds"]
 MODEL_COLUMNS = [
     "model",
+    "score",
     "cross_entropy",
     "documents",
     "load_seconds",
@@ -221,17 +221,21 @@ def build_results(
     pairs, missing = [], []
     call_load_seconds: dict[str, dict[str, float]] = {model.name: {} for model in models}
     for doc in documents:
+        baseline = analysis.baseline_cross_entropy(doc.text)
         for model in models:
             record = load(doc, model)
             if record is None:
                 missing.append(f"{doc.doc_id} x {model.name}")
                 continue
             call_load_seconds[model.name][record["call_id"]] = record["call_load_seconds"]
+            entropy = analysis.cross_entropy(doc.text, record["logprob"])
             pairs.append(
                 {
                     "doc_id": doc.doc_id,
                     "model": model.name,
-                    "cross_entropy": cross_entropy(doc.text, record["logprob"]),
+                    "score": analysis.score(entropy, baseline),
+                    "cross_entropy": entropy,
+                    "baseline": baseline,
                     "seconds": record["seconds"],
                 }
             )
@@ -247,6 +251,7 @@ def build_results(
         model_rows.append(
             {
                 "model": model.name,
+                "score": statistics.fmean(pair["score"] for pair in mine),
                 "cross_entropy": statistics.fmean(pair["cross_entropy"] for pair in mine),
                 "documents": len(mine),
                 "load_seconds": load_seconds,
@@ -255,12 +260,12 @@ def build_results(
                 "usd_per_document": usd / len(mine),
             }
         )
-    return pairs, sorted(model_rows, key=lambda row: row["cross_entropy"])
+    return pairs, sorted(model_rows, key=lambda row: -row["score"])
 
 
 @main.command()
 def report() -> None:
-    """Write outputs/results/pairs.csv, models.csv and cost_vs_cross_entropy.svg, and the README tables, from
+    """Write outputs/results/pairs.csv, models.csv and cost_vs_score.svg, and the README tables, from
     outputs/scores/."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
@@ -269,7 +274,7 @@ def report() -> None:
     RESULTS.mkdir(exist_ok=True)
     write_csv(RESULTS / "pairs.csv", pairs, PAIR_COLUMNS)
     write_csv(RESULTS / "models.csv", model_rows, MODEL_COLUMNS)
-    cost_chart(model_rows, RESULTS / "cost_vs_cross_entropy.svg")
+    cost_chart(model_rows, RESULTS / "cost_vs_score.svg")
     README.write_text(replace_table(README.read_text(), markdown_table(model_rows, pairs, models, month)))
     click.echo(f"{len(models)} models x {len(documents)} documents: outputs/results/ and README.md updated.")
 
@@ -282,28 +287,28 @@ def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
 
 
 def markdown_table(model_rows: list[dict], pairs: list[dict], models: list[Model], month: str) -> str:
-    """The README's results: the ranking, then each model's cross-entropy in each domain (from the
-    doc_id)."""
+    """The README's results: the ranking, then each model's score in each domain (from the doc_id)."""
     base = {model.name: model.base for model in models}
     documents = len({pair["doc_id"] for pair in pairs})
     lines = [
-        f"{documents} documents first published in {month}. Cross-entropy per byte; lower is better.",
+        f"{documents} documents first published in {month}. Score: 0 = English token frequencies, "
+        "1 = perfect prediction; higher is better.",
         "",
-        "| Rank | Model | Base | Cross-entropy | Cost per document |",
-        "| ---: | --- | :---: | ---: | ---: |",
+        "| Rank | Model | Base | Score | Cross-entropy per byte | Cost per document |",
+        "| ---: | --- | :---: | ---: | ---: | ---: |",
     ]
     lines += [
-        f"| {rank} | {row['model']} | {'✓' if base[row['model']] else 'chat'} | {row['cross_entropy']:.3f} "
-        f"| {100 * row['usd_per_document']:.2f}¢ |"
+        f"| {rank} | {row['model']} | {'✓' if base[row['model']] else 'chat'} | {row['score']:.3f} "
+        f"| {row['cross_entropy']:.3f} | {100 * row['usd_per_document']:.2f}¢ |"
         for rank, row in enumerate(model_rows, start=1)
     ]
     by_domain: dict[tuple[str, str], list[float]] = {}
     for pair in pairs:
-        by_domain.setdefault((pair["model"], pair["doc_id"].split("_")[0]), []).append(pair["cross_entropy"])
+        by_domain.setdefault((pair["model"], pair["doc_id"].split("_")[0]), []).append(pair["score"])
     domains = sorted({domain for _, domain in by_domain})
     lines += [
         "",
-        "Cross-entropy by domain:",
+        "Score by domain:",
         "",
         "| Model | " + " | ".join(domains) + " |",
         "| --- | " + " | ".join("---:" for _ in domains) + " |",
