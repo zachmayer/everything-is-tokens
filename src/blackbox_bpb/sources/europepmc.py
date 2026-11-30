@@ -32,7 +32,6 @@ from blackbox_bpb.collect import (
     Item,
     cached_get,
     check,
-    day,
     in_month,
     month_days,
     remove,
@@ -423,7 +422,8 @@ def item_of(record: dict, xml: bytes) -> Item | str:
         return reason or "license not CC BY or CC0"
     heading = root.find(".//article-meta/title-group/article-title")
     title = text_of(heading) if heading is not None else record["title"].rstrip(".")
-    published = first_published(root) or day(record["firstPublicationDate"])
+    listed = datetime.fromisoformat(record["firstPublicationDate"]).replace(tzinfo=UTC)
+    published = first_published(root) or listed
     article = article_jats(root)
     clean(article)
     return Item("biomed", "europepmc", url_of(record), published, license_, title, to_markdown(article))
