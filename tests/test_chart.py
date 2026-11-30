@@ -30,9 +30,9 @@ def test_the_frontier_is_exactly_the_undominated_points(points: dict[str, tuple[
 
 def test_the_chart_is_the_same_svg_every_time(tmp_path: Path) -> None:
     rows = [
-        {"model": "cheap", "usd": 0.5, "nats_per_byte": 0.40},
-        {"model": "best", "usd": 1.5, "nats_per_byte": 0.33},
-        {"model": "dominated", "usd": 1.6, "nats_per_byte": 0.38},
+        {"model": "cheap", "usd_per_document": 0.0005, "cross_entropy": 0.40},
+        {"model": "best", "usd_per_document": 0.0015, "cross_entropy": 0.33},
+        {"model": "dominated", "usd_per_document": 0.0016, "cross_entropy": 0.38},
     ]
     cost_chart(rows, tmp_path / "a.svg")
     cost_chart(rows, tmp_path / "b.svg")

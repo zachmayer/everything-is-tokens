@@ -7,6 +7,7 @@ Imports only the standard library and modal at top level, since the Modal image 
 import time
 import uuid
 from collections.abc import Iterator
+from pathlib import Path
 from typing import TypedDict
 
 import modal
@@ -28,11 +29,11 @@ SCORING = (
     f"bfloat16, {WINDOW}-token windows"
 )
 
+# Every package pinned, not just the three named above, so a rebuilt image scores the same way.
+REQUIREMENTS = Path(__file__).with_name("modal-requirements.txt")
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .uv_pip_install(
-        f"vllm=={VLLM_VERSION}", f"transformers=={TRANSFORMERS_VERSION}", f"tenacity=={TENACITY_VERSION}"
-    )
+    .uv_pip_install(requirements=[str(REQUIREMENTS)])
     .add_local_python_source("blackbox_bpb")
 )
 hf_cache = modal.Volume.from_name("hf-cache", create_if_missing=True)
@@ -54,27 +55,17 @@ class ModelSpec(TypedDict):
     trust_remote_code: bool
 
 
-class TokenScores(TypedDict):
-    """One row per token of the text, in order. Offsets are characters into the text."""
-
-    char_start: list[int]
-    char_end: list[int]
-    logprob: list[float]  # natural log of p(actual token | real text before it)
-    rank: list[int]  # 1 = the model's top guess was the actual token
-    top_token: list[str]  # the model's top guess
-
-
 class TextResult(TypedDict):
     call_id: str  # one per container: its load time is shared by its texts
     load_seconds: float  # tokenizer, model startup and one full-window warm-up pass
     index: int  # which of the call's texts
     seconds: float  # scoring time for this text
-    scores: TokenScores
+    logprobs: list[float]  # each of the text's tokens: ln p(actual token | the real text before it)
 
 
 class Candidate(TypedDict):
     token: str
-    nats: float  # the calibration text's total log loss, starting from this token
+    nats: float  # the calibration text's total cross-entropy (natural log), starting from this token
 
 
 def gpu_usd_per_hour(gpu: str) -> float:
@@ -90,31 +81,31 @@ def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
     started = time.monotonic()
     tokenizer, llm = load(spec)
     start = token_id(tokenizer, spec["start_token"])
-    document_scores(llm, start, [start] * WINDOW, [(0, 0)] * WINDOW)  # compile kernels for full windows
+    document_scores(llm, start, [start] * WINDOW)  # compile kernels for full windows
     load_seconds = time.monotonic() - started
 
     call_id = uuid.uuid4().hex
     for index, text in enumerate(texts):  # one document per generate call: its score can't depend on others
         text_started = time.monotonic()
-        scores = document_scores(llm, start, *encode(tokenizer, text))
+        logprobs = document_scores(llm, start, encode(tokenizer, text))
         yield TextResult(
             call_id=call_id,
             load_seconds=load_seconds,
             index=index,
             seconds=time.monotonic() - text_started,
-            scores=scores,
+            logprobs=logprobs,
         )
 
 
 @app.function(timeout=3600, volumes={"/root/.cache/huggingface": hf_cache})
 def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
-    """The calibration text's log loss from each plausible start token, best first. The weights must
+    """The calibration text's cross-entropy from each plausible start token, best first. The weights must
     already be in the volume (fetch)."""
     tokenizer, llm = load(spec)
-    ids, offsets = encode(tokenizer, text)
+    ids = encode(tokenizer, text)
     candidates = []
     for start in start_candidates(tokenizer, spec):
-        nats = -sum(document_scores(llm, start, ids, offsets)["logprob"])
+        nats = -sum(document_scores(llm, start, ids))
         candidates.append(Candidate(token=tokenizer.convert_ids_to_tokens(start), nats=nats))
     return sorted(candidates, key=lambda candidate: candidate["nats"])
 
@@ -142,8 +133,8 @@ def load(spec: ModelSpec) -> tuple["AutoTokenizer", "LLM"]:
         spec["hf"],
         revision=spec["revision"],
         trust_remote_code=spec["trust_remote_code"],
-        # Mistral repos default to mistral-common's tokenizer, which gives no character offsets; their
-        # tokenizer.json has the same vocabulary. A no-op for every other repo.
+        # Mistral repos default to mistral-common's tokenizer, which can't read special-token strings as
+        # plain text; their tokenizer.json has the same vocabulary. A no-op for every other repo.
         mistral_format=False,
     )
     llm = LLM(
@@ -187,21 +178,18 @@ def start_candidates(tokenizer: "AutoTokenizer", spec: ModelSpec) -> list[int]:
     return list(dict.fromkeys(token for token in named if token is not None))
 
 
-def encode(tokenizer: "AutoTokenizer", text: str) -> tuple[list[int], list[tuple[int, int]]]:
-    """The text's tokens and their character offsets. Literal special-token strings in the text are plain
-    text. The tokens must decode back to the exact text: otherwise the model would be scored on a
-    normalized text but credited for every original byte."""
-    encoded = tokenizer(
-        text, add_special_tokens=False, split_special_tokens=True, return_offsets_mapping=True
-    )
-    ids = list(encoded["input_ids"])
+def encode(tokenizer: "AutoTokenizer", text: str) -> list[int]:
+    """The text's tokens. Literal special-token strings in the text are plain text. The tokens must
+    decode back to the exact text: otherwise the model would be scored on a normalized text but
+    credited for every original byte."""
+    ids = list(tokenizer(text, add_special_tokens=False, split_special_tokens=True)["input_ids"])
     if special := set(ids) & set(tokenizer.all_special_ids):
         msg = f"{tokenizer.name_or_path} encoded text as control tokens {sorted(special)}: {text[:60]!r}"
         raise ValueError(msg)
     if tokenizer.decode(ids, clean_up_tokenization_spaces=False) != text:
         msg = f"{tokenizer.name_or_path} can't reproduce the text from its tokens: {text[:60]!r}"
         raise ValueError(msg)
-    return ids, [(start_char, end_char) for start_char, end_char in encoded["offset_mapping"]]
+    return ids
 
 
 def windows(n: int, size: int = WINDOW) -> list[tuple[int, int, int]]:
@@ -218,19 +206,14 @@ def windows(n: int, size: int = WINDOW) -> list[tuple[int, int, int]]:
         start += size // 2
 
 
-def document_scores(llm: "LLM", start: int, ids: list[int], offsets: list[tuple[int, int]]) -> TokenScores:
-    """Every token's scores, each window's prompt being the start token and then the window's tokens."""
+def document_scores(llm: "LLM", start: int, ids: list[int]) -> list[float]:
+    """Each token's log-probability, each window's prompt being the start token and then the window's
+    tokens."""
     spans = windows(len(ids))
     prompts = [TokensPrompt(prompt_token_ids=[start, *ids[a:b]]) for a, b, _ in spans]
     outputs = llm.generate(prompts, SamplingParams(max_tokens=1, prompt_logprobs=1), use_tqdm=False)
-    scores = TokenScores(char_start=[], char_end=[], logprob=[], rank=[], top_token=[])
-    for (a, b, first), output in zip(spans, outputs, strict=True):
-        for position in range(first, b):
-            candidates = output.prompt_logprobs[position - a + 1]  # prompt position 0 is the start token
-            top = min(candidates.values(), key=lambda candidate: candidate.rank)
-            scores["char_start"].append(offsets[position][0])
-            scores["char_end"].append(offsets[position][1])
-            scores["logprob"].append(candidates[ids[position]].logprob)
-            scores["rank"].append(candidates[ids[position]].rank)
-            scores["top_token"].append(top.decoded_token)
-    return scores
+    return [
+        output.prompt_logprobs[position - a + 1][ids[position]].logprob  # position 0 is the start token
+        for (a, b, first), output in zip(spans, outputs, strict=True)
+        for position in range(first, b)
+    ]

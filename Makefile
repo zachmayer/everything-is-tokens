@@ -1,6 +1,6 @@
 .PHONY: all collect score report calibrate lint test check help
 
-all: score ## Score new (document, model) pairs on Modal, then rebuild results/ and the README table
+all: score ## Score new (document, model) pairs on Modal, then rebuild outputs/results/ and the README table
 	$(MAKE) report
 
 help: ## List targets
@@ -8,13 +8,13 @@ help: ## List targets
 
 SOURCES ?= $(basename $(notdir $(filter-out %/__init__.py,$(wildcard src/blackbox_bpb/sources/*.py))))
 
-collect: ## MONTH's documents into documents/, replacing each source's old ones: make collect MONTH=YYYY-MM [SOURCES=arxiv]
+collect: ## MONTH's documents into inputs/documents/, replacing each source's old ones: make collect MONTH=YYYY-MM [SOURCES=arxiv]
 	for source in $(SOURCES); do uv run --locked bpb collect $$source --month $(MONTH) --limit 50 || exit 1; done
 
-score: ## Score every (document, model) pair not yet in scores/ (Modal GPUs)
+score: ## Score every (document, model) pair not yet in outputs/scores/ (Modal GPUs)
 	uv run --locked bpb score
 
-report: ## results/ (CSVs and the cost chart) and the README table, from scores/ (no GPUs)
+report: ## outputs/results/ (CSVs and the cost chart) and the README table, from outputs/scores/ (no GPUs)
 	uv run --locked bpb report
 
 calibrate: ## A new model's start token and models.toml entry: make calibrate NAME=short-name HF=org/name [ARGS='--gpu H200 --trust-remote-code --chat']

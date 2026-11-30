@@ -1,6 +1,6 @@
 """Shared pieces of the monthly collectors in blackbox_bpb.sources. Each source module has DOMAINS,
 the domains it serves, and collect(month, limit) -> Iterator[Item]; bpb collect checks the items and
-writes up to limit per domain to documents/."""
+writes up to limit per domain to inputs/documents/."""
 
 import hashlib
 import re

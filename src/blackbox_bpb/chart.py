@@ -1,4 +1,4 @@
-"""The README's chart: each model's log loss against the cost of its monthly run, with the Pareto
+"""The README's chart: each model's cross-entropy against its cost per document, with the Pareto
 frontier (the models no other model beats on both)."""
 
 from pathlib import Path
@@ -26,9 +26,10 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
 
 
 def cost_chart(model_rows: list[dict], path: Path) -> None:
-    """An SVG scatter of log loss against cost per run, every model named, the frontier as a step line.
+    """An SVG scatter of cross-entropy against cost per document, every model named, the frontier as a
+    step line.
     The SVG is byte-identical for the same rows."""
-    points = {row["model"]: (row["usd"], row["nats_per_byte"]) for row in model_rows}
+    points = {row["model"]: (100 * row["usd_per_document"], row["cross_entropy"]) for row in model_rows}
     frontier = pareto(points)
     figure = Figure(figsize=(8, 5.5), facecolor=SURFACE)
     FigureCanvasAgg(figure)  # adjust_text measures labels with this canvas's renderer
@@ -59,8 +60,8 @@ def cost_chart(model_rows: list[dict], path: Path) -> None:
         for name, (cost, loss) in points.items()
     ]
     adjust_text(texts, ax=axes, arrowprops={"arrowstyle": "-", "color": DOMINATED, "linewidth": 0.5})
-    axes.set_xlabel("Cost of one monthly run (USD at Modal list prices)", color=INK)
-    axes.set_ylabel("Log loss (nats per byte; lower is better)", color=INK)
+    axes.set_xlabel("Cost per document (US cents of GPU time at Modal list prices)", color=INK)
+    axes.set_ylabel("Cross-entropy per byte (lower is better)", color=INK)
     axes.tick_params(colors=MUTED)
     axes.grid(color="#e5e5e5", linewidth=0.5)
     axes.set_axisbelow(True)

@@ -14,17 +14,13 @@ def model(name: str) -> Model:
 def record(nats: float, seconds: float) -> dict:
     return {
         "call_id": "c",
-        "char_start": [0],
-        "char_end": [4],
         "logprob": [-nats],
-        "rank": [1],
-        "top_token": ["word"],
         "seconds": seconds,
         "call_load_seconds": 100.0,
     }
 
 
-def test_build_results_averages_nats_per_byte_over_documents_and_sorts_best_first() -> None:
+def test_build_results_averages_cross_entropy_over_documents_and_sorts_best_first() -> None:
     documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]
     models = [model("weak"), model("strong")]
     records = {
@@ -33,12 +29,10 @@ def test_build_results_averages_nats_per_byte_over_documents_and_sorts_best_firs
         ("d1", "strong"): record(2, 0.2),
         ("d2", "strong"): record(2, 0.2),
     }
-    pairs, model_rows, _ = build_results(
-        documents, models, lambda doc, model: records[(doc.doc_id, model.name)]
-    )
+    pairs, model_rows = build_results(documents, models, lambda doc, model: records[(doc.doc_id, model.name)])
     assert len(pairs) == len(documents) * len(models)
     assert [row["model"] for row in model_rows] == ["strong", "weak"]
-    assert math.isclose(model_rows[1]["nats_per_byte"], (8 / 8 + 4 / 8) / 2)
+    assert math.isclose(model_rows[1]["cross_entropy"], (8 / 8 + 4 / 8) / 2)
     assert math.isclose(model_rows[0]["scoring_seconds"], 0.4)
     assert math.isclose(model_rows[0]["load_seconds"], 100.0)
 

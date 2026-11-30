@@ -13,7 +13,7 @@ from blackbox_bpb.inputs import (
     read_documents,
     score_path,
 )
-from blackbox_bpb.remote import SCORING
+from blackbox_bpb.remote import REQUIREMENTS, SCORING, TENACITY_VERSION, TRANSFORMERS_VERSION, VLLM_VERSION
 
 GEMMA = """
 [gemma]  # the short name
@@ -82,7 +82,7 @@ def test_a_score_counts_only_for_the_same_text_model_config_and_scoring_code(
 
 
 def test_score_path_has_one_file_per_pair() -> None:
-    assert score_path("doc", "gemma") == Path("scores/doc/gemma.json")
+    assert score_path("doc", "gemma") == Path("outputs/scores/doc/gemma.json")
 
 
 def test_parse_models_explains_an_unquoted_dotted_name() -> None:
@@ -95,8 +95,9 @@ def test_check_fresh_wants_one_month_and_weights_from_before_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "calibrations").mkdir()
-    (tmp_path / "calibrations" / "gemma.json").write_text('{"weights_committed": "2026-10-31T23:00:00.000Z"}')
+    (tmp_path / "inputs" / "calibrations").mkdir(parents=True)
+    calibrations = tmp_path / "inputs" / "calibrations"
+    (calibrations / "gemma.json").write_text('{"weights_committed": "2026-10-31T23:00:00.000Z"}')
     november = [Document("a", "# A\nx", "2026-11-02T00:00:00+00:00"), Document("b", "# B\ny", "2026-11-30")]
     assert check_fresh(november, [model("<bos>")]) == "2026-11"
     with pytest.raises(ValueError, match="one month"):
@@ -112,3 +113,12 @@ def test_read_document_keeps_the_publication_date(tmp_path: Path) -> None:
     )
     document = read_document(path)
     assert (document.text, document.published) == ("# Title\nBody\n", "2026-11-05T00:00:00+00:00")
+
+
+def test_the_modal_lock_pins_the_versions_in_the_cache_key() -> None:
+    pins = set(REQUIREMENTS.read_text().splitlines())
+    assert {
+        f"vllm=={VLLM_VERSION}",
+        f"transformers=={TRANSFORMERS_VERSION}",
+        f"tenacity=={TENACITY_VERSION}",
+    } <= pins

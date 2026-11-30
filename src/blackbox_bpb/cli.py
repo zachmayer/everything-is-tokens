@@ -1,5 +1,5 @@
-"""bpb score: run uncached (document, model) pairs on Modal. bpb report: results/ and the README table.
-bpb calibrate: a new model's models.toml entry."""
+"""bpb score: score uncached (document, model) pairs on Modal. bpb report: outputs/results/ and the
+README tables. bpb collect: a month's documents. bpb calibrate: a new model's models.toml entry."""
 
 import csv
 import importlib
@@ -16,7 +16,7 @@ import click
 import modal
 
 from blackbox_bpb import remote
-from blackbox_bpb.analysis import nats_per_byte, targets
+from blackbox_bpb.analysis import cross_entropy
 from blackbox_bpb.chart import cost_chart
 from blackbox_bpb.collect import check, doc_id, write
 from blackbox_bpb.inputs import (
@@ -36,12 +36,18 @@ from blackbox_bpb.inputs import (
     read_documents,
     score_path,
 )
-from blackbox_bpb.remote import TextResult, TokenScores
+from blackbox_bpb.remote import TextResult
 
-TARGETS_PER_DOCUMENT = 3
-PAIR_COLUMNS = ["doc_id", "model", "nats_per_byte", "seconds"]
-MODEL_COLUMNS = ["model", "nats_per_byte", "documents", "load_seconds", "scoring_seconds", "usd"]
-TARGET_COLUMNS = ["doc_id", "rank", "word_index", "char_start", "word", "median_nats", "got_by"]
+PAIR_COLUMNS = ["doc_id", "model", "cross_entropy", "seconds"]
+MODEL_COLUMNS = [
+    "model",
+    "cross_entropy",
+    "documents",
+    "load_seconds",
+    "scoring_seconds",
+    "usd",
+    "usd_per_document",
+]
 README = Path("README.md")
 TABLE_START, TABLE_END = "<!-- results:start -->", "<!-- results:end -->"
 
@@ -53,7 +59,7 @@ def main() -> None:
 
 @main.command()
 def score() -> None:
-    """Score every (document, model) pair not yet in scores/. New weights download first on CPU-only
+    """Score every (document, model) pair not yet in outputs/scores/. New weights download first on CPU-only
     containers; then one GPU container per model, all at once, each document's scores written as it
     finishes. A model that fails leaves the others' scores in place."""
     documents = read_documents(DOCUMENTS)
@@ -99,7 +105,7 @@ def score_model(model: Model, documents: list[Document]) -> None:
 @click.option("--month", required=True, help="YYYY-MM: only documents first published that month.")
 @click.option("--limit", type=int, required=True, help="Most documents to write per domain.")
 def collect(source: str, month: str, limit: int) -> None:
-    """Write up to LIMIT documents per domain from SOURCE's MONTH to documents/, replacing SOURCE's
+    """Write up to LIMIT documents per domain from SOURCE's MONTH to inputs/documents/, replacing SOURCE's
     documents from any earlier run once the new ones are written. SOURCE names a module in
     blackbox_bpb.sources; its DOMAINS lists the domains it serves."""
     module = importlib.import_module(f"blackbox_bpb.sources.{source}")
@@ -136,8 +142,8 @@ def collect(source: str, month: str, limit: int) -> None:
 def calibrate(  # noqa: PLR0913 -- one parameter per command-line option
     name: str, hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool, chat: bool
 ) -> None:
-    """Pick a model's start token: the one giving calibrations/calibration.md the lowest log loss.
-    Writes every candidate's loss and the weights' commit date to calibrations/<name>.json and prints
+    """Pick a model's start token: the one giving inputs/calibrations/calibration.md the lowest cross-entropy.
+    Writes every candidate's loss and the weights' commit date to inputs/calibrations/<name>.json and prints
     the models.toml entry to paste."""
     revision = revision or latest_revision(hf)
     spec = remote.ModelSpec(
@@ -200,87 +206,72 @@ def write_score(model: Model, document: Document, result: TextResult) -> None:
         "call_id": result["call_id"],
         "call_load_seconds": result["load_seconds"],
         "seconds": result["seconds"],
-        **result["scores"],
+        "logprob": result["logprobs"],
     }
     with tempfile.NamedTemporaryFile("w", dir=path.parent, suffix=".partial", delete=False) as partial:
         partial.write(json.dumps(record) + "\n")
     Path(partial.name).replace(path)
 
 
-def token_scores(record: dict) -> TokenScores:
-    return TokenScores(
-        char_start=record["char_start"],
-        char_end=record["char_end"],
-        logprob=record["logprob"],
-        rank=record["rank"],
-        top_token=record["top_token"],
-    )
-
-
 def build_results(
     documents: list[Document], models: list[Model], load: Callable[[Document, Model], dict | None]
-) -> tuple[list[dict], list[dict], list[dict]]:
-    """Rows per pair, per model (best first) and per target word. load gives a pair's cached score, or
-    None if it has none; only one document's scores are in memory at a time."""
-    pairs, target_rows, missing = [], [], []
+) -> tuple[list[dict], list[dict]]:
+    """Rows per pair and per model (best first). load gives a pair's cached score, or None if it has
+    none; only one document's scores are in memory at a time."""
+    pairs, missing = [], []
     call_load_seconds: dict[str, dict[str, float]] = {model.name: {} for model in models}
     for doc in documents:
-        records = {model.name: load(doc, model) for model in models}
-        missing += [f"{doc.doc_id} x {name}" for name, record in records.items() if record is None]
-        if missing:
-            continue
-        by_model = {name: token_scores(record) for name, record in records.items() if record is not None}
-        for name, record in records.items():
+        for model in models:
+            record = load(doc, model)
             if record is None:
+                missing.append(f"{doc.doc_id} x {model.name}")
                 continue
-            call_load_seconds[name][record["call_id"]] = record["call_load_seconds"]
+            call_load_seconds[model.name][record["call_id"]] = record["call_load_seconds"]
             pairs.append(
                 {
                     "doc_id": doc.doc_id,
-                    "model": name,
-                    "nats_per_byte": nats_per_byte(doc.text, by_model[name]),
+                    "model": model.name,
+                    "cross_entropy": cross_entropy(doc.text, record["logprob"]),
                     "seconds": record["seconds"],
                 }
             )
-        target_rows += [
-            {"doc_id": doc.doc_id, "rank": rank, **vars(target), "got_by": " ".join(target.got_by)}
-            for rank, target in enumerate(targets(doc.text, by_model, TARGETS_PER_DOCUMENT), start=1)
-        ]
     if missing:
         raise click.ClickException("Unscored pairs; run bpb score:\n" + "\n".join(missing))
     model_rows = []
     for model in models:
         mine = [pair for pair in pairs if pair["model"] == model.name]
         load_seconds = statistics.median(call_load_seconds[model.name].values())
-        scoring = sum(pair["seconds"] for pair in mine)
+        usd = (
+            (load_seconds + sum(pair["seconds"] for pair in mine)) * remote.gpu_usd_per_hour(model.gpu) / 3600
+        )
         model_rows.append(
             {
                 "model": model.name,
-                "nats_per_byte": statistics.fmean(pair["nats_per_byte"] for pair in mine),
+                "cross_entropy": statistics.fmean(pair["cross_entropy"] for pair in mine),
                 "documents": len(mine),
                 "load_seconds": load_seconds,
-                "scoring_seconds": scoring,
-                "usd": (load_seconds + scoring) * remote.gpu_usd_per_hour(model.gpu) / 3600,
+                "scoring_seconds": sum(pair["seconds"] for pair in mine),
+                "usd": usd,
+                "usd_per_document": usd / len(mine),
             }
         )
-    return pairs, sorted(model_rows, key=lambda row: row["nats_per_byte"]), target_rows
+    return pairs, sorted(model_rows, key=lambda row: row["cross_entropy"])
 
 
 @main.command()
 def report() -> None:
-    """Write results/pairs.csv, models.csv, targets.csv and cost_vs_log_loss.svg, and the README table,
-    from scores/."""
+    """Write outputs/results/pairs.csv, models.csv and cost_vs_cross_entropy.svg, and the README tables, from
+    outputs/scores/."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
     month = fresh(documents, models)
-    pairs, model_rows, target_rows = build_results(documents, models, cached_score)
+    pairs, model_rows = build_results(documents, models, cached_score)
     RESULTS.mkdir(exist_ok=True)
     write_csv(RESULTS / "pairs.csv", pairs, PAIR_COLUMNS)
     write_csv(RESULTS / "models.csv", model_rows, MODEL_COLUMNS)
-    write_csv(RESULTS / "targets.csv", target_rows, TARGET_COLUMNS)
-    cost_chart(model_rows, RESULTS / "cost_vs_log_loss.svg")
+    cost_chart(model_rows, RESULTS / "cost_vs_cross_entropy.svg")
     README.write_text(replace_table(README.read_text(), markdown_table(model_rows, pairs, models, month)))
-    click.echo(f"{len(models)} models x {len(documents)} documents: results/ and README.md updated.")
+    click.echo(f"{len(models)} models x {len(documents)} documents: outputs/results/ and README.md updated.")
 
 
 def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
@@ -291,27 +282,28 @@ def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
 
 
 def markdown_table(model_rows: list[dict], pairs: list[dict], models: list[Model], month: str) -> str:
-    """The README's results: the ranking, then each model's log loss in each domain (from the doc_id)."""
+    """The README's results: the ranking, then each model's cross-entropy in each domain (from the
+    doc_id)."""
     base = {model.name: model.base for model in models}
     documents = len({pair["doc_id"] for pair in pairs})
     lines = [
-        f"{documents} documents first published in {month}. Log loss in nats per byte; lower is better.",
+        f"{documents} documents first published in {month}. Cross-entropy per byte; lower is better.",
         "",
-        "| Rank | Model | Base | Log loss | Cost of a monthly run |",
+        "| Rank | Model | Base | Cross-entropy | Cost per document |",
         "| ---: | --- | :---: | ---: | ---: |",
     ]
     lines += [
-        f"| {rank} | {row['model']} | {'✓' if base[row['model']] else 'chat'} | {row['nats_per_byte']:.3f} "
-        f"| ${row['usd']:.2f} |"
+        f"| {rank} | {row['model']} | {'✓' if base[row['model']] else 'chat'} | {row['cross_entropy']:.3f} "
+        f"| {100 * row['usd_per_document']:.2f}¢ |"
         for rank, row in enumerate(model_rows, start=1)
     ]
     by_domain: dict[tuple[str, str], list[float]] = {}
     for pair in pairs:
-        by_domain.setdefault((pair["model"], pair["doc_id"].split("_")[0]), []).append(pair["nats_per_byte"])
+        by_domain.setdefault((pair["model"], pair["doc_id"].split("_")[0]), []).append(pair["cross_entropy"])
     domains = sorted({domain for _, domain in by_domain})
     lines += [
         "",
-        "By domain:",
+        "Cross-entropy by domain:",
         "",
         "| Model | " + " | ".join(domains) + " |",
         "| --- | " + " | ".join("---:" for _ in domains) + " |",

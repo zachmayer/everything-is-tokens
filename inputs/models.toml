@@ -1,5 +1,5 @@
 # One table per model; the table name is its short name in reports. Every key is required.
-# start_token: from `make calibrate`, the start or end-of-text token giving calibrations/calibration.md the lowest log loss.
+# start_token: from `make calibrate`, the start or end-of-text token giving calibrations/calibration.md the lowest cross-entropy.
 # gpu: one Modal GPU, "H100!" (no substitution) or "H200".
 # base: a pretrained checkpoint; false for chat-tuned models, which score raw text worse.
 

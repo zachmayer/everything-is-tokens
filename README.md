@@ -1,6 +1,6 @@
 # blackbox-bpb
 
-How well open models predict text written after they were trained: log loss on about 650 full-length documents first published each month, in 13 domains. Every model runs in bfloat16 on one GPU.
+How well open models predict text written after they were trained: cross-entropy on about 650 full-length documents first published each month, in 13 domains. Every model runs in bfloat16 on one GPU.
 
 ## Results
 
@@ -16,8 +16,8 @@ Mean over 646 documents, each weighted equally.
 | 5 | olmo-3-32b | 0.376 | $1.49 |
 <!-- results:end -->
 
-![Log loss against the cost of a monthly run, with the Pareto frontier](results/cost_vs_log_loss.svg)
+![Cross-entropy against cost per document, with the Pareto frontier](outputs/results/cost_vs_cross_entropy.svg)
 
-- **Log loss** (cross-entropy), in nats per byte: a model's surprisal summed over every token of a document, divided by the document's UTF-8 bytes, so models with different tokenizers compare. Lower is better. Each document counts once, whatever its length.
-- **Cost:** GPU time for one model load plus every document, at Modal list prices.
+- **Cross-entropy:** each document's average cross-entropy per byte: a model's surprisal (natural log) summed over its own tokens of the document, divided by the document's UTF-8 bytes, so models with different tokenizers compare. Lower is better. A model's score is the mean over documents, each counted once whatever its length.
+- **Cost per document:** GPU time for one model load plus every document, at Modal list prices, divided by the number of documents.
 - **More:** [how it works](docs/method.md), [the documents](docs/documents.md), and `make help` for the commands.

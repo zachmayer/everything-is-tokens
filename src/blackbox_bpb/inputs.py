@@ -1,4 +1,4 @@
-"""The experiment's inputs (documents/*.md, models.toml) and where each score is cached."""
+"""The experiment's inputs (inputs/documents/*.md, models.toml) and where each score is cached."""
 
 import hashlib
 import json
@@ -10,14 +10,14 @@ from pathlib import Path
 
 from blackbox_bpb.remote import GPU_USD_PER_HOUR, SCORING, ModelSpec
 
-DOCUMENTS = Path("documents")
-MODELS = Path("models.toml")
-SCORES = Path("scores")
-RESULTS = Path("results")
+DOCUMENTS = Path("inputs/documents")
+MODELS = Path("inputs/models.toml")
+SCORES = Path("outputs/scores")
+RESULTS = Path("outputs/results")
 CALIBRATION = Path(
-    "calibrations/calibration.md"
+    "inputs/calibrations/calibration.md"
 )  # a fixed text for picking start tokens, not a test document
-CALIBRATIONS = Path("calibrations")
+CALIBRATIONS = Path("inputs/calibrations")
 
 MODEL_KEYS: dict[str, type] = {
     "hf": str,
@@ -110,7 +110,7 @@ def check_fresh(documents: list[Document], models: list[Model]) -> str:
     trained on text published after its weights existed."""
     months = sorted({doc.published[:7] for doc in documents})
     if len(months) != 1 or not months[0]:
-        msg = f"documents/ should hold one month's documents; first published in {months}"
+        msg = f"inputs/documents/ should hold one month's documents; first published in {months}"
         raise ValueError(msg)
     start = datetime.strptime(months[0], "%Y-%m").replace(tzinfo=UTC)
     late = [
