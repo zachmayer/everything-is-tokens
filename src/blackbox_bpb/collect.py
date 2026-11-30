@@ -4,13 +4,16 @@ writes up to limit per domain to inputs/documents/."""
 
 import hashlib
 import re
+import time
 import unicodedata
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from pathlib import Path
 
+import click
 import lxml.etree
 import lxml.html
 import pypandoc
@@ -51,6 +54,21 @@ def in_month(published: datetime, month: str) -> bool:
     return start <= published < end
 
 
+def month_days(month: str) -> tuple[str, str]:
+    """The month's first and last day, as YYYY-MM-DD."""
+    start, end = month_bounds(month)
+    return f"{start:%Y-%m-%d}", f"{end - timedelta(days=1):%Y-%m-%d}"
+
+
+def url_hash(url: str) -> str:
+    """sha1 of the URL: the order candidates are taken in, and their cache file names."""
+    return hashlib.sha1(url.encode()).hexdigest()  # noqa: S324 -- an order and a file name, not security
+
+
+def skip(url: str, reason: str) -> None:
+    click.echo(f"skip {url}: {reason}", err=True)
+
+
 def transient(error: BaseException) -> bool:
     """Worth retrying: a timeout, a dropped connection, rate limiting or a server error, not a 404."""
     if isinstance(error, urllib.error.HTTPError):
@@ -72,6 +90,32 @@ def http_get(url: str, headers: dict[str, str] | None = None) -> bytes:
     request = urllib.request.Request(url, headers=headers)  # noqa: S310 -- https checked above
     with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 -- https checked above
         return response.read()
+
+
+_last_request: dict[str, float] = {}
+
+
+def pace(name: str, seconds: float) -> None:
+    """Wait until `seconds` have passed since the last request paced under name."""
+    time.sleep(max(0.0, _last_request.get(name, 0.0) + seconds - time.monotonic()))
+    _last_request[name] = time.monotonic()
+
+
+def cached_get(url: str, folder: str, *, spacing: float = 0.0, missing_ok: bool = False) -> bytes:
+    """http_get, kept in .cache/<folder>/ (published pages don't change), `spacing` seconds after the
+    folder's last real request. With missing_ok a 404 gives, and keeps, an empty body."""
+    path = CACHE / folder / url_hash(url)
+    if not path.exists():
+        pace(folder, spacing)
+        try:
+            data = http_get(url)
+        except urllib.error.HTTPError as error:
+            if not missing_ok or error.code != HTTPStatus.NOT_FOUND:
+                raise
+            data = b""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return path.read_bytes()
 
 
 # Plain CommonMark plus pipe tables and math: -smart keeps “typographic” punctuation as written; the
@@ -143,6 +187,29 @@ def unescape_prose(text: str) -> str:
     return re.sub(r"\\([!-/:-@\[-`{-~\n])", r"\1", text)
 
 
+def classes(element: lxml.etree._Element) -> set[str]:
+    return set((element.get("class") or "").split())
+
+
+def text_of(element: lxml.etree._Element) -> str:
+    """The element's text, without its tail, whitespace collapsed."""
+    return " ".join("".join(map(str, element.itertext())).split())
+
+
+def remove(element: lxml.etree._Element, text: str = "") -> None:
+    """Take element out of its tree, leaving text and the element's tail in its place."""
+    parent = element.getparent()
+    if parent is None:
+        return
+    rest = text + (element.tail or "")
+    previous = element.getprevious()
+    if previous is not None:
+        previous.tail = (previous.tail or "") + rest
+    else:
+        parent.text = (parent.text or "") + rest
+    parent.remove(element)
+
+
 def normalize(text: str) -> str:
     """NFC, Unix newlines, no trailing spaces, at most one blank line in a row."""
     text = unicodedata.normalize("NFC", text).replace("\r\n", "\n").replace("\r", "\n")
@@ -151,7 +218,7 @@ def normalize(text: str) -> str:
 
 
 def doc_id(item: Item) -> str:
-    return f"{item.domain}_{item.source}_{hashlib.sha1(item.url.encode()).hexdigest()[:12]}"  # noqa: S324 -- an id, not security
+    return f"{item.domain}_{item.source}_{url_hash(item.url)[:12]}"
 
 
 def render(item: Item) -> str:

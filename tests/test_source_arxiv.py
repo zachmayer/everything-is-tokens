@@ -164,7 +164,8 @@ def test_collect_domain_caps_authors_and_categories(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(arxiv, "select", in_order)
     monkeypatch.setattr(arxiv, "first_published", lambda ids: dict.fromkeys(ids, november))
-    monkeypatch.setattr(arxiv, "fetch", lambda _url: ARTICLE.replace(b"a claim.", b"a claim. " * 800))
+    long_article = ARTICLE.replace(b"a claim.", b"a claim. " * 800)
+    monkeypatch.setattr(arxiv, "cached_get", lambda *_, **__: long_article)
     items = list(arxiv.collect_domain(papers, "math", "2026-11", 20))
     assert sorted(item.title for item in items) == ["T0", "T1", "T4"]
     assert {item.published for item in items} == {november}
