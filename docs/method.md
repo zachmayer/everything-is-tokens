@@ -15,8 +15,9 @@
 ## Score
 
 - **Baseline:** an order-zero Markov chain. The document is split with OpenAI's `cl100k_base` tokenizer (used by none of the models here), and each token costs −ln of its frequency in WikiText-103 (120M tokens of English Wikipedia; `inputs/baseline/cl100k_wikitext103.json`), with add-one smoothing so a token WikiText never uses costs a little more than its rarest one. Its cross-entropy per byte is the document's baseline: about 2.2 for prose, more for LaTeX, code and non-English text.
-- **Per document:** 1 − model cross-entropy ÷ baseline cross-entropy. 0 means no better than English token frequencies, 1 means perfect, and a model worse than the baseline scores below 0.
-- **Per model:** the mean over documents. The baseline is fixed, so scores compare across months as long as the document mix holds.
+- **Per model:** 1 − (model cross-entropy ÷ baseline cross-entropy), each the mean over documents, so every document weighs the same: McFadden's pseudo-R², pooled. 0 means no better than English token frequencies, 1 means perfect, and a model worse than the baseline scores below 0. Models rank exactly by mean cross-entropy; the baseline sets only the scale, so it can't reorder them. Per domain, the same over the domain's documents.
+- **Per document:** the same ratio for one document, in `pairs.csv`; `make audit` lists the extremes.
+- **Across months:** the baseline is fixed, so scores compare as long as the document mix holds.
 
 ## Models
 
@@ -35,4 +36,4 @@ Cost per 1,000 documents: one model load plus scoring every document, in GPU tim
 - `outputs/results/pairs.csv`: score, cross-entropy and baseline for each (document, model).
 - `outputs/results/models.csv`: the README table, with load and scoring seconds and cost.
 - `outputs/results/cost_vs_score.svg`: the README chart.
-- `outputs/results/domains.html`: each model's score in each domain, sortable; published as the README's "Scores by domain" page (https://claude.ai/artifact/GDMTPQV8o1sdswY6u8XZ3B).
+- `outputs/results/domains.svg`: each model's score in each domain, as a heat map.

@@ -1,6 +1,6 @@
 import math
 
-from blackbox_bpb.analysis import baseline_cross_entropy, cross_entropy, english_unigram, score
+from blackbox_bpb.analysis import baseline_cross_entropy, cross_entropy, english_unigram, pooled_score, score
 
 
 def test_cross_entropy_divides_total_surprisal_by_utf8_bytes() -> None:
@@ -18,3 +18,7 @@ def test_score_is_zero_at_the_baseline_and_one_at_perfect() -> None:
     assert score(2.0, 2.0) == 0
     assert score(0.0, 2.0) == 1
     assert score(3.0, 2.0) < 0
+
+
+def test_the_pooled_score_divides_mean_losses_not_averages_ratios() -> None:
+    assert math.isclose(pooled_score([1.0, 1.0], [2.0, 4.0]), 1 - 1 / 3)

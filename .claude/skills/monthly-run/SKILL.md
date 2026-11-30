@@ -18,7 +18,7 @@ Every month the benchmark scores the panel on documents first published in the m
 5. **Repair.** A source that fails or drifts gets a code fix in `src/blackbox_bpb/sources/`, with a test built from a saved raw response and its expected Markdown (see `tests/test_source_*.py`). Never loosen `check()` in `collect.py`, or another source's test, to make a source pass: a checker change is its own commit, and Zach reviews it.
 6. **Score.** `make` (Modal GPUs, about $20 for the panel). If Modal preempts a model, run `make` again; finished pairs are cached in `outputs/scores/`.
 7. **Audit the scores.** `make audit` again: it now lists the five lowest- and highest-scoring documents. Very low suggests garbled text; very high suggests boilerplate, generated text, or text the models have already seen. Open each; repair or drop, then `make` again.
-8. **Land.** `make check`, then commit `inputs/`, `outputs/results/` and `README.md`, and push to `main`. Republish the domain page: the Artifact tool's publish of `outputs/results/domains.html` with `url` https://claude.ai/artifact/GDMTPQV8o1sdswY6u8XZ3B (the README's "Scores by domain" link).
+8. **Land.** `make check`, then commit `inputs/`, `outputs/results/` and `README.md`, and push to `main`.
 
 ## Report
 

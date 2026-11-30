@@ -19,7 +19,7 @@ import click
 import modal
 
 from blackbox_bpb import analysis, remote
-from blackbox_bpb.chart import cost_chart
+from blackbox_bpb.chart import cost_chart, heatmap
 from blackbox_bpb.collect import check, doc_id, write
 from blackbox_bpb.inputs import (
     CALIBRATION,
@@ -40,7 +40,6 @@ from blackbox_bpb.inputs import (
 )
 from blackbox_bpb.remote import TextResult
 
-DOMAIN_PAGE = Path(__file__).with_name("domains.html")  # template for outputs/results/domains.html
 PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "seconds"]
 MODEL_COLUMNS = [
     "model",
@@ -255,7 +254,9 @@ def build_results(
         model_rows.append(
             {
                 "model": model.name,
-                "score": statistics.fmean(pair["score"] for pair in mine),
+                "score": analysis.pooled_score(
+                    [pair["cross_entropy"] for pair in mine], [pair["baseline"] for pair in mine]
+                ),
                 "cross_entropy": statistics.fmean(pair["cross_entropy"] for pair in mine),
                 "documents": len(mine),
                 "load_seconds": load_seconds,
@@ -269,7 +270,7 @@ def build_results(
 
 @main.command()
 def report() -> None:
-    """Write outputs/results/ (pairs.csv, models.csv, domains.html, cost_vs_score.svg) and the README
+    """Write outputs/results/ (pairs.csv, models.csv, cost_vs_score.svg, domains.svg) and the README
     ranking, from outputs/scores/."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
@@ -279,7 +280,16 @@ def report() -> None:
     write_csv(RESULTS / "pairs.csv", pairs, PAIR_COLUMNS)
     write_csv(RESULTS / "models.csv", model_rows, MODEL_COLUMNS)
     cost_chart(model_rows, RESULTS / "cost_vs_score.svg")
-    (RESULTS / "domains.html").write_text(domain_page(model_rows, models, pairs, month))
+    domains, scores = domain_scores(model_rows, pairs)
+    base = {model.name: model.base for model in models}
+    heatmap(
+        [row["model"] if base[row["model"]] else f"{row['model']} (chat)" for row in model_rows],
+        ["Overall", *(domain.capitalize() for domain in domains)],
+        [[row["score"], *domain_row] for row, domain_row in zip(model_rows, scores, strict=True)],
+        f"Score by domain: {len(documents)} documents first published in {month}. Each column runs from its"
+        " lowest score (white) to its highest (blue); its best is bold.",
+        RESULTS / "domains.svg",
+    )
     ranking = ranking_table(model_rows, models, len(documents), month)
     README.write_text(replace_table(README.read_text(), ranking))
     click.echo(f"{len(models)} models x {len(documents)} documents: outputs/results/ and README.md updated.")
@@ -355,32 +365,24 @@ def ranking_table(model_rows: list[dict], models: list[Model], documents: int, m
     return "\n".join(lines)
 
 
-def domain_page(model_rows: list[dict], models: list[Model], pairs: list[dict], month: str) -> str:
-    """outputs/results/domains.html: each model's mean score in each domain (the doc_id's prefix),
-    sortable by any column; the template is domains.html beside this module."""
-    base = {model.name: model.base for model in models}
-    by_domain: dict[tuple[str, str], list[float]] = {}
+def domain_scores(model_rows: list[dict], pairs: list[dict]) -> tuple[list[str], list[list[float]]]:
+    """The domains (each doc_id's prefix), and each model's score in each, pooled over the domain's
+    documents; rows follow model_rows."""
+    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for pair in pairs:
-        by_domain.setdefault((pair["model"], pair["doc_id"].split("_")[0]), []).append(pair["score"])
-    domains = sorted({domain for _, domain in by_domain})
-    data = {
-        "month": month,
-        "documents": model_rows[0]["documents"],
-        "domains": domains,
-        "models": [
-            {
-                "name": row["model"],
-                "base": base[row["model"]],
-                "overall": round(row["score"], 4),
-                "scores": [
-                    round(statistics.fmean(by_domain[(row["model"], domain)]), 4) for domain in domains
-                ],
-            }
-            for row in model_rows
-        ],
-    }
-    page = DOMAIN_PAGE.read_text()
-    return page.replace("/*DATA*/null", json.dumps(data).replace("</", "<\\/"))
+        groups[(pair["model"], pair["doc_id"].split("_")[0])].append(pair)
+    domains = sorted({domain for _, domain in groups})
+    scores = [
+        [
+            analysis.pooled_score(
+                [pair["cross_entropy"] for pair in groups[(row["model"], domain)]],
+                [pair["baseline"] for pair in groups[(row["model"], domain)]],
+            )
+            for domain in domains
+        ]
+        for row in model_rows
+    ]
+    return domains, scores
 
 
 def replace_table(readme: str, table: str) -> str:
