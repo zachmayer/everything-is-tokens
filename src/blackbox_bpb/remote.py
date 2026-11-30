@@ -158,6 +158,7 @@ def load(spec: ModelSpec) -> tuple["AutoTokenizer", "LLM"]:
         dtype="bfloat16",
         max_model_len=MAX_MODEL_LEN,
         max_num_batched_tokens=BATCHED_TOKENS,
+        language_model_only=True,  # text only: no vision or audio encoder, which would need bigger batches
         enable_prefix_caching=False,  # no document's score may reuse another's computation
         enforce_eager=True,
     )
