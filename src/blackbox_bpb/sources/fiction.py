@@ -7,10 +7,8 @@ level or entity) created in the month, not a translation or rewrite, rated 0 or 
 10 or more (past the deletion vote) before the rest, each tier by sha1(url). At most 2 documents per
 author and at most 15 SCP articles; the rest are stories and Backrooms articles."""
 
-import hashlib
 import json
 import re
-import sys
 import time
 import urllib.parse
 from collections import Counter
@@ -20,7 +18,16 @@ from datetime import datetime
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import Item, check, html_to_markdown, http_get, month_bounds, normalize
+from blackbox_bpb.collect import (
+    Item,
+    check,
+    html_to_markdown,
+    http_get,
+    month_bounds,
+    normalize,
+    skip,
+    url_hash,
+)
 
 DOMAINS = ("fiction",)
 
@@ -177,8 +184,7 @@ def ordered(pages: list[dict]) -> list[dict]:
     eligible = [page for page in pages if kind(page) and (page["wikidotInfo"]["rating"] or 0) >= 0]
 
     def key(page: dict) -> tuple[bool, str]:
-        digest = hashlib.sha1(page["url"].encode()).hexdigest()  # noqa: S324 -- an ordering, not security
-        return (page["wikidotInfo"]["rating"] < SURVIVED, digest)
+        return (page["wikidotInfo"]["rating"] < SURVIVED, url_hash(page["url"]))
 
     return sorted(eligible, key=key)
 
@@ -263,21 +269,21 @@ def collect(month: str, limit: int) -> Iterator[Item]:
             return
         names = authors(page)
         if any(by_author[name] >= PER_AUTHOR for name in names):
-            print(f"skip {page['url']}: author cap", file=sys.stderr)
+            skip(page["url"], "author cap")
             continue
         is_scp_article = page["url"].startswith(SCP) and kind(page) == "article"
         if is_scp_article and scp_articles >= MAX_SCP_ARTICLES:
-            print(f"skip {page['url']}: SCP article cap", file=sys.stderr)
+            skip(page["url"], "SCP article cap")
             continue
         url = page["url"].replace("http://", "https://", 1)
         time.sleep(SECONDS_BETWEEN_PAGES)
         html = http_get(url).decode("utf-8")
         if parse(html).xpath(OFFSET_XPATH):
-            print(f"skip {url}: split across offset pages", file=sys.stderr)
+            skip(url, "split across offset pages")
             continue
         body, removed = clean(html, names)
         if NOT_ORIGINAL_NOTE.search(removed):
-            print(f"skip {url}: credits name a rewrite or translation", file=sys.stderr)
+            skip(url, "credits name a rewrite or translation")
             continue
         item = Item(
             domain=DOMAIN,

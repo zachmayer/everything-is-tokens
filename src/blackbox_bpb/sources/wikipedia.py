@@ -11,24 +11,32 @@ Wikimedia allows 10 requests a minute to a User-Agent without contact details, s
 waits for its turn; parses and first revisions are cached under CACHE.
 """
 
-import hashlib
 import json
 import re
-import time
 import urllib.parse
 from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
-import click
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import Item, check, html_to_markdown, http_get, month_bounds, normalize
+from blackbox_bpb.collect import (
+    Item,
+    cached_get,
+    check,
+    classes,
+    html_to_markdown,
+    http_get,
+    month_bounds,
+    normalize,
+    pace,
+    remove,
+    skip,
+    url_hash,
+)
 
 DOMAINS = ("reference", "multilingual")
-CACHE = CACHE_ROOT / "wikipedia"
 INTERVAL = 6.5  # seconds between requests: Wikimedia's 10 a minute for unidentified clients
 MIN_WIKITEXT = 8_000  # current wikitext bytes; shorter pages rarely clean to 4,000 bytes of body
 MIN_PROSE_SHARE = 0.5  # body bytes outside tables and lists
@@ -81,7 +89,7 @@ DELETION = re.compile(
     re.IGNORECASE,
 )
 
-DROP_CLASSES = (
+DROP_CLASSES = {
     "infobox", "infobox_v2", "infobox_v3", "navbox", "navbox-styles", "vertical-navbox", "sidebar",
     "hatnote", "dablink", "rellink", "ambox", "ombox", "tmbox", "cmbox", "fmbox", "imbox", "mbox-small",
     "metadata", "noprint", "navigation-not-searchable", "NavFrame", "mw-editsection", "reference",
@@ -90,7 +98,7 @@ DROP_CLASSES = (
     "sisterproject", "sistersitebox", "side-box", "portalbox", "catlinks", "printfooter", "geo",
     "Inline-Template", "noexcerpt", "noteTA", "mw-kartographer-maplink", "mw-kartographer-map",
     "mediaContainer", "mw-ext-score", "timeline-wrapper", "mw-graph", "mw-ext-chart",
-)  # fmt: skip
+}  # fmt: skip
 DROP_TAGS = ("figure", "style", "link", "meta", "audio", "video", "input", "label")
 DROP_SECTIONS = {
     "see also", "external links", "references", "notes", "further reading", "bibliography", "sources",
@@ -106,23 +114,15 @@ DROP_SECTIONS = {
     "参考资料", "參考資料", "延伸阅读", "延伸閱讀", "相关条目", "相關條目", "参考", "參考", "註解", "注解",
 }  # fmt: skip
 
-_last_request = [0.0]
-
 
 def api(lang: str, params: dict[str, str], *, cache: bool) -> dict:
-    """One Action API request, waiting INTERVAL since the last; `cache` for immutable answers."""
+    """One Action API request, INTERVAL after the last; `cache` for immutable answers."""
     query = urllib.parse.urlencode(sorted({**params, "format": "json", "formatversion": "2"}.items()))
     url = f"https://{lang}.wikipedia.org/w/api.php?{query}"
-    path = CACHE / f"{hashlib.sha1(url.encode()).hexdigest()}.json"  # noqa: S324 -- a cache key, not security
-    if cache and path.exists():
-        return json.loads(path.read_text())
-    time.sleep(max(0.0, _last_request[0] + INTERVAL - time.monotonic()))
-    raw = http_get(url)
-    _last_request[0] = time.monotonic()
     if cache:
-        CACHE.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(raw)
-    return json.loads(raw)
+        return json.loads(cached_get(url, "wikipedia", spacing=INTERVAL))
+    pace("wikipedia", INTERVAL)
+    return json.loads(http_get(url))
 
 
 def stamp(text: str) -> datetime:
@@ -272,10 +272,6 @@ def flagged(parsed: dict) -> str | None:
 Element = lxml.etree._Element  # the lxml stubs' name for a parsed element
 
 
-def has_class(element: Element, names: tuple[str, ...]) -> bool:
-    return not set(str(element.get("class", "")).split()).isdisjoint(names)
-
-
 def text_of(element: Element) -> str:
     return "".join(str(text) for text in element.itertext())
 
@@ -283,23 +279,9 @@ def text_of(element: Element) -> str:
 def heading_level(element: Element) -> int | None:
     if element.tag in {"h2", "h3", "h4", "h5", "h6"}:
         return int(str(element.tag)[1])
-    if element.tag == "div" and has_class(element, ("mw-heading",)):
+    if element.tag == "div" and "mw-heading" in classes(element):
         return next(filter(None, map(heading_level, element)), None)
     return None
-
-
-def drop(element: Element) -> None:
-    """Take the element and its contents out, keeping the text that follows it."""
-    parent = element.getparent()
-    if parent is None:
-        return
-    if element.tail:
-        previous = element.getprevious()
-        if previous is None:
-            parent.text = (parent.text or "") + element.tail
-        else:
-            previous.tail = (previous.tail or "") + element.tail
-    parent.remove(element)
 
 
 def drop_sections(root: Element) -> None:
@@ -311,12 +293,12 @@ def drop_sections(root: Element) -> None:
             title = re.sub(r"[\s:\uff1a]+$", "", text_of(child).strip()).lower()
             dropping = level if title in DROP_SECTIONS else None
         if dropping is not None:
-            drop(child)
+            remove(child)
 
 
 def plain_table(table: Element) -> bool:
     """A wikitable that renders as a pipe table: no merged cells, nested tables or block content."""
-    if not has_class(table, ("wikitable",)):
+    if "wikitable" not in classes(table):
         return False
     for cell in table.iter("td", "th"):
         if cell.get("rowspan", "1") != "1" or cell.get("colspan", "1") != "1":
@@ -329,7 +311,7 @@ def math_text(element: Element) -> str:
     math = next(element.iter("math"), None)
     tex = str(math.get("alttext", "")) if math is not None else text_of(element)
     tex = re.sub(r"^\{\\(?:displaystyle|textstyle)\s*(.*)\}$", r"\1", tex.strip(), flags=re.DOTALL).strip()
-    display = any(has_class(e, ("mwe-math-mathml-display",)) for e in element.iter())
+    display = any("mwe-math-mathml-display" in classes(e) for e in element.iter())
     return f"$${tex}$$" if display else f"${tex}$"
 
 
@@ -351,22 +333,23 @@ def unwanted(element: Element) -> bool:
     boxed = element.get("role") in {"navigation", "note"} or element.get("id") in {"toc", "coordinates"}
     table = element.tag == "table" and not plain_table(element)
     remark = element.tag == "sup" and re.fullmatch(r"\s*\[.*\]\s*", text_of(element), re.DOTALL) is not None
-    return element.tag in DROP_TAGS or has_class(element, DROP_CLASSES) or hidden or boxed or table or remark
+    dropped = element.tag in DROP_TAGS or bool(classes(element) & DROP_CLASSES)
+    return dropped or hidden or boxed or table or remark
 
 
 def clean(html: str) -> str:
     """Markdown of a parsed article: prose, headings, lists and simple tables; no back matter."""
     root = lxml.html.fromstring(html)
-    for element in [e for e in root.iter() if has_class(e, ("mwe-math-element",))]:
+    for element in [e for e in root.iter() if "mwe-math-element" in classes(e)]:
         span = lxml.etree.Element("span")
         span.text = math_text(element)
         span.tail = element.tail
         element.tail = None
         element.addnext(span)
-        drop(element)
+        remove(element)
     lxml.etree.strip_elements(root, lxml.etree.Comment, with_tail=False)
     for element in [e for e in root.iter() if unwanted(e)]:
-        drop(element)
+        remove(element)
     for table in list(root.iter("table")):
         header_row(table)
     for dl in [e for e in root.iter("dl") if next(e.iter("dt"), None) is None]:
@@ -412,10 +395,6 @@ def article_url(lang: str, title: str, revid: int) -> str:
     )
 
 
-def skip(url: str, reason: str) -> None:
-    click.echo(f"skip {url}: {reason}", err=True)
-
-
 def screened(lang: str, month: str) -> list[dict]:
     """The month's creations that their creation record doesn't rule out, in sha1 order of curid URL."""
     keep = []
@@ -428,7 +407,7 @@ def screened(lang: str, month: str) -> list[dict]:
             skip(url, reason)
         else:
             keep.append({**created, "url": url})
-    return sorted(keep, key=lambda c: hashlib.sha1(c["url"].encode()).hexdigest())  # noqa: S324 -- an ordering, not security
+    return sorted(keep, key=lambda c: url_hash(c["url"]))
 
 
 def candidates(lang: str, month: str) -> Iterator[tuple[dict, dict]]:

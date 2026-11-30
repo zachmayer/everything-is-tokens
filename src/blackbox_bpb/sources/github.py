@@ -34,7 +34,7 @@ import click
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import USER_AGENT, Item, check, in_month, month_bounds
+from blackbox_bpb.collect import USER_AGENT, Item, check, in_month, month_bounds, skip, url_hash
 
 CACHE = CACHE_ROOT / "github"
 GRAPHQL = "https://api.github.com/graphql"
@@ -441,7 +441,7 @@ def interleave(found: list[dict]) -> list[dict]:
     """Candidates in sha1(url) order within each language group, taking one group at a time in turn,
     so every language gets its share before any reaches its cap."""
     groups: dict[str, list[dict]] = {}
-    for candidate in sorted(found, key=lambda c: hashlib.sha1(c["url"].encode()).hexdigest()):  # noqa: S324 -- an ordering, not security
+    for candidate in sorted(found, key=lambda c: url_hash(c["url"])):
         groups.setdefault(candidate["lang"][1], []).append(candidate)
     rounds = itertools.zip_longest(*(groups[name] for name in sorted(groups)))
     return [candidate for round_ in rounds for candidate in round_ if candidate is not None]
@@ -479,7 +479,7 @@ def collect(month: str, limit: int) -> Iterator[Item]:
                 reason = check(item, month)
             if reason is not None:
                 rejected["size out of bounds" if "bytes" in reason else reason] += 1
-                click.echo(f"skip {candidate['url']}: {reason}", err=True)
+                skip(candidate["url"], reason)
                 continue
             used_prs.add(pr["url"])
             per_repo[candidate["repo"]] += 1

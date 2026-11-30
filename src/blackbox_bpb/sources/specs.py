@@ -15,7 +15,6 @@ documents share a project, a draft's first author (the name's second word) or it
 """
 
 import base64
-import hashlib
 import json
 import re
 import subprocess
@@ -24,14 +23,25 @@ import urllib.parse
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 
-import click
 import lxml.etree
 import lxml.html
 import pypandoc
 
-from blackbox_bpb.collect import Item, check, html_to_markdown, http_get, month_bounds, normalize
+from blackbox_bpb.collect import (
+    Item,
+    check,
+    html_to_markdown,
+    http_get,
+    month_bounds,
+    month_days,
+    normalize,
+    remove,
+    skip,
+    text_of,
+    url_hash,
+)
 
 DOMAINS = ("specs",)
 
@@ -142,14 +152,6 @@ def collect(month: str, limit: int) -> Iterator[Item]:
     yield from draft_items(month, used)
 
 
-def skip(url: str, reason: str) -> None:
-    click.echo(f"skip {url}: {reason}", err=True)
-
-
-def url_order(url: str) -> str:
-    return hashlib.sha1(url.encode()).hexdigest()  # noqa: S324 -- an ordering, not security
-
-
 def text_problem(body: str) -> str | None:
     """Why a converted text can't be a document, or None: an AI disclosure, or a stub whose sections
     are mostly placeholders."""
@@ -232,7 +234,7 @@ def draft_items(month: str, used: Counter[str]) -> Iterator[Item]:
     drafts = first_drafts(month)
     by_submitter = Counter(submitter for _, submitter in drafts.values())
     groups = active_groups()
-    for name in sorted(drafts, key=lambda name: url_order(draft_url(name))):
+    for name in sorted(drafts, key=lambda name: url_hash(draft_url(name))):
         posted, submitter = drafts[name]
         url = draft_url(name)
         if (problem := draft_screen(name, groups, by_submitter[submitter])) is not None:
@@ -275,22 +277,22 @@ def draft_markdown(xml: bytes) -> tuple[str, str]:
         "//references | //front/note | //iref | //cref | //section[contact]"
         " | //artwork[@type='svg' or @src or *]",
     ):
-        drop(junk)
+        remove(junk)
     labels = number(root)
     for ref in nodes(root, "//xref | //relref"):
-        replace_with_text(ref, xref_text(ref, labels))
+        remove(ref, xref_text(ref, labels))
     for ref in nodes(root, "//eref"):
-        replace_with_text(ref, words(ref) or ref.get("target", ""))
+        remove(ref, text_of(ref) or ref.get("target", ""))
     for section in nodes(root, "//section"):
         depth = len(nodes(section, "ancestor::section")) + 2
         heading = section.find("name")
         label = labels.get(section.get("anchor", ""), "")
-        name = words(heading) if heading is not None else ""
+        name = text_of(heading) if heading is not None else ""
         new = lxml.etree.Element(f"h{min(depth, 6)}")
         new.text = f"{label.removeprefix('Section ').removeprefix('Appendix ')}. {name}" if label else name
         section.insert(0, new)
         if heading is not None:
-            drop(heading)
+            remove(heading)
     caption_floats(root, labels)
     to_html_tags(root)
     parts = [
@@ -325,31 +327,8 @@ def nodes(root: lxml.etree._Element, path: str) -> list[lxml.etree._Element]:
     return [node for node in found if isinstance(node, lxml.etree._Element)]
 
 
-def words(element: lxml.etree._Element) -> str:
-    return " ".join(lxml.etree.tostring(element, method="text", encoding="unicode", with_tail=False).split())
-
-
 def html_of(element: lxml.etree._Element) -> str:
     return lxml.etree.tostring(element, encoding="unicode")
-
-
-def drop(element: lxml.etree._Element) -> None:
-    """Remove an element, keeping its tail text."""
-    replace_with_text(element, "")
-
-
-def replace_with_text(element: lxml.etree._Element, text: str) -> None:
-    parent = element.getparent()
-    if parent is None:
-        msg = "the root element can't become text"
-        raise ValueError(msg)
-    joined = text + (element.tail or "")
-    previous = element.getprevious()
-    if previous is not None:
-        previous.tail = (previous.tail or "") + joined
-    else:
-        parent.text = (parent.text or "") + joined
-    parent.remove(element)
 
 
 def number(root: lxml.etree._Element) -> dict[str, str]:
@@ -386,7 +365,7 @@ def xref_text(ref: lxml.etree._Element, labels: dict[str, str]) -> str:
     label = labels.get(target, f"[{target}]")
     section = ref.get("section")
     if section is None:
-        return words(ref) or label
+        return text_of(ref) or label
     where = f"Section {section}" if section[0].isdigit() else f"Appendix {section}"
     return {
         "comma": f"{label}, {where}",
@@ -404,9 +383,9 @@ def caption_floats(root: lxml.etree._Element, labels: dict[str, str]) -> None:
                 continue
             caption = lxml.etree.Element("p")
             caption.text = (
-                f"{labels.get(element.get('anchor', ''), f'{kind.title()} {index}')}: {words(name)}"
+                f"{labels.get(element.get('anchor', ''), f'{kind.title()} {index}')}: {text_of(name)}"
             )
-            drop(name)
+            remove(name)
             element.addnext(caption)
 
 
@@ -450,8 +429,8 @@ def gh(path: str, **params: str) -> dict | list:
 
 
 def pull_requests(query: str, month: str) -> list[dict]:
-    start, end = month_bounds(month)
-    created = f"{start:%Y-%m-%d}..{end - timedelta(days=1):%Y-%m-%d}"
+    first, last = month_days(month)
+    created = f"{first}..{last}"
     found: list[dict] = []
     page = 1
     while True:
@@ -469,7 +448,7 @@ def proposal_candidates(month: str) -> list[tuple[str, Project, dict]]:
     candidates = [
         (pr["html_url"], project, pr) for project in PROJECTS for pr in pull_requests(project.query, month)
     ]
-    return sorted(candidates, key=lambda candidate: url_order(candidate[0]))
+    return sorted(candidates, key=lambda candidate: url_hash(candidate[0]))
 
 
 def proposal_items(month: str, used: Counter[str]) -> Iterator[Item]:
