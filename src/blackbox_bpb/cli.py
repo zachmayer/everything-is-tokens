@@ -265,8 +265,8 @@ def build_results(
 
 @main.command()
 def report() -> None:
-    """Write outputs/results/pairs.csv, models.csv and cost_vs_score.svg, and the README tables, from
-    outputs/scores/."""
+    """Write outputs/results/ (pairs.csv, models.csv, domains.md, cost_vs_score.svg) and the README
+    ranking, from outputs/scores/."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
     month = fresh(documents, models)
@@ -275,7 +275,9 @@ def report() -> None:
     write_csv(RESULTS / "pairs.csv", pairs, PAIR_COLUMNS)
     write_csv(RESULTS / "models.csv", model_rows, MODEL_COLUMNS)
     cost_chart(model_rows, RESULTS / "cost_vs_score.svg")
-    README.write_text(replace_table(README.read_text(), markdown_table(model_rows, pairs, models, month)))
+    (RESULTS / "domains.md").write_text(domain_table(model_rows, pairs, month))
+    ranking = ranking_table(model_rows, models, len(documents), month)
+    README.write_text(replace_table(README.read_text(), ranking))
     click.echo(f"{len(models)} models x {len(documents)} documents: outputs/results/ and README.md updated.")
 
 
@@ -286,13 +288,11 @@ def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
         writer.writerows(rows)
 
 
-def markdown_table(model_rows: list[dict], pairs: list[dict], models: list[Model], month: str) -> str:
-    """The README's results: the ranking, then each model's score in each domain (from the doc_id)."""
+def ranking_table(model_rows: list[dict], models: list[Model], documents: int, month: str) -> str:
+    """The README's ranking."""
     base = {model.name: model.base for model in models}
-    documents = len({pair["doc_id"] for pair in pairs})
     lines = [
-        f"{documents} documents first published in {month}. Score: 0 = English token frequencies, "
-        "1 = perfect prediction; higher is better.",
+        f"{documents} documents first published in {month}.",
         "",
         "| Rank | Model | Base | Score | Cross-entropy per byte | Cost per document |",
         "| ---: | --- | :---: | ---: | ---: | ---: |",
@@ -302,13 +302,17 @@ def markdown_table(model_rows: list[dict], pairs: list[dict], models: list[Model
         f"| {row['cross_entropy']:.3f} | {100 * row['usd_per_document']:.2f}¢ |"
         for rank, row in enumerate(model_rows, start=1)
     ]
+    return "\n".join(lines)
+
+
+def domain_table(model_rows: list[dict], pairs: list[dict], month: str) -> str:
+    """outputs/results/domains.md: each model's mean score in each domain (the doc_id's prefix)."""
     by_domain: dict[tuple[str, str], list[float]] = {}
     for pair in pairs:
         by_domain.setdefault((pair["model"], pair["doc_id"].split("_")[0]), []).append(pair["score"])
     domains = sorted({domain for _, domain in by_domain})
-    lines += [
-        "",
-        "Score by domain:",
+    lines = [
+        f"# Scores by domain, {month}",
         "",
         "| Model | " + " | ".join(domains) + " |",
         "| --- | " + " | ".join("---:" for _ in domains) + " |",
@@ -319,7 +323,7 @@ def markdown_table(model_rows: list[dict], pairs: list[dict], models: list[Model
         + " |"
         for row in model_rows
     ]
-    return "\n".join(lines)
+    return "\n".join(lines) + "\n"
 
 
 def replace_table(readme: str, table: str) -> str:
