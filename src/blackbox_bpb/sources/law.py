@@ -190,6 +190,16 @@ def reissued(head: str) -> bool:
     )
 
 
+class Word(NamedTuple):
+    """One word's box on a PDF page, in PDF points from the page's top left."""
+
+    x0: float
+    y0: float
+    x1: float
+    y1: float  # baseline
+    text: str
+
+
 class Row(NamedTuple):
     """One printed line of a PDF page, in PDF points from the page's top left."""
 
@@ -217,68 +227,49 @@ def pdf_rows(pdf: bytes) -> list[list[Row]]:
     root = lxml.etree.fromstring(result.stdout, lxml.etree.XMLParser(recover=True))
     xhtml = "{http://www.w3.org/1999/xhtml}"
     pages = [
-        (
-            float(page.get("height", 0)),
-            [
-                (
-                    float(w.get("xMin", 0)),
-                    float(w.get("yMin", 0)),
-                    float(w.get("xMax", 0)),
-                    float(w.get("yMax", 0)),
-                    w.text or "",
-                )
-                for w in page.iter(f"{xhtml}word")
-            ],
-        )
+        (float(page.get("height", 0)), [word_of(w) for w in page.iter(f"{xhtml}word")])
         for page in root.iter(f"{xhtml}page")
     ]
-    body = mode([round(y1 - y0, 1) for _, words in pages for _, y0, _, y1, text in words for _ in text])
+    body = mode([round(w.y1 - w.y0, 1) for _, words in pages for w in words for _ in w.text])
     return [rows(number, height, words, body) for number, (height, words) in enumerate(pages)]
+
+
+def word_of(element: lxml.etree._Element) -> Word:
+    x0, y0, x1, y1 = (float(element.get(name, 0)) for name in ("xMin", "yMin", "xMax", "yMax"))
+    return Word(x0, y0, x1, y1, element.text or "")
 
 
 def mode(values: list[float]) -> float:
     return Counter(values).most_common(1)[0][0] if values else 0.0
 
 
-def rows(
-    page: int, page_height: float, words: list[tuple[float, float, float, float, str]], body: float
-) -> list[Row]:
+def rows(page: int, page_height: float, words: list[Word], body: float) -> list[Row]:
     """Words grouped into lines by baseline. Small footnote numbers are dropped; a line that one
     starts, on the line itself or raised just above it, is marked as a note."""
-    lines: list[list[tuple[float, float, float, float, str]]] = []
-    for word in sorted(words, key=lambda w: (w[3], w[0])):
-        if lines and abs(lines[-1][0][3] - word[3]) < SAME_BASELINE:
+    lines: list[list[Word]] = []
+    for word in sorted(words, key=lambda w: (w.y1, w.x0)):
+        if lines and abs(lines[-1][0].y1 - word.y1) < SAME_BASELINE:
             lines[-1].append(word)
         else:
             lines.append([word])
     found = []
-    marker: tuple[float, float, float, float, str] | None = None
-    for line in sorted(lines, key=lambda line: line[0][3]):
-        ordered = sorted(line, key=lambda w: w[0])
-        small = [w for w in ordered if w[3] - w[1] < 0.8 * body and re.fullmatch(r"[\d*†‡]+", w[4])]
+    marker: Word | None = None
+    for line in sorted(lines, key=lambda line: line[0].y1):
+        ordered = sorted(line, key=lambda w: w.x0)
+        small = [w for w in ordered if w.y1 - w.y0 < 0.8 * body and re.fullmatch(r"[\d*†‡]+", w.text)]
         kept = [w for w in ordered if w not in small]
         if not kept:
             marker = small[0]
             continue
-        raised = marker is not None and kept[0][3] - marker[3] < body and marker[0] <= kept[0][0]
-        note = raised or (bool(small) and small[0][0] <= kept[0][0])
+        raised = marker is not None and kept[0].y1 - marker.y1 < body and marker.x0 <= kept[0].x0
+        note = raised or (bool(small) and small[0].x0 <= kept[0].x0)
         marker = None
         text = "".join(
-            ("" if i == 0 or w[0] - kept[i - 1][2] < 1 else " ") + w[4] for i, w in enumerate(kept)
+            ("" if i == 0 or w.x0 - kept[i - 1].x1 < 1 else " ") + w.text for i, w in enumerate(kept)
         ).translate(LIGATURES)
-        height = mode([round(w[3] - w[1], 1) for w in kept for _ in w[4]])
-        found.append(
-            Row(
-                page,
-                page_height,
-                kept[0][0],
-                max(w[2] for w in kept),
-                max(w[3] for w in kept),
-                height,
-                text,
-                note,
-            )
-        )
+        height = mode([round(w.y1 - w.y0, 1) for w in kept for _ in w.text])
+        x1, y1 = max(w.x1 for w in kept), max(w.y1 for w in kept)
+        found.append(Row(page, page_height, kept[0].x0, x1, y1, height, text, note))
     return found
 
 

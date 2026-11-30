@@ -291,9 +291,8 @@ def finish(root: lxml.html.HtmlElement, notes: list[lxml.html.HtmlElement]) -> s
     tidy_tables(root)
     lxml.etree.strip_tags(root, "figure", "figcaption", "sup", "sub")
     for element in root.iter():
-        kept_attributes = {k: v for k, v in element.attrib.items() if k in {"colspan", "rowspan"}}
-        element.attrib.clear()
-        element.attrib.update(kept_attributes)
+        for name in set(element.attrib) - {"colspan", "rowspan"}:
+            del element.attrib[name]
     kept = [n for n in map(note_html, notes) if substantive(squash(parse_html(n).text_content()))]
     body = html_to_markdown(fed_math(lxml.html.tostring(root, encoding="unicode")))
     if kept:

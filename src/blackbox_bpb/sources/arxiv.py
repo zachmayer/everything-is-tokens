@@ -134,15 +134,9 @@ def parse_records(xml: bytes, month: str) -> tuple[list[Paper], str | None]:
             " ".join(f"{a.findtext('a:forenames', '', OAI_NS)} {a.findtext('a:keyname', '', OAI_NS)}".split())
             for a in meta.iterfind("a:authors/a:author", OAI_NS)
         )
-        papers.append(
-            Paper(
-                id=paper_id,
-                title=" ".join(meta.findtext("a:title", "", OAI_NS).split()),
-                category=meta.findtext("a:categories", "", OAI_NS).split()[0],
-                license=license_,
-                authors=authors,
-            )
-        )
+        title = " ".join(meta.findtext("a:title", "", OAI_NS).split())
+        category = meta.findtext("a:categories", "", OAI_NS).split()[0]
+        papers.append(Paper(paper_id, title, category, license_, authors))
     token = root.findtext(".//oai:resumptionToken", None, OAI_NS)
     return papers, token or None
 

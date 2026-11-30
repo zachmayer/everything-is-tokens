@@ -286,7 +286,7 @@ def language(path: str, repo_language: str | None) -> tuple[str, str] | None:
     suffix = PurePosixPath(path).suffix
     if suffix == ".h":
         return ("cpp", "C++") if repo_language in {"C++", "Swift"} else ("c", "C")
-    return LANGUAGES.get(suffix.lower() if suffix == ".R" else suffix)
+    return LANGUAGES.get(".r" if suffix == ".R" else suffix)
 
 
 def path_reason(path: str) -> str | None:

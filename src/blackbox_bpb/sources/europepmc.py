@@ -106,29 +106,25 @@ DROP = (
 )  # fmt: skip
 
 
-def search_query(month: str) -> str:
+def search(month: str) -> list[dict]:
+    """Every search hit for the month, in Europe PMC's lite record format."""
     first, last = month_days(month)
     prefixes = " OR ".join(f"DOI:{prefix}*" for prefix in DOI_PREFIXES)
-    return (
+    query = (
         f"FIRST_PDATE:[{first} TO {last}] AND OPEN_ACCESS:y AND HAS_FT:y"
         f' AND (LICENSE:"cc by" OR LICENSE:"cc0") AND HAS_PREPRINT:n AND ({prefixes})'
     )
-
-
-def search(month: str) -> list[dict]:
-    """Every search hit for the month, in Europe PMC's lite record format."""
     records, cursor = [], "*"
     while True:
         params = {
-            "query": search_query(month),
+            "query": query,
             "format": "json",
             "resultType": "lite",
             "pageSize": 1000,
             "cursorMark": cursor,
         }
-        data = json.loads(
-            cached_get(f"{SEARCH}?{urllib.parse.urlencode(params)}", "europepmc", spacing=SPACING)
-        )
+        url = f"{SEARCH}?{urllib.parse.urlencode(params)}"
+        data = json.loads(cached_get(url, "europepmc", spacing=SPACING))
         records += data["resultList"]["result"]
         if not data["resultList"]["result"] or data.get("nextCursorMark", cursor) == cursor:
             return records
