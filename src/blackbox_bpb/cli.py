@@ -16,6 +16,7 @@ import modal
 
 from blackbox_bpb import remote
 from blackbox_bpb.analysis import nats_per_byte, targets
+from blackbox_bpb.chart import cost_chart
 from blackbox_bpb.collect import check, write
 from blackbox_bpb.inputs import (
     CALIBRATION,
@@ -94,22 +95,28 @@ def score_model(model: Model, documents: list[Document]) -> None:
 @click.option("--month", required=True, help="YYYY-MM: only documents first published that month.")
 @click.option("--limit", type=int, required=True, help="Most documents to write per domain.")
 def collect(source: str, month: str, limit: int) -> None:
-    """Write up to LIMIT documents per domain from SOURCE's MONTH to documents/. SOURCE names a module
-    in blackbox_bpb.sources; its DOMAINS lists the domains it serves."""
+    """Write up to LIMIT documents per domain from SOURCE's MONTH to documents/, replacing SOURCE's
+    documents from any earlier run once the new ones are written. SOURCE names a module in
+    blackbox_bpb.sources; its DOMAINS lists the domains it serves."""
     module = importlib.import_module(f"blackbox_bpb.sources.{source}")
     DOCUMENTS.mkdir(exist_ok=True)
-    written = dict.fromkeys(module.DOMAINS, 0)
+    written = {domain: [] for domain in module.DOMAINS}
     for item in module.collect(month, limit):
-        if written[item.domain] == limit:
+        if len(written[item.domain]) == limit:
             continue
         if (reason := check(item, month)) is not None:
             click.echo(f"skip {item.url}: {reason}")
             continue
-        click.echo(f"wrote {write(item, DOCUMENTS)}")
-        written[item.domain] += 1
-        if all(count == limit for count in written.values()):
+        written[item.domain].append(path := write(item, DOCUMENTS))
+        click.echo(f"wrote {path}")
+        if all(len(paths) == limit for paths in written.values()):
             break
-    click.echo(f"{source}: " + ", ".join(f"{count} {domain}" for domain, count in written.items()))
+    kept = {path for paths in written.values() for path in paths}
+    for domain in module.DOMAINS:
+        for stale in set(DOCUMENTS.glob(f"{domain}_{source}_*.md")) - kept:
+            stale.unlink()
+            click.echo(f"removed {stale}")
+    click.echo(f"{source}: " + ", ".join(f"{len(paths)} {domain}" for domain, paths in written.items()))
 
 
 @main.command()
@@ -228,7 +235,8 @@ def build_results(
 
 @main.command()
 def report() -> None:
-    """Write results/pairs.csv, models.csv and targets.csv, and the README table, from scores/."""
+    """Write results/pairs.csv, models.csv, targets.csv and cost_vs_log_loss.svg, and the README table,
+    from scores/."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
     missing = [
@@ -244,7 +252,8 @@ def report() -> None:
     write_csv(RESULTS / "pairs.csv", pairs, PAIR_COLUMNS)
     write_csv(RESULTS / "models.csv", model_rows, MODEL_COLUMNS)
     write_csv(RESULTS / "targets.csv", target_rows, TARGET_COLUMNS)
-    README.write_text(replace_table(README.read_text(), markdown_table(model_rows)))
+    cost_chart(model_rows, RESULTS / "cost_vs_log_loss.svg")
+    README.write_text(replace_table(README.read_text(), markdown_table(model_rows, len(documents))))
     click.echo(f"{len(models)} models x {len(documents)} documents: results/ and README.md updated.")
 
 
@@ -255,13 +264,15 @@ def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
         writer.writerows(rows)
 
 
-def markdown_table(model_rows: list[dict]) -> str:
+def markdown_table(model_rows: list[dict], documents: int) -> str:
     lines = [
-        "| Rank | Model | Nats per byte | Documents | Cost of a full run |",
-        "| ---: | --- | ---: | ---: | ---: |",
+        f"Mean over {documents} documents, each weighted equally.",
+        "",
+        "| Rank | Model | Log loss (nats per byte) | Cost of a monthly run |",
+        "| ---: | --- | ---: | ---: |",
     ]
     lines += [
-        f"| {rank} | {row['model']} | {row['nats_per_byte']:.3f} | {row['documents']} | ${row['usd']:.2f} |"
+        f"| {rank} | {row['model']} | {row['nats_per_byte']:.3f} | ${row['usd']:.2f} |"
         for rank, row in enumerate(model_rows, start=1)
     ]
     return "\n".join(lines)

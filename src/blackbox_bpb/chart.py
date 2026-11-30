@@ -1,0 +1,74 @@
+"""The README's chart: each model's log loss against the cost of its monthly run, with the Pareto
+frontier (the models no other model beats on both)."""
+
+from pathlib import Path
+
+import matplotlib as mpl
+from adjustText import adjust_text
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
+
+FRONTIER = "#257de0"  # marks only; text stays in the ink colors
+DOMINATED = "#9c9c9c"
+INK = "#191919"
+MUTED = "#666666"
+SURFACE = "#ffffff"
+
+
+def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
+    """Names of the (cost, loss) points that no other point matches or beats on both, cheapest first."""
+    frontier, best = [], float("inf")
+    for name, (_, loss) in sorted(points.items(), key=lambda item: item[1]):
+        if loss < best:
+            frontier.append(name)
+            best = loss
+    return frontier
+
+
+def cost_chart(model_rows: list[dict], path: Path) -> None:
+    """An SVG scatter of log loss against cost per run, every model named, the frontier as a step line.
+    The SVG is byte-identical for the same rows."""
+    points = {row["model"]: (row["usd"], row["nats_per_byte"]) for row in model_rows}
+    frontier = pareto(points)
+    figure = Figure(figsize=(8, 5.5), facecolor=SURFACE)
+    FigureCanvasAgg(figure)  # adjust_text measures labels with this canvas's renderer
+    axes = figure.add_subplot()
+    axes.step(
+        [points[name][0] for name in frontier],
+        [points[name][1] for name in frontier],
+        where="post",
+        color=FRONTIER,
+        linewidth=2,
+        zorder=1,
+        label="Pareto frontier",
+    )
+    for name, (cost, loss) in points.items():
+        on_frontier = name in frontier
+        axes.plot(
+            cost,
+            loss,
+            "o",
+            markersize=8,
+            color=FRONTIER if on_frontier else DOMINATED,
+            markeredgecolor=SURFACE,
+            markeredgewidth=2,
+            zorder=2,
+        )
+    texts = [
+        axes.text(cost, loss, name, fontsize=8, color=INK if name in frontier else MUTED)
+        for name, (cost, loss) in points.items()
+    ]
+    adjust_text(texts, ax=axes, arrowprops={"arrowstyle": "-", "color": DOMINATED, "linewidth": 0.5})
+    axes.set_xlabel("Cost of one monthly run (USD at Modal list prices)", color=INK)
+    axes.set_ylabel("Log loss (nats per byte; lower is better)", color=INK)
+    axes.tick_params(colors=MUTED)
+    axes.grid(color="#e5e5e5", linewidth=0.5)
+    axes.set_axisbelow(True)
+    for side in ("top", "right"):
+        axes.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        axes.spines[side].set_color(DOMINATED)
+    axes.legend(frameon=False, labelcolor=INK, loc="upper right")
+    figure.tight_layout()
+    with mpl.rc_context({"svg.hashsalt": "blackbox-bpb", "svg.fonttype": "none"}):
+        figure.savefig(path, format="svg", metadata={"Date": None})

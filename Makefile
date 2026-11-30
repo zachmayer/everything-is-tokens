@@ -8,13 +8,13 @@ help: ## List targets
 
 SOURCES ?= $(basename $(notdir $(filter-out %/__init__.py,$(wildcard src/blackbox_bpb/sources/*.py))))
 
-collect: ## This month's documents into documents/: make collect MONTH=YYYY-MM [SOURCES=arxiv]
+collect: ## MONTH's documents into documents/, replacing each source's old ones: make collect MONTH=YYYY-MM [SOURCES=arxiv]
 	for source in $(SOURCES); do uv run --locked bpb collect $$source --month $(MONTH) --limit 50 || exit 1; done
 
 score: ## Score every (document, model) pair not yet in scores/ (Modal GPUs)
 	uv run --locked bpb score
 
-report: ## results/*.csv and the README table, from scores/ (no GPUs)
+report: ## results/ (CSVs and the cost chart) and the README table, from scores/ (no GPUs)
 	uv run --locked bpb report
 
 calibrate: ## A model's start token and models.toml entry: make calibrate NAME=short-name HF=org/name [ARGS='--gpu H200 --trust-remote-code']
