@@ -4,7 +4,7 @@
 
 - **Teacher forcing:** vLLM gives each token's log-probability given the real text before it (`prompt_logprobs`), in bfloat16, with prefix caching off. One document per call, so a score never depends on its batch.
 - **Long documents:** windows of 4,094 tokens, each starting half a window after the last, so every token after the first window has at least 2,047 tokens of context. Windows count tokens, so a tokenizer that packs more bytes per token sees more of the document.
-- **Start token:** each window starts with the model's start-of-document token, which isn't scored. `make calibrate` picks it: the start or end-of-text token, among those the tokenizer and config name, that gives `calibration.md` the lowest log loss.
+- **Start token:** each window starts with the model's start-of-document token, which isn't scored. `make calibrate` picks it: the start or end-of-text token, among those the tokenizer and config name, that gives `calibrations/calibration.md` (an arXiv abstract that is not one of the documents) the lowest log loss.
 - **Exact text:** a model's tokens must decode back to the exact document; literal special-token strings are plain text.
 
 ## Log loss

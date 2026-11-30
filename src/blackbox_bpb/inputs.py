@@ -14,7 +14,9 @@ DOCUMENTS = Path("documents")
 MODELS = Path("models.toml")
 SCORES = Path("scores")
 RESULTS = Path("results")
-CALIBRATION = Path("calibration.md")
+CALIBRATION = Path(
+    "calibrations/calibration.md"
+)  # a fixed text for picking start tokens, not a test document
 CALIBRATIONS = Path("calibrations")
 
 MODEL_KEYS: dict[str, type] = {
@@ -31,7 +33,7 @@ MODEL_KEYS: dict[str, type] = {
 class Document:
     doc_id: str
     text: str
-    published: str = ""  # the front matter's first-publication timestamp; calibration.md has none
+    published: str = ""  # the front matter's first-publication timestamp
 
     @property
     def sha256(self) -> str:

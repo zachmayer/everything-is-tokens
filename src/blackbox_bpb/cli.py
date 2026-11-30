@@ -136,8 +136,9 @@ def collect(source: str, month: str, limit: int) -> None:
 def calibrate(  # noqa: PLR0913 -- one parameter per command-line option
     name: str, hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool, chat: bool
 ) -> None:
-    """Pick a model's start token: the one giving calibration.md the lowest log loss. Writes every
-    candidate's loss to calibrations/<name>.json and prints the models.toml entry to paste."""
+    """Pick a model's start token: the one giving calibrations/calibration.md the lowest log loss.
+    Writes every candidate's loss and the weights' commit date to calibrations/<name>.json and prints
+    the models.toml entry to paste."""
     revision = revision or latest_revision(hf)
     spec = remote.ModelSpec(
         hf=hf, revision=revision, gpu=gpu, start_token=None, trust_remote_code=trust_remote_code
