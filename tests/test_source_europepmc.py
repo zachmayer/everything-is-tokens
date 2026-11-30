@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 import lxml.etree
 
+from blackbox_bpb.collect import url_hash
 from blackbox_bpb.sources import europepmc
 
 ARTICLE = """<?xml version="1.0" encoding="UTF-8"?>
@@ -152,7 +153,7 @@ def test_eligible_filters_and_orders() -> None:
     assert sorted(r["doi"] for r in kinds["case"]) == ["10.1002/ccr3.9", "10.1186/s2"]
     research = [r["doi"] for r in kinds["research"]]
     assert sorted(research) == ["10.1186/s1", "10.1186/s8"]
-    assert research == sorted(research, key=lambda doi: europepmc.sort_key({"doi": doi}))
+    assert research == sorted(research, key=lambda doi: url_hash(f"https://doi.org/{doi}"))
 
 
 def test_authors_of() -> None:

@@ -21,33 +21,41 @@ megajournals here publish one issue per month or year, so the journal stands in 
 """
 
 import copy
-import hashlib
 import html
 import json
 import re
-import sys
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from http import HTTPStatus
 
+import click
 import lxml.etree
 import lxml.html
 import pypandoc
 
-from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import USER_AGENT, Item, check, html_to_markdown, http_get, in_month, month_bounds
+from blackbox_bpb.collect import (
+    Item,
+    cached_get,
+    check,
+    classes,
+    html_to_markdown,
+    http_get,
+    in_month,
+    month_bounds,
+    month_days,
+    remove,
+    skip,
+    text_of,
+    url_hash,
+)
 
 SOURCE = "social"
 DOMAIN = "social"
 DOMAINS = (DOMAIN,)
-CACHE = CACHE_ROOT / "social"
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 PLOS = "https://api.plos.org/search"
 CROSSREF = "https://api.crossref.org/journals"
@@ -142,11 +150,11 @@ NO_AI_USE = re.compile(r"(?i)\b(was|were) not used|did not use|no (generative )?
 MIN_NOTE_WORDS = 5
 BULLETS = {"\u2022", "\u2219", "\u2013", "-", "\u2217", "*"}  # itemize labels, dropped
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
-HSSC_DROPPED_CLASSES = (
+HSSC_DROPPED_CLASSES = {
     "c-article-section__figure-link",
     "c-article-equation__number",
     "c-article-table-footer",
-)
+}
 
 type Element = lxml.etree._Element
 type HtmlElement = lxml.html.HtmlElement
@@ -168,7 +176,7 @@ class Candidate:
 def collect(month: str, limit: int) -> Iterator[Item]:
     candidates = sorted(
         epmc_candidates(month) + hssc_candidates(month) + arxiv_candidates(month),
-        key=lambda c: hashlib.sha1(c.url.encode()).hexdigest(),  # noqa: S324 -- ordering, not security
+        key=lambda c: url_hash(c.url),
     )
     disciplines, journals, authors = Counter(), Counter(), Counter()
     yielded = 0
@@ -181,7 +189,7 @@ def collect(month: str, limit: int) -> Iterator[Item]:
             continue
         parsed = parse(candidate)
         if isinstance(parsed, str):
-            print(f"skip {candidate.url}: {parsed}", file=sys.stderr)
+            skip(candidate.url, parsed)
             continue
         item, discipline = parsed
         if disciplines[discipline] >= PER_DISCIPLINE or check(item, month) is not None:
@@ -190,21 +198,21 @@ def collect(month: str, limit: int) -> Iterator[Item]:
         journals[candidate.journal] += 1
         authors.update(candidate.authors)
         yielded += 1
-        print(f"take {discipline} | {candidate.journal} | {item.title}", file=sys.stderr)
+        click.echo(f"take {discipline} | {candidate.journal} | {item.title}", err=True)
         yield item
 
 
 def parse(candidate: Candidate) -> tuple[Item, str] | str:
     """The item and its discipline, or why the candidate is skipped."""
     if candidate.kind == "arxiv":
-        raw = arxiv_get(candidate.fetch_url)
-        if raw is None:
+        raw = cached_get(candidate.fetch_url, SOURCE, spacing=ARXIV_SPACING, missing_ok=True)
+        if not raw:
             return "no arXiv HTML"
         parsed, discipline = parse_arxiv(raw, candidate.license), candidate.discipline
     elif candidate.kind == "jats":
-        parsed, discipline = parse_jats(cached_get(candidate.fetch_url)), candidate.discipline
+        parsed, discipline = parse_jats(cached_get(candidate.fetch_url, SOURCE)), candidate.discipline
     else:
-        parsed, discipline = parse_hssc(cached_get(candidate.fetch_url))
+        parsed, discipline = parse_hssc(cached_get(candidate.fetch_url, SOURCE))
     if isinstance(parsed, str):
         return parsed
     title, body, license_ = parsed
@@ -220,23 +228,9 @@ def parse(candidate: Candidate) -> tuple[Item, str] | str:
     return item, discipline
 
 
-def cached_get(url: str) -> bytes:
-    path = CACHE / hashlib.sha256(url.encode()).hexdigest()
-    if not path.exists():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(http_get(url))
-    return path.read_bytes()
-
-
 def day(text: str) -> datetime:
     """Midnight UTC of a date written YYYY-MM-DD or YYYY/MM/DD."""
     return datetime.strptime(text.replace("/", "-"), "%Y-%m-%d").replace(tzinfo=UTC)
-
-
-def month_days(month: str) -> tuple[str, str]:
-    """The first and last day of the month, as YYYY-MM-DD."""
-    start, end = month_bounds(month)
-    return f"{start:%Y-%m-%d}", f"{end - timedelta(days=1):%Y-%m-%d}"
 
 
 def author_key(family: str, given: str) -> str:
@@ -261,24 +255,6 @@ def markdown(html_text: str) -> str:
 
 def declares_ai(statements: str) -> bool:
     return bool(AI_USE.search(statements)) and not NO_AI_USE.search(statements)
-
-
-def remove(element: Element) -> None:
-    """Remove element, keeping its tail text."""
-    parent = element.getparent()
-    if parent is None:
-        return
-    if element.tail:
-        previous = element.getprevious()
-        if previous is not None:
-            previous.tail = (previous.tail or "") + element.tail
-        else:
-            parent.text = (parent.text or "") + element.tail
-    parent.remove(element)
-
-
-def text_of(element: Element) -> str:
-    return " ".join("".join(map(str, element.itertext())).split())
 
 
 # Europe PMC and PLOS
@@ -620,10 +596,6 @@ def inner_html(element: HtmlElement) -> str:
     )
 
 
-def has_class(element: HtmlElement, name: str) -> bool:
-    return name in (element.get("class") or "").split()
-
-
 def clean_hssc(content: HtmlElement) -> None:
     """Footnote markers, figure links and equation numbers out; figures and linked tables become
     their caption as a paragraph; MathJax TeX becomes $math$."""
@@ -631,22 +603,20 @@ def clean_hssc(content: HtmlElement) -> None:
         parent = anchor.getparent()
         alone = parent is not None and parent.tag == "sup" and text_of(parent) == text_of(anchor)
         remove(parent if alone and parent is not None else anchor)
-    for junk in [
-        e for e in content.iter() if e.tag == "button" or any(has_class(e, c) for c in HSSC_DROPPED_CLASSES)
-    ]:
+    for junk in [e for e in content.iter() if e.tag == "button" or classes(e) & HSSC_DROPPED_CLASSES]:
         remove(junk)
     captioned = [
         e
         for e in content.iter()
-        if e.tag == "figure" or (has_class(e, "c-article-table") and next(e.iter("table"), None) is None)
+        if e.tag == "figure" or ("c-article-table" in classes(e) and next(e.iter("table"), None) is None)
     ]
     for figure in captioned:
         paragraph = lxml.html.Element("p")
-        paragraph.text = " ".join(text_of(figure).split())
+        paragraph.text = text_of(figure)
         paragraph.tail = figure.tail
         if (parent := figure.getparent()) is not None:
             parent.replace(figure, paragraph)
-    for span in [s for s in content.iter("span") if has_class(s, "mathjax-tex")]:
+    for span in [s for s in content.iter("span") if "mathjax-tex" in classes(s)]:
         tex = text_of(span)
         if tex.startswith("\\(") and tex.endswith("\\)"):
             tex = f"${tex[2:-2].strip()}$"
@@ -709,27 +679,6 @@ def arxiv_records(root: Element, month: str) -> list[Candidate]:
             )
         )
     return candidates
-
-
-def arxiv_get(url: str) -> bytes | None:
-    """The page at url, or None on 404; cached on disk (an empty file records a 404)."""
-    path = CACHE / hashlib.sha256(url.encode()).hexdigest()
-    if not path.exists():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        time.sleep(ARXIV_SPACING)
-        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310 -- https constant
-        try:
-            with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310 -- https constant
-                path.write_bytes(response.read())
-        except urllib.error.HTTPError as error:
-            if error.code != HTTPStatus.NOT_FOUND:
-                raise
-            path.write_bytes(b"")
-    return path.read_bytes() or None
-
-
-def classes(element: Element) -> set[str]:
-    return set((element.get("class") or "").split())
 
 
 def replace_with(

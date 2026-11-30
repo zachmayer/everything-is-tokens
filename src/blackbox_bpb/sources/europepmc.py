@@ -16,12 +16,8 @@ cached under .cache/europepmc/.
 """
 
 import copy
-import hashlib
 import json
 import re
-import sys
-import time
-import urllib.error
 import urllib.parse
 from collections import Counter
 from collections.abc import Iterator
@@ -30,20 +26,22 @@ from datetime import UTC, datetime
 import lxml.etree
 import pypandoc
 
-from blackbox_bpb.collect import CACHE as CACHE_ROOT
 from blackbox_bpb.collect import (
     MARKDOWN,
     PANDOC_ARGS,
     Item,
+    cached_get,
     check,
-    http_get,
     in_month,
-    month_bounds,
+    month_days,
+    remove,
+    skip,
+    text_of,
     unescape,
+    url_hash,
 )
 
 DOMAINS = ("biomed",)
-CACHE = CACHE_ROOT / "europepmc"
 SEARCH = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 FULL_TEXT = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&tool=blackbox-bpb&id={pmc}"
 SPACING = 0.4  # seconds between requests: NCBI allows 3 a second without a key
@@ -106,32 +104,12 @@ DROP = (
     "alt-text", "long-desc", "object-id", "fn", "permissions", "attrib", "kwd-group",
 )  # fmt: skip
 
-_last_request = [0.0]
-
-
-def fetch(url: str) -> bytes | None:
-    """The body at url, or None on 404; cached on disk (an empty file records a 404)."""
-    path = CACHE / hashlib.sha256(url.encode()).hexdigest()
-    if not path.exists():
-        time.sleep(max(0.0, _last_request[0] + SPACING - time.monotonic()))
-        _last_request[0] = time.monotonic()
-        try:
-            data = http_get(url)
-        except urllib.error.HTTPError as error:
-            if error.code != 404:  # noqa: PLR2004 -- HTTP Not Found
-                raise
-            data = b""
-        CACHE.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
-    return path.read_bytes() or None
-
 
 def search_query(month: str) -> str:
-    start, end = month_bounds(month)
-    last = datetime.fromordinal(end.toordinal() - 1).replace(tzinfo=UTC)
+    first, last = month_days(month)
     prefixes = " OR ".join(f"DOI:{prefix}*" for prefix in DOI_PREFIXES)
     return (
-        f"FIRST_PDATE:[{start:%Y-%m-%d} TO {last:%Y-%m-%d}] AND OPEN_ACCESS:y AND HAS_FT:y"
+        f"FIRST_PDATE:[{first} TO {last}] AND OPEN_ACCESS:y AND HAS_FT:y"
         f' AND (LICENSE:"cc by" OR LICENSE:"cc0") AND HAS_PREPRINT:n AND ({prefixes})'
     )
 
@@ -147,11 +125,9 @@ def search(month: str) -> list[dict]:
             "pageSize": 1000,
             "cursorMark": cursor,
         }
-        page = fetch(f"{SEARCH}?{urllib.parse.urlencode(params)}")
-        if page is None:
-            msg = f"Europe PMC search 404 for {month}"
-            raise RuntimeError(msg)
-        data = json.loads(page)
+        data = json.loads(
+            cached_get(f"{SEARCH}?{urllib.parse.urlencode(params)}", "europepmc", spacing=SPACING)
+        )
         records += data["resultList"]["result"]
         if not data["resultList"]["result"] or data.get("nextCursorMark", cursor) == cursor:
             return records
@@ -174,10 +150,6 @@ def url_of(record: dict) -> str:
     return f"https://doi.org/{record['doi'].lower()}"
 
 
-def sort_key(record: dict) -> str:
-    return hashlib.sha1(url_of(record).encode()).hexdigest()  # noqa: S324 -- an ordering, not security
-
-
 def eligible(records: list[dict], month: str) -> dict[str, list[dict]]:
     """Candidates by kind, deduplicated by DOI, each list ordered by sha1(url)."""
     by_doi = {}
@@ -193,10 +165,8 @@ def eligible(records: list[dict], month: str) -> dict[str, list[dict]]:
             and in_month(datetime.fromisoformat(published).replace(tzinfo=UTC), month)
         ):
             by_doi.setdefault(doi, record)
-    return {
-        kind: [record for record in sorted(by_doi.values(), key=sort_key) if kind_of(record) == kind]
-        for kind in ("case", "research")
-    }
+    ordered = sorted(by_doi.values(), key=lambda record: url_hash(url_of(record)))
+    return {kind: [record for record in ordered if kind_of(record) == kind] for kind in ("case", "research")}
 
 
 def authors_of(record: dict) -> list[str]:
@@ -205,15 +175,12 @@ def authors_of(record: dict) -> list[str]:
 
 def crossref_preprint(doi: str) -> bool:
     """Whether Crossref records a preprint of the article."""
-    data = fetch(CROSSREF.format(doi=urllib.parse.quote(doi)))
-    if data is None:
+    url = CROSSREF.format(doi=urllib.parse.quote(doi))
+    data = cached_get(url, "europepmc", spacing=SPACING, missing_ok=True)
+    if not data:
         return False
     relation = json.loads(data)["message"].get("relation", {})
     return "has-preprint" in relation or "is-version-of" in relation
-
-
-def text_of(element: lxml.etree._Element) -> str:
-    return " ".join("".join(str(text) for text in element.itertext()).split())
 
 
 def license_of(root: lxml.etree._Element) -> str | None:
@@ -376,22 +343,9 @@ def article_jats(root: lxml.etree._Element) -> lxml.etree._Element:
         break
     source = root.find("body")
     children = list(source) if source is not None else []
-    children += [app for app in root.iterfind("back/app-group/app")]
+    children += root.iterfind("back/app-group/app")
     body.extend(copy.deepcopy(child) for child in children if not back_matter(child))
     return article
-
-
-def remove(element: lxml.etree._Element) -> None:
-    """Remove an element, keeping the text that follows it."""
-    parent = element.getparent()
-    if parent is None:
-        return
-    previous = element.getprevious()
-    if previous is not None:
-        previous.tail = (previous.tail or "") + (element.tail or "")
-    else:
-        parent.text = (parent.text or "") + (element.tail or "")
-    parent.remove(element)
 
 
 def drop_footnote_markers(article: lxml.etree._Element) -> None:
@@ -491,8 +445,9 @@ def candidate(record: dict, month: str) -> Item | str:
     """The record's Item if it passes every check, or why not."""
     if crossref_preprint(record["doi"]):
         return "preprint in Crossref"
-    xml = fetch(FULL_TEXT.format(pmc=record["pmcid"].removeprefix("PMC")))
-    if xml is None:
+    url = FULL_TEXT.format(pmc=record["pmcid"].removeprefix("PMC"))
+    xml = cached_get(url, "europepmc", spacing=SPACING, missing_ok=True)
+    if not xml:
         return "no full text"
     outcome = item_of(record, xml)
     if isinstance(outcome, str):
@@ -516,7 +471,7 @@ def collect(month: str, limit: int) -> Iterator[Item]:
             continue
         outcome = candidate(record, month)
         if isinstance(outcome, str):
-            print(f"europepmc skip {url_of(record)}: {outcome}", file=sys.stderr)
+            skip(url_of(record), outcome)
             continue
         journals[record["journalTitle"]] += 1
         authors.update(names)
