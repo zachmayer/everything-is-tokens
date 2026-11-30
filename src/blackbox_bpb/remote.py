@@ -126,6 +126,20 @@ def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
     return sorted(candidates, key=lambda candidate: candidate["nats"])
 
 
+@app.function(timeout=4 * 3600, volumes={"/root/.cache/huggingface": hf_cache}, cpu=2.0, memory=4096)
+def fetch(spec: ModelSpec) -> float:
+    """Download a model's weights into the volume on a CPU-only container, so no GPU waits for the
+    download; the seconds it took (near zero once cached)."""
+    started = time.monotonic()
+    download(spec)
+    return time.monotonic() - started
+
+
+# Copies of the weights vLLM doesn't load: the original checkpoint (gpt-oss), Apple Metal weights,
+# and Mistral's own format beside the Hugging Face one.
+DUPLICATE_WEIGHTS = ["original/*", "metal/*", "consolidated*"]
+
+
 def download(spec: ModelSpec) -> None:
     """Make sure the pinned weights are in the volume, which keeps them between runs. Only a model's
     first run downloads, retrying Hugging Face's transient failures. After this nothing touches the
@@ -133,7 +147,7 @@ def download(spec: ModelSpec) -> None:
     if not is_cached(spec):
         retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)(
             snapshot_download
-        )(spec["hf"], revision=spec["revision"])
+        )(spec["hf"], revision=spec["revision"], ignore_patterns=DUPLICATE_WEIGHTS)
         hf_cache.commit()
     os.environ["HF_HUB_OFFLINE"] = "1"
 

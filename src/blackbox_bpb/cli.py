@@ -49,8 +49,9 @@ def main() -> None:
 
 @main.command()
 def score() -> None:
-    """Score every (document, model) pair not yet in scores/: one Modal container per model, all running
-    at once, each document's scores written as it finishes."""
+    """Score every (document, model) pair not yet in scores/. New weights download first on CPU-only
+    containers; then one GPU container per model, all at once, each document's scores written as it
+    finishes. A model that fails leaves the others' scores in place."""
     documents = read_documents(DOCUMENTS)
     models = parse_models(MODELS.read_text())
     todo = {
@@ -61,13 +62,24 @@ def score() -> None:
     if not todo:
         click.echo("Every pair is already scored.")
         return
-    with modal.enable_output(), remote.app.run(), ThreadPoolExecutor(max_workers=len(todo)) as pool:
-        futures = {pool.submit(score_model, model, docs): model for model, docs in todo.items()}
-        failures = [
-            f"{futures[future].name}: {future.exception()!r}" for future in futures if future.exception()
-        ]
-    if failures:
-        raise click.ClickException("Models failed:\n" + "\n".join(failures))
+    with modal.enable_output(), remote.app.run():
+        fetched = remote.fetch.map([model.spec for model in todo], return_exceptions=True)
+        failed: dict[Model, BaseException] = {
+            model: result
+            for model, result in zip(todo, fetched, strict=True)
+            if isinstance(result, BaseException)
+        }
+        with ThreadPoolExecutor(max_workers=len(todo)) as pool:
+            futures = {
+                pool.submit(score_model, model, docs): model
+                for model, docs in todo.items()
+                if model not in failed
+            }
+            failed |= {futures[future]: error for future in futures if (error := future.exception())}
+    if failed:
+        raise click.ClickException(
+            "Models failed:\n" + "\n".join(f"{model.name}: {error!r}" for model, error in failed.items())
+        )
 
 
 def score_model(model: Model, documents: list[Document]) -> None:
@@ -115,6 +127,7 @@ def calibrate(name: str, hf: str, revision: str | None, gpu: str, *, trust_remot
     )
     text = read_document(CALIBRATION).text
     with modal.enable_output(), remote.app.run():
+        remote.fetch.remote(spec)  # on a CPU container, so the GPU doesn't wait for the download
         candidates = remote.calibrate.with_options(gpu=gpu).remote(spec, text)
     record = {
         **spec,
