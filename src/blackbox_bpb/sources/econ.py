@@ -15,7 +15,7 @@ collected: their publications are copyrighted.
 
 Candidates from every source are ordered by sha1(url), and at most 2 documents come from any one
 speaker or author. Footnotes that are prose (not citations or disclaimers) become a final "Notes"
-section. Raw article downloads are cached under CACHE; feeds and listings are always refetched.
+section. Raw article downloads are cached under .cache/econ/; feeds and listings are always refetched.
 """
 
 import copy

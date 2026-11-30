@@ -11,7 +11,7 @@ PER_OUTLET documents per outlet and PER_KEY per author or series (Global Voices'
 series). Leading and trailing editor's notes, bylines, author bios, credits
 and tip requests are dropped; figure captions stay as paragraphs. Skipped: posts republished from
 another outlet, translations, newsletters, photo essays, the outlets' own announcements. Raw downloads
-are cached under CACHE.
+are cached under .cache/news/.
 """
 
 import copy

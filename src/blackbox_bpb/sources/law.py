@@ -13,7 +13,7 @@ signatures. Corrections, extensions and templated series (airworthiness directiv
 airspace, SIP approvals, fishery actions) are skipped; at most 2 per agency and per title series.
 
 collect() yields opinions until limit * 3 // 5 of them pass check(), then rules until the caller
-stops. Candidates are ordered by sha1(url). Raw downloads are cached under CACHE.
+stops. Candidates are ordered by sha1(url). Raw downloads are cached under .cache/law/.
 """
 
 import json

@@ -8,7 +8,7 @@ their curid URL. Each is the revision current at the end of the month (or now, i
 by the Action API's parse and cleaned to Markdown.
 
 Wikimedia allows 10 requests a minute to a User-Agent without contact details, so every request
-waits for its turn; parses and first revisions are cached under CACHE.
+waits for its turn; parses and first revisions are cached under .cache/wikipedia/.
 """
 
 import json

@@ -17,7 +17,7 @@ statements.
 
 Candidates are ordered by sha1(url) and yielded under caps: 10 per discipline, 10 per journal (the
 megajournals here publish one issue per month or year, so the journal stands in for the issue), and
-2 per author. Raw downloads are cached under CACHE; listings are always refetched.
+2 per author. Raw downloads are cached under .cache/social/; listings are always refetched.
 """
 
 import copy
