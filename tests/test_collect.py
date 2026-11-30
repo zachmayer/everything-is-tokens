@@ -7,7 +7,16 @@ from pathlib import Path
 import pytest
 
 from blackbox_bpb import collect
-from blackbox_bpb.collect import Item, check, html_to_markdown, month_bounds, normalize, render, transient
+from blackbox_bpb.collect import (
+    Item,
+    check,
+    html_to_markdown,
+    month_bounds,
+    normalize,
+    render,
+    transient,
+    unescape,
+)
 from blackbox_bpb.inputs import scored_text
 
 
@@ -130,3 +139,14 @@ def test_cached_get_fetches_each_page_once_and_keeps_404s(
     finally:
         for error in errors:
             error.close()
+
+
+def test_math_keeps_its_tex_escapes() -> None:
+    prose = r"From $\$14$ to $\$4$, a $10\%$ tax on \$5 \[1\]."
+    display = r"$$a = \$b \cdot 10\%$$"
+    assert (
+        unescape(f"{prose}\n\n{display}")
+        == r"From $\$14$ to $\$4$, a $10\%$ tax on $5 [1]." + f"\n\n{display}"
+    )
+    html = r"<p>From $\$14$ to $\$4$, a $10\%$ tax.</p><p>$$a = \$b \cdot 10\%$$</p>"
+    assert html_to_markdown(html) == r"From $\$14$ to $\$4$, a $10\%$ tax." + f"\n\n{display}\n"
