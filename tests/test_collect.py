@@ -13,6 +13,7 @@ from blackbox_bpb.collect import (
     html_to_markdown,
     month_bounds,
     normalize,
+    pandoc,
     render,
     transient,
     unescape,
@@ -150,3 +151,11 @@ def test_math_keeps_its_tex_escapes() -> None:
     )
     html = r"<p>From $\$14$ to $\$4$, a $10\%$ tax.</p><p>$$a = \$b \cdot 10\%$$</p>"
     assert html_to_markdown(html) == r"From $\$14$ to $\$4$, a $10\%$ tax." + f"\n\n{display}\n"
+
+
+def test_pandoc_drops_its_spacers() -> None:
+    lists = "".join(f'<list list-type="bullet"><list-item><p>{x}</p></list-item></list>' for x in "ab")
+    jats = (
+        f"<article><body><p>Under <inline-formula><tex-math>\\leq</tex-math></inline-formula>50%</p>{lists}"
+    )
+    assert normalize(pandoc(f"{jats}</body></article>", "jats")) == "Under $\\leq$50%\n\n- a\n\n- b"

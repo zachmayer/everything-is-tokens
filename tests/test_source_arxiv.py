@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from blackbox_bpb import latexml
 from blackbox_bpb.sources import arxiv
 
 OAI_PAGE = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -116,9 +117,10 @@ def test_domain_and_group(category: str, domain: str | None, group: str) -> None
 
 
 def test_clean_keeps_text_math_and_tables() -> None:
-    body, errors = arxiv.clean(ARTICLE)
+    body, errors = latexml.clean(ARTICLE)
     assert errors == 1
-    assert body.startswith("We study $R_{1}*S$2026 rings for $1<p\\text{ for \\(q\\)}$.")
+    assert body.startswith("## Abstract\n\nWe study $R_{1}*S$2026 rings for $1<p\\text{ for \\(q\\)}$.")
+    assert body.rstrip().endswith("## Notes\n\n1.  A footnote.")
     assert "## 1 Intro" in body
     assert "As in [1], a claim." in body
     assert "\n$$a=b$$\n" in body
@@ -133,8 +135,6 @@ def test_clean_keeps_text_math_and_tables() -> None:
         "Noether",
         "Erlangen",
         "Equal",
-        "Abstract",
-        "footnote",
         "Hilbert",
         "References",
         "Report",
@@ -193,6 +193,6 @@ def test_clean_drops_checklists() -> None:
     checklist = (
         b'<section class="ltx_section"><h2 class="ltx_title">NeurIPS Paper Checklist</h2><p>Q?</p></section>'
     )
-    body, _ = arxiv.clean(ARTICLE.replace(b"</article>", checklist + b"</article>"))
+    body, _ = latexml.clean(ARTICLE.replace(b"</article>", checklist + b"</article>"))
     assert "Checklist" not in body
     assert "Q?" not in body

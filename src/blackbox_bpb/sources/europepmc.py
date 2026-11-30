@@ -1,5 +1,5 @@
 """Biomedical research articles and clinical case reports first published in the month, open access
-under CC BY or CC0, as Markdown from their PMC JATS full text. One domain: biomed.
+under CC BY or CC0, as Markdown from their PMC JATS full text (blackbox_bpb.jats). One domain: biomed.
 
 Candidates come from the Europe PMC search API, limited to established open-access publishers (PLOS,
 BMC/SpringerOpen, Frontiers, Wiley's Clinical Case Reports) and to articles Europe PMC links to no
@@ -15,7 +15,6 @@ author, each list ordered by sha1(url), and yields only items that pass check().
 cached under .cache/europepmc/.
 """
 
-import copy
 import json
 import re
 import urllib.parse
@@ -24,20 +23,16 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import lxml.etree
-import pypandoc
 
+from blackbox_bpb import jats
 from blackbox_bpb.collect import (
-    MARKDOWN,
-    PANDOC_ARGS,
     Item,
     cached_get,
     check,
     in_month,
     month_days,
-    remove,
     skip,
     text_of,
-    unescape,
     url_hash,
 )
 
@@ -60,30 +55,6 @@ EXCLUDED_TYPES = (
 CASE_SHARE = 0.4  # case reports among the documents
 PER_JOURNAL = 2
 PER_AUTHOR = 2
-LICENSES = {
-    "creativecommons.org/licenses/by/4.0": "CC-BY-4.0",
-    "creativecommons.org/licenses/by/3.0": "CC-BY-3.0",
-    "creativecommons.org/licenses/by/2.0": "CC-BY-2.0",
-    "creativecommons.org/publicdomain/zero/1.0": "CC0-1.0",
-}
-MML = "{http://www.w3.org/1998/Math/MathML}"
-XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
-KEPT_ABSTRACT_TYPES = {None, "", "abstract"}
-BACK_SEC_TYPES = {
-    "ack", "ref-list", "associated-data", "fn-group", "glossary", "supplementary-material",
-    "COI-statement", "data-availability", "ethics-statement", "author-contributions",
-    "funding-information", "display-objects", "supplementary-information",
-}  # fmt: skip
-BACK_TITLES = re.compile(
-    r"(references?|bibliography|acknowledge?ments?|funding.*|financial (support|disclosure).*"
-    r"|authors?['\u2019]? contributions?|contributions|competing interests?|conflicts? of interests?"
-    r"|declaration.*|ethic.*|consent.*|(data|code|materials?) availability.*|availability of .*"
-    r"|supporting information|supplementary (materials?|information|data)|associated data"
-    r"|abbreviations|publisher['\u2019]?s note|generative ai.*|use of ai.*|footnotes|peer review.*"
-    r"|additional information|author information|reporting summary|open access|notes"
-    r"|patient perspective|informed consent.*)",
-    re.IGNORECASE,
-)
 ARTICLE_TYPES = {"research-article", "case-report", "case-study", "brief-report"}
 AI_TITLE = re.compile(r"generative ai|\bai\b|artificial intelligence|language model", re.IGNORECASE)
 AI_USE = re.compile(r"\b(used|use|using|utili[sz]ed|employed|assist\w*|help\w*|generated)\b", re.IGNORECASE)
@@ -94,15 +65,6 @@ AI_TOOL = re.compile(
 )
 NEGATION = re.compile(r"\b(not|no|none|never|neither|nor)\b|n['\u2019]t\b", re.IGNORECASE)
 ALT_TEXT = re.compile(r"alt(ernative)? text", re.IGNORECASE)
-UNWRAP = (
-    "xref", "ext-link", "uri", "named-content", "styled-content", "email", "abbrev", "target",
-    "inline-supplementary-material", "related-article", "sc", "monospace", "underline", "roman",
-    "sans-serif", "overline", "chem-struct", "def-head", "term-head",
-)  # fmt: skip
-DROP = (
-    "ref-list", "fn-group", "supplementary-material", "graphic", "inline-graphic", "media",
-    "alt-text", "long-desc", "object-id", "fn", "permissions", "attrib", "kwd-group",
-)  # fmt: skip
 
 
 def search(month: str) -> list[dict]:
@@ -179,16 +141,6 @@ def crossref_preprint(doi: str) -> bool:
     return "has-preprint" in relation or "is-version-of" in relation
 
 
-def license_of(root: lxml.etree._Element) -> str | None:
-    """The SPDX id of the article's CC BY or CC0 license, or None for any other license."""
-    links = [text_of(ref) for ref in root.iter("{http://www.niso.org/schemas/ali/1.0/}license_ref")]
-    for license_ in root.iterfind(".//article-meta/permissions/license"):
-        links += [license_.get(XLINK_HREF) or ""]
-        links += [link.get(XLINK_HREF) or "" for link in license_.iter("ext-link")]
-    found = {spdx for link in links for key, spdx in LICENSES.items() if key in link}
-    return found.pop() if len(found) == 1 else None
-
-
 def ai_disclosed(root: lxml.etree._Element) -> bool:
     """Whether a declaration says generative AI helped write the article. Publishers' notes on
     machine-written figure alt text don't count."""
@@ -231,171 +183,17 @@ def first_published(root: lxml.etree._Element) -> datetime | None:
     return min(dates, default=None)
 
 
-def tex_of(formula: lxml.etree._Element) -> str | None:
-    """A formula's TeX: its tex-math (unwrapped from any LaTeX document) or its MathML alttext."""
-    tex = formula.find(".//tex-math")
-    if tex is not None:
-        source = "".join(str(text) for text in tex.itertext())
-        body = re.search(r"\\begin\{document\}(.*)\\end\{document\}", source, re.DOTALL)
-        source = body.group(1) if body else source
-        source = source.strip().strip("$").strip()
-        source = re.sub(r"^\\\[(.*)\\\]$", r"\1", source, flags=re.DOTALL).strip()
-        return " ".join(source.split()) or None
-    math = formula.find(f".//{MML}math")
-    if math is not None and math.get("alttext"):
-        return " ".join(math.get("alttext", "").split())
-    return None
-
-
-def replace_formulas(tree: lxml.etree._Element) -> None:
-    """Each formula becomes a bare tex-math element that pandoc renders as $...$ or $$...$$;
-    a MathML-only formula is left for pandoc to convert."""
-    for formula in list(tree.iter("inline-formula", "disp-formula")):
-        tex = tex_of(formula)
-        if tex is None:
-            for child in list(formula):
-                if child.tag not in {f"{MML}math", "alternatives"}:
-                    formula.remove(child)
-            continue
-        tail = formula.tail
-        formula.clear()
-        formula.tail = tail
-        lxml.etree.SubElement(formula, "tex-math").text = tex
-
-
-def caption_paragraph(element: lxml.etree._Element) -> lxml.etree._Element | None:
-    """A figure's or table's label and caption as one plain paragraph, or None if it has neither."""
-    parts = [element.find("label"), *element.iterfind("caption/title"), *element.iterfind("caption/p")]
-    parts = [part for part in parts if part is not None and text_of(part)]
-    if not parts:
-        return None
-    return paragraph_of(parts)
-
-
-def paragraph_of(parts: list[lxml.etree._Element]) -> lxml.etree._Element:
-    """One paragraph holding the inline content of each part, space separated."""
-    paragraph = lxml.etree.Element("p")
-    for part in parts:
-        joint = " " if paragraph.text or len(paragraph) else ""
-        if len(paragraph):
-            paragraph[-1].tail = (paragraph[-1].tail or "") + joint + (part.text or "")
-        else:
-            paragraph.text = (paragraph.text or "") + joint + (part.text or "")
-        paragraph.extend(list(part))
-    return paragraph
-
-
-def renderable(table: lxml.etree._Element) -> bool:
-    """Whether a table fits a pipe table: no merged cells, no block content inside cells."""
-    for cell in table.iter("td", "th"):
-        if int(cell.get("rowspan") or 1) > 1 or int(cell.get("colspan") or 1) > 1:
-            return False
-        if any(child.tag in {"p", "list", "table", "disp-formula"} for child in cell):
-            return False
-    return bool(table.findall(".//tr"))
-
-
-def replace_floats(tree: lxml.etree._Element) -> None:
-    """Figures become their caption; tables become caption, pipe-renderable table, then footnotes.
-    A float inside a paragraph moves to just after the paragraph."""
-    for element in list(tree.iter("fig", "table-wrap")):
-        parent = element.getparent()
-        if parent is None:
-            continue
-        caption = caption_paragraph(element)
-        replacement = [] if caption is None else [caption]
-        if element.tag == "table-wrap":
-            replacement += [table for table in element.iter("table") if renderable(table)]
-            notes = [p for p in element.iterfind("table-wrap-foot//p") if text_of(p)]
-            replacement += [paragraph_of(notes)] if notes else []
-        index = parent.index(element)
-        remove(element)
-        for new in reversed(replacement):
-            if parent.tag == "p":
-                parent.addnext(new)
-            else:
-                parent.insert(index, new)
-
-
-def back_matter(element: lxml.etree._Element) -> bool:
-    if element.tag in {"ref-list", "fn-group", "glossary", "notes", "ack", "def-list", "app-group"}:
-        return element.tag != "app-group"
-    title_element = element.find("title")
-    title = text_of(title_element) if title_element is not None else ""
-    return element.get("sec-type") in BACK_SEC_TYPES or bool(title and BACK_TITLES.fullmatch(title))
-
-
-def article_jats(root: lxml.etree._Element) -> lxml.etree._Element:
-    """A minimal JATS article: the abstract as the first section, then the body's sections and any
-    appendices, without back matter, references, figures' images or supplementary files."""
-    article = lxml.etree.Element("article")
-    body = lxml.etree.SubElement(article, "body")
-    for abstract in root.iterfind("front/article-meta/abstract"):
-        if abstract.get("abstract-type") not in KEPT_ABSTRACT_TYPES:
-            continue
-        section = lxml.etree.SubElement(body, "sec")
-        lxml.etree.SubElement(section, "title").text = "Abstract"
-        section.extend(copy.deepcopy(child) for child in abstract if child.tag != "title")
-        break
-    source = root.find("body")
-    children = list(source) if source is not None else []
-    children += root.iterfind("back/app-group/app")
-    body.extend(copy.deepcopy(child) for child in children if not back_matter(child))
-    return article
-
-
-def drop_footnote_markers(article: lxml.etree._Element) -> None:
-    """Footnote cross-references go, with any superscript left empty by their going."""
-    for xref in list(article.iter("xref")):
-        if xref.get("ref-type") in {"fn", "table-fn"}:
-            parent = xref.getparent()
-            remove(xref)
-            if parent is not None and parent.tag == "sup" and not text_of(parent):
-                remove(parent)
-
-
-def clean(article: lxml.etree._Element) -> None:
-    lxml.etree.strip_elements(article, lxml.etree.ProcessingInstruction, lxml.etree.Comment, with_tail=False)
-    for section in list(article.iter("sec")):
-        parent = section.getparent()
-        if parent is not None and back_matter(section):
-            parent.remove(section)
-    replace_formulas(article)
-    replace_floats(article)
-    drop_footnote_markers(article)
-    lxml.etree.strip_elements(article, *DROP, with_tail=False)
-    lxml.etree.strip_tags(article, *UNWRAP)
-    for element in article.iter():
-        if element.tag != "tex-math":
-            for name in list(element.attrib):
-                if name not in {"list-type", "content-type", "sec-type"}:
-                    del element.attrib[name]
-    for label in list(article.iter("label")):
-        parent = label.getparent()
-        if parent is not None and parent.tag in {"sec", "app", "list-item"}:
-            parent.remove(label)
-
-
-def display_math_apart(markdown: str) -> str:
-    """Display math on lines of its own: pandoc writes a formula inside a paragraph in place."""
-    return re.sub(r"[ \t]*((?<!\\)\$\$.+?(?<!\\)\$\$)[ \t]*", r"\n\n\1\n\n", markdown, flags=re.DOTALL)
-
-
-def to_markdown(article: lxml.etree._Element) -> str:
-    markdown = pypandoc.convert_text(
-        lxml.etree.tostring(article, encoding="unicode"),
-        MARKDOWN,
-        format="jats",
-        extra_args=[*PANDOC_ARGS, "--shift-heading-level-by=1"],
-    )
-    return display_math_apart(unescape(markdown))
-
-
 def retracted(root: lxml.etree._Element) -> bool:
     return any(
         meta.findtext("meta-name") == "is-retracted" and meta.findtext("meta-value") == "yes"
         for meta in root.iter("custom-meta")
     )
+
+
+def license_of(root: lxml.etree._Element) -> str | None:
+    """The article's CC BY or CC0 license, or None: CC BY-SA is left out, as the search leaves it out."""
+    license_ = jats.license_of(root)
+    return None if license_ is None or license_.startswith("CC-BY-SA") else license_
 
 
 def rejection(root: lxml.etree._Element) -> str | None:
@@ -420,13 +218,10 @@ def item_of(record: dict, xml: bytes) -> Item | str:
     license_ = license_of(root)
     if reason is not None or license_ is None:
         return reason or "license not CC BY or CC0"
-    heading = root.find(".//article-meta/title-group/article-title")
-    title = text_of(heading) if heading is not None else record["title"].rstrip(".")
+    title = jats.title_of(root) or record["title"].rstrip(".")
     listed = datetime.fromisoformat(record["firstPublicationDate"]).replace(tzinfo=UTC)
     published = first_published(root) or listed
-    article = article_jats(root)
-    clean(article)
-    return Item("biomed", "europepmc", url_of(record), published, license_, title, to_markdown(article))
+    return Item("biomed", "europepmc", url_of(record), published, license_, title, jats.markdown(root))
 
 
 def candidate(record: dict, month: str) -> Item | str:

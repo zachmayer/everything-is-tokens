@@ -134,13 +134,39 @@ def html_to_markdown(html: str) -> str:
     lxml.etree.strip_tags(tree, "a")
     for pre in tree.iter("pre"):
         fence_code(pre)
-    markdown = pypandoc.convert_text(
-        lxml.html.tostring(tree, encoding="unicode"),
-        MARKDOWN,
-        format="html+tex_math_dollars-native_divs-native_spans",
-        extra_args=PANDOC_ARGS,
-    )
-    return unescape(re.sub(rf"^(```+) ?{NO_LANGUAGE}$", r"\1", markdown, flags=re.MULTILINE))
+    html = lxml.html.tostring(tree, encoding="unicode")
+    markdown = pandoc(html, "html+tex_math_dollars-native_divs-native_spans")
+    return re.sub(rf"^(```+) ?{NO_LANGUAGE}$", r"\1", markdown, flags=re.MULTILINE)
+
+
+def pandoc(text: str, source_format: str, *args: str) -> str:
+    """text as MARKDOWN, prose read as written (unescape), without pandoc's spacers: the empty HTML
+    comment it puts between math and a digit ($\\leq$`<!-- -->`{=html}50% reads $\\leq$50%), and the
+    &nbsp; paragraph it puts between two lists."""
+    markdown = pypandoc.convert_text(text, MARKDOWN, format=source_format, extra_args=[*PANDOC_ARGS, *args])
+    markdown = re.sub(r"^&nbsp;$", "", markdown, flags=re.MULTILINE)  # its spacer between two lists
+    return unescape(markdown.replace("`<!-- -->`{=html}", ""))
+
+
+def plain_label(label: str, *, ordered: bool) -> bool:
+    """A list item's label Markdown writes itself: a bullet, with no letter or digit outside TeX
+    commands (a dot, a dash, $\\circ$), or in an ordered list a plain number ("1." or "1")."""
+    bullet = not re.search(r"[^\W_]", re.sub(r"\\[A-Za-z]+", "", label))
+    return bullet or (ordered and bool(re.fullmatch(r"\d+\.?", label)))
+
+
+def notes_html(notes: list[str]) -> str:
+    """A closing "Notes" section of numbered notes, as HTML; nothing without notes."""
+    return "<h2>Notes</h2><ol>" + "".join(f"<li>{note}</li>" for note in notes) + "</ol>" if notes else ""
+
+
+def cc_license(url: str) -> str:
+    """The SPDX id of a CC BY, CC BY-SA or CC0 license URL, or ""."""
+    if match := re.search(r"creativecommons\.org/licenses/(by|by-sa)/(\d\.\d)", url):
+        return f"CC-{match[1].upper()}-{match[2]}"
+    if "creativecommons.org/publicdomain/zero/1.0" in url:
+        return "CC0-1.0"
+    return ""
 
 
 NO_LANGUAGE = "nolanguage"

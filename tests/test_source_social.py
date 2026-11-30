@@ -1,5 +1,5 @@
+from blackbox_bpb.collect import cc_license
 from blackbox_bpb.sources.social import (
-    cc_license,
     declares_ai,
     parse_arxiv,
     parse_hssc,
@@ -61,7 +61,7 @@ def test_parse_jats_keeps_abstract_body_tables_and_notes() -> None:
     title, body, license_ = parsed
     assert title == "Trust in local courts"
     assert license_ == "CC-BY-4.0"
-    assert body.startswith("**Background.** Courts matter.")
+    assert body.startswith("## Abstract\n\n### Background\n\nCourts matter.")
     assert "Graphical summary" not in body
     assert "## Introduction" in body
     assert "People trust courts often (Roe, 2020)." in body
@@ -90,7 +90,7 @@ def test_parse_hssc() -> None:
     assert not isinstance(parsed, str)
     title, body, license_ = parsed
     assert (title, license_, discipline) == ("Retribution and revenge", "CC-BY-4.0", "philosophy")
-    assert body.startswith("Revenge is old.\n\n## Introduction")
+    assert body.startswith("## Abstract\n\nRevenge is old.\n\n## Introduction")
     assert "Revenge is a duty when $x>1$." in body
     assert "Fig. 1: Spectrum." in body
     assert body.rstrip().endswith("## Notes\n\n1.  Kant thought revenge was never a duty at all.")
@@ -147,7 +147,7 @@ class="ltx_note ltx_role_footnote"><sup class="ltx_note_mark">1</sup><span class
 class="ltx_note_content"><sup class="ltx_note_mark">1</sup>Measured in dollars of the year 2020.</span>
 </span></span>.</p>
 <table class="ltx_equation"><tr><td><math alttext="\\displaystyle w=a+bT" display="block"><mi>w</mi>
-</math></td><td><span class="ltx_tag">(1)</span></td></tr></table></div>
+</math></td><td class="ltx_eqn_eqno"><span class="ltx_tag">(1)</span></td></tr></table></div>
 <figure class="ltx_table"><figcaption>Table 1: Means.</figcaption>
 <table class="ltx_tabular"><tr><td>City</td><td>Wage</td></tr><tr><td>Oslo</td><td>30</td></tr>
 </table></figure>
@@ -161,18 +161,18 @@ def test_parse_arxiv() -> None:
     parsed = parse_arxiv(ARXIV.encode(), "CC-BY-4.0")
     assert not isinstance(parsed, str)
     title, body, license_ = parsed
-    assert (title, license_) == ("Wages and weather", "CC-BY-4.0")
-    assert body.startswith("Heat cuts pay.\n\n## 1 Model")
+    assert (title, license_) == ("", "CC-BY-4.0")  # the listing's title stands
+    assert body.startswith("## Abstract\n\nHeat cuts pay.\n\n## 1 Model")
     assert "Pay is $w_{t}$." in body
     assert "$$w=a+bT$$" in body
     assert "Table 1: Means.\n\n| City | Wage" in body
     assert "Figure 1: Heat." in body
     assert body.rstrip().endswith("## Notes\n\n1.  Measured in dollars of the year 2020.")
-    for dropped in ("Ann Smith", "Abstract", "Jones 2001", "(1)", "x1.png"):
+    for dropped in ("Ann Smith", "Jones 2001", "(1)", "x1.png"):
         assert dropped not in body
 
 
-def test_parse_arxiv_keeps_thanks_out_of_the_title() -> None:
+def test_parse_arxiv_drops_the_thanks_note() -> None:
     thanks = (
         '<span class="ltx_pubnotes"><span class="ltx_pubnotes_content">'
         '<span class="ltx_pubnote ltx_role_thanks"><span class="ltx_note_name">Thanks: </span>'
@@ -183,5 +183,5 @@ def test_parse_arxiv_keeps_thanks_out_of_the_title() -> None:
     )
     assert not isinstance(parsed, str)
     title, body, _ = parsed
-    assert title == "Wages and weather"
+    assert title == ""  # the listing's title stands
     assert "Bo Lee" not in body

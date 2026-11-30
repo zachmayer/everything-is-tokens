@@ -5,22 +5,22 @@ in the month under CC BY, CC BY-SA or CC0, from structured full text (never PDF)
   PLOS ONE articles that the PLOS search API files mostly under Social sciences or Humanities; their
   discipline is the PLOS subject most of those terms fall under.
 - arXiv HTML (LaTeXML) for papers whose primary category is econ.*, listed by OAI-PMH; v1 must be
-  dated in the month and no journal reference recorded. Math becomes its TeX alttext.
+  dated in the month and no journal reference recorded. The listing gives the title.
 - Humanities and Social Sciences Communications (HSSC) pages on nature.com, listed by Crossref; the
   page's subject tags give the discipline. Accelerated Article Previews (PDF only) are skipped.
 
 Skipped: articles Europe PMC links to a preprint, non-research types (editorials, comments, book
-reviews, corrections), and articles whose statements declare generative-AI use. Kept: title,
-abstract, body sections, appendices, tables, figure captions as text, and prose footnotes as a final
-"Notes" section. Dropped: authors, references, and the funding, ethics, data and contribution
-statements.
+reviews, corrections), arXiv papers with LaTeXML errors, and articles whose statements declare
+generative-AI use. JATS and arXiv HTML are converted by blackbox_bpb.jats and blackbox_bpb.latexml;
+HSSC pages keep the same parts: title, abstract, body sections, appendices, acknowledgements, tables,
+figure captions as text, and footnotes as a final "Notes" section. Dropped: authors, references,
+and the funding, ethics, data and contribution statements.
 
 Candidates are ordered by sha1(url) and yielded under caps: 10 per discipline, 10 per journal (the
 megajournals here publish one issue per month or year, so the journal stands in for the issue), and
 2 per author. Raw downloads are cached under .cache/social/; listings are always refetched.
 """
 
-import copy
 import html
 import json
 import re
@@ -35,11 +35,12 @@ from email.utils import parsedate_to_datetime
 import click
 import lxml.etree
 import lxml.html
-import pypandoc
 
+from blackbox_bpb import jats, latexml
 from blackbox_bpb.collect import (
     Item,
     cached_get,
+    cc_license,
     check,
     classes,
     html_to_markdown,
@@ -47,6 +48,7 @@ from blackbox_bpb.collect import (
     in_month,
     month_bounds,
     month_days,
+    notes_html,
     remove,
     skip,
     text_of,
@@ -64,11 +66,6 @@ HSSC = "Humanit Soc Sci Commun"
 ARXIV_OAI = "https://oaipmh.arxiv.org/oai"
 ARXIV_SPACING = 3.0  # seconds between arXiv requests, as arXiv asks
 ARXIV_NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "a": "http://arxiv.org/OAI/arXivRaw/"}
-ARXIV_DROPPED = {
-    "ltx_authors", "ltx_dates", "ltx_bibliography", "ltx_acknowledgements", "ltx_keywords",
-    "ltx_classification", "ltx_ERROR", "ltx_page_navbar", "ltx_TOC", "ltx_note_mark", "ltx_tag_note",
-    "ltx_pubnotes",
-}  # fmt: skip
 PER_DISCIPLINE = 10
 PER_JOURNAL = 10
 PER_AUTHOR = 2
@@ -122,22 +119,6 @@ HSSC_TYPES = {"Article", "Review Article"}
 PLOS_NEUTRAL = ("/People and places/", "/Research and analysis methods/")
 PLOS_MIN_SHARE = 0.3  # share of a paper's specific PLOS terms under Social sciences or Humanities
 
-BOILERPLATE = re.compile(
-    r"(?i)^\W*(acknowledg|funding|financial|data (and code )?availab|availability|code availab|ethic"
-    r"|author(s'|\u2019s|s\u2019)? contribution|contributions|credit author|conflicts? of interest|competing"
-    r"|declaration|disclosure|generative ai|use of (generative )?ai|ai (use|statement)|publisher"
-    r"|supplementa|supporting information|references|bibliography|associated data|abbreviations"
-    r"|consent|open (science|practices)|pre-?registration|transparency|trial registration"
-    r"|materials availab|inline recommendations|author information|additional information"
-    r"|rights and permissions|about this article|change history|notes$|key ?words|jel)"
-)
-DROPPED_SEC_TYPES = {
-    "ack", "ref-list", "associated-data", "supplementary-material", "supplementary-materials",
-    "data-availability", "data-availability-statement", "COI-statement", "funding-information",
-    "author-contributions", "ethics-statement", "fn-group",
-}  # fmt: skip
-BODY_TAGS = {"sec", "app-group", "app", "p", "disp-quote", "list"}
-DROPPED_JATS = ("graphic", "inline-graphic", "media", "alt-text", "supplementary-material", "object-id")
 AI_USE = re.compile(
     r"(?i)generative ai|chatgpt|large language model|\bllms?\b|\bgpt\b|gpt-\d|claude|gemini|copilot"
     r"|deepseek|grammarly|quillbot|ai[- ]assisted|ai(-based)? tools?|artificial intelligence"
@@ -147,9 +128,6 @@ STATEMENT = re.compile(  # titles of the statements that disclose AI use
     r"|competing|conflict"
 )
 NO_AI_USE = re.compile(r"(?i)\b(was|were) not used|did not use|no (generative )?ai\b|not use any")
-MIN_NOTE_WORDS = 5
-BULLETS = {"\u2022", "\u2219", "\u2013", "-", "\u2217", "*"}  # itemize labels, dropped
-XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 HSSC_DROPPED_CLASSES = {
     "c-article-section__figure-link",
     "c-article-equation__number",
@@ -227,22 +205,6 @@ def day(text: str) -> datetime:
 
 def author_key(family: str, given: str) -> str:
     return f"{family} {given[:1]}".strip().lower()
-
-
-def cc_license(url: str) -> str:
-    """The SPDX id of a CC BY, CC BY-SA or CC0 license URL, or ""."""
-    if match := re.search(r"creativecommons\.org/licenses/(by|by-sa)/(\d\.\d)", url):
-        return f"CC-{match[1].upper()}-{match[2]}"
-    if "creativecommons.org/publicdomain/zero/1.0" in url:
-        return "CC0-1.0"
-    return ""
-
-
-def markdown(html_text: str) -> str:
-    """html_to_markdown, without the empty raw-HTML comment pandoc puts between math and a digit, and
-    without the [TABLE] placeholder it writes for a table pipe tables can't hold."""
-    text = html_to_markdown(html_text).replace("`<!-- -->`{=html}", "")
-    return re.sub(r"^\[TABLE\]\n", "", text, flags=re.MULTILINE)
 
 
 def declares_ai(statements: str) -> bool:
@@ -341,155 +303,21 @@ def plos_discipline(subjects: list[str]) -> str:
 def parse_jats(raw: bytes) -> tuple[str, str, str] | str:
     """(title, Markdown body, license) of a JATS article, or why it is skipped."""
     article = lxml.etree.fromstring(raw)
-    meta = article.find("front/article-meta")
-    if meta is None:
-        return "no article-meta"
-    license_ = jats_license(meta)
-    if not license_:
+    license_ = jats.license_of(article)
+    if license_ is None:
         return "no CC BY, CC BY-SA or CC0 license in the XML"
-    title = meta.find("title-group/article-title")
     sections = [s for part in ("body", "back") if (p := article.find(part)) is not None for s in p]
     statements = [text_of(s) for s in sections if STATEMENT.search(sec_title(s))] + [
         text_of(a) for a in article.iter("ack")
     ]
     if declares_ai(" ".join(statements)):
         return "declares generative-AI use"
-    out = lxml.etree.Element("article")
-    body = lxml.etree.SubElement(out, "body")
-    for abstract in meta.findall("abstract"):
-        if abstract.get("abstract-type") is None:
-            body.extend(abstract_blocks(abstract))
-    body.extend(copy.deepcopy(s) for s in sections if s.tag in BODY_TAGS and not is_boilerplate(s))
-    if (notes := jats_notes(article)) is not None:
-        body.append(notes)
-    clean_jats(out)
-    converted = pypandoc.convert_text(
-        lxml.etree.tostring(out, encoding="unicode"),
-        "html",
-        format="jats",
-        extra_args=["--math-method=mathml", "--shift-heading-level-by=1", "--quiet"],
-    )
-    return (text_of(title) if title is not None else ""), markdown(converted), license_
-
-
-def jats_license(meta: Element) -> str:
-    for element in meta.iterfind(".//permissions//*"):
-        for value in (element.get(XLINK_HREF, ""), element.text or ""):
-            if license_ := cc_license(value):
-                return license_
-    return ""
-
-
-def is_boilerplate(section: Element) -> bool:
-    if section.tag == "ack" or section.get("sec-type") in DROPPED_SEC_TYPES:
-        return True
-    return section.tag == "sec" and bool(BOILERPLATE.match(sec_title(section)))
+    return jats.title_of(article), jats.markdown(article), license_
 
 
 def sec_title(section: Element) -> str:
     title = section.find("title")
     return text_of(title) if title is not None else ""
-
-
-def abstract_blocks(abstract: Element) -> list[Element]:
-    """The abstract's paragraphs; a structured abstract's headings run into its paragraphs in bold."""
-    blocks = []
-    for child in abstract:
-        if child.tag == "sec" and is_boilerplate(child):
-            continue
-        if child.tag == "sec":
-            paragraphs = [copy.deepcopy(p) for p in child.findall("p")]
-            heading = child.find("title")
-            if heading is not None and paragraphs:
-                bold = lxml.etree.Element("bold")
-                bold.text = text_of(heading).rstrip(":. ") + "."
-                bold.tail = " " + (paragraphs[0].text or "")
-                paragraphs[0].text = None
-                paragraphs[0].insert(0, bold)
-            blocks += paragraphs
-        elif child.tag in {"p", "list", "disp-quote"}:
-            blocks.append(copy.deepcopy(child))
-    return [b for b in blocks if not re.match(r"(?i)(key ?words|jel)\b", text_of(b))]
-
-
-def jats_notes(article: Element) -> Element | None:
-    """A "Notes" section of the numbered footnotes outside tables, or None if none is prose."""
-    outside = {"table-wrap", "table-wrap-foot", "author-notes"}
-    notes = [
-        fn
-        for fn in article.iter("fn")
-        if fn.find("label") is not None
-        and not any(a.tag in outside for a in fn.iterancestors())
-        and prose_note(fn)
-    ]
-    if not notes:
-        return None
-    section = lxml.etree.Element("sec")
-    lxml.etree.SubElement(section, "title").text = "Notes"
-    listing = lxml.etree.SubElement(section, "list", {"list-type": "order"})
-    for fn in notes:
-        lxml.etree.SubElement(listing, "list-item").extend(copy.deepcopy(p) for p in fn.findall("p"))
-    return section
-
-
-def clean_jats(tree: Element) -> None:
-    """Drop graphics, footnote markers and equation labels; figures and tables become their caption
-    as a paragraph, then the table and its footnotes."""
-    for element in list(tree.iter(*DROPPED_JATS)):
-        remove(element)
-    for xref in list(tree.iter("xref")):
-        if xref.get("ref-type") == "fn":
-            remove(xref)
-    for sup in list(tree.iter("sup")):
-        if len(sup) == 0 and not (sup.text or "").strip():
-            remove(sup)
-    for label in [label for formula in tree.iter("disp-formula") for label in formula.findall("label")]:
-        remove(label)
-    for wrapper in list(tree.iter("fig", "table-wrap")):
-        flatten(wrapper)
-
-
-def flatten(wrapper: Element) -> None:
-    """Replace a fig or table-wrap by its caption paragraph, its table and the table's footnotes."""
-    blocks = [caption_paragraph(wrapper)]
-    for table in wrapper.iter("table"):
-        bare = lxml.etree.Element("table-wrap")  # pandoc reads a table only inside a table-wrap
-        bare.append(copy.deepcopy(table))
-        blocks.append(bare)
-    blocks += [copy.deepcopy(p) for foot in wrapper.iter("table-wrap-foot") for p in foot.iter("p")]
-    if wrapper.tail and wrapper.tail.strip():
-        tail = lxml.etree.Element("p")
-        tail.text = wrapper.tail
-        blocks.append(tail)
-    parent = wrapper.getparent()
-    if parent is None:
-        return
-    index = parent.index(wrapper)
-    parent.remove(wrapper)
-    for offset, block in enumerate(b for b in blocks if b is not None):
-        block.tail = None
-        parent.insert(index + offset, block)
-
-
-def caption_paragraph(wrapper: Element) -> Element | None:
-    """The label and caption as one paragraph, inline markup kept."""
-    label = (wrapper.findtext("label") or "").strip()
-    caption = wrapper.find("caption")
-    blocks = list(caption) if caption is not None else []
-    if not label and not blocks:
-        return None
-    paragraph = lxml.etree.Element("p")
-    paragraph.text = label
-    for block in blocks:
-        span = copy.deepcopy(block)
-        span.tag = "styled-content"
-        span.tail = None
-        if len(paragraph):
-            paragraph[-1].tail = " "
-        elif paragraph.text:
-            paragraph.text += ". " if not paragraph.text.endswith((".", ":")) else " "
-        paragraph.append(span)
-    return paragraph
 
 
 # Humanities and Social Sciences Communications
@@ -551,21 +379,21 @@ def parse_hssc(raw: bytes) -> tuple[tuple[str, str, str] | str, str]:
     statements = " ".join(text_of(s) for s in sections if STATEMENT.search(s.get("data-title", "")))
     if declares_ai(statements):
         return "declares generative-AI use", discipline
-    parts = []
+    parts: list[str] = []
+    notes: list[str] = []
     for section in sections:
         title = section.get("data-title", "")
         content = next(
             (d for d in section.iter("div") if d.get("class") == "c-article-section__content"), None
         )
-        if content is None or (BOILERPLATE.match(title) and title != "Notes"):
+        if content is None or (jats.DECLARATION_TITLES.fullmatch(title.rstrip(" .:")) and title != "Notes"):
             continue
         clean_hssc(content)
-        if title == "Notes":
-            parts.append(notes_html([inner_html(li) for li in content.iter("li") if prose_note(li)]))
+        if title == "Notes":  # last, as the other sources' notes are
+            notes = [inner_html(li) for li in content.iter("li") if text_of(li)]
         else:
-            heading = "" if title == "Abstract" else f"<h2>{html.escape(title)}</h2>"
-            parts.append(heading + inner_html(content))
-    body = markdown("<div>" + "".join(parts) + "</div>")
+            parts.append(f"<h2>{html.escape(title)}</h2>" + inner_html(content))
+    body = html_to_markdown("<div>" + "".join(parts) + notes_html(notes) + "</div>")
     return (meta(page, "dc.title"), body, license_), discipline
 
 
@@ -660,121 +488,14 @@ def arxiv_records(root: Element, month: str) -> list[Candidate]:
     return candidates
 
 
-def replace_with(
-    element: Element, tag: str, text: str, after: tuple[Element, ...] | list[Element] = ()
-) -> None:
-    """Replace element by a new tag holding only text, then the elements after, keeping element's tail."""
-    parent = element.getparent()
-    if parent is None:
-        return
-    new = lxml.html.Element(tag)
-    new.text = text
-    index = parent.index(element)
-    blocks = [new, *after]
-    for block in after:
-        block.tail = None
-    blocks[-1].tail = element.tail
-    parent.remove(element)
-    for offset, block in enumerate(blocks):
-        parent.insert(index + offset, block)
-
-
-def promote_header(table: Element) -> None:
-    """Put a LaTeXML table's first row in a thead with th cells, so pandoc keeps it as the header."""
-    if table.find("thead") is not None:
-        return
-    rows = [row for part in [table, *table.findall("tbody")] for row in part if row.tag == "tr"]
-    while rows and not text_of(rows[0]):  # a rule drawn as an empty row
-        rows.pop(0)
-    if not rows:
-        return
-    for child in list(table):
-        if child.tag in {"tr", "tbody"}:
-            table.remove(child)
-    head = lxml.html.Element("thead")
-    body = lxml.html.Element("tbody")
-    for cell in rows[0]:
-        cell.tag = "th"
-    head.append(rows[0])
-    body.extend(rows[1:])
-    table.append(head)
-    table.append(body)
-
-
 def parse_arxiv(raw: bytes, license_: str) -> tuple[str, str, str] | str:
-    """(title, Markdown body, license) of a LaTeXML arXiv page, or why it is skipped."""
+    """("", Markdown body, license) of a LaTeXML arXiv page, or why it is skipped. The title is left
+    to the listing's, whose TeX reads better than the page's rendered heading."""
     page = lxml.html.document_fromstring(raw.decode("utf-8"))
-    article = next((e for e in page.iter("article") if "ltx_document" in classes(e)), None)
-    if article is None:
-        return "no LaTeXML article"
-    acknowledgements = [text_of(e) for e in article.iter() if "ltx_acknowledgements" in classes(e)]
+    acknowledgements = [text_of(e) for e in page.iter() if "ltx_acknowledgements" in classes(e)]
     if declares_ai(" ".join(acknowledgements)):
         return "declares generative-AI use"
-    heading = next((e for e in article.iter("h1") if "ltx_title_document" in classes(e)), None)
-    dropped = [e for e in article.iter() if classes(e) & ARXIV_DROPPED or e is heading]
-    dropped += [e for e in article.iter("h6") if "ltx_title_abstract" in classes(e)]
-    dropped += [
-        p for p in article if "ltx_para" in classes(p) and re.match(r"(?i)\s*(jel|key ?words)", text_of(p))
-    ]
-    for element in dropped:
-        remove(element)
-    # Read after the drops, which take a \thanks note (ltx_pubnotes) out of the heading too.
-    title = text_of(heading) if heading is not None else ""
-    notes = arxiv_notes(article)
-    rewrite_latexml(article)
-    body = markdown(lxml.html.tostring(article, encoding="unicode") + notes)
-    return title, body, license_
-
-
-def rewrite_latexml(article: Element) -> None:
-    """Math as TeX, equation arrays as display math, nested tables as text, enumeration labels inline,
-    figures as their caption, and no ids (pandoc would keep them as attributes)."""
-    for table in [e for e in article.iter("table") if classes(e) & {"ltx_equation", "ltx_equationgroup"}]:
-        replace_with(table, "p", " ".join(f"$${tex}$$" for tex in map(math_tex, table.iter("math")) if tex))
-    for math in list(article.iter("math")):
-        tex = math_tex(math)
-        delimiter = "$$" if math.get("display") == "block" else "$"
-        replace_with(math, "span", f"{delimiter}{tex}{delimiter}" if tex else "")
-    tabulars = [t for t in article.iter("table") if "ltx_tabular" in classes(t)]
-    for table in tabulars:
-        if any(a.tag in {"td", "th"} for a in table.iterancestors()):
-            replace_with(table, "span", text_of(table))
-    for table in [t for t in tabulars if t.getparent() is not None]:
-        promote_header(table)
-    for tag in [e for e in article.iter("span") if "ltx_tag_item" in classes(e)]:
-        label = text_of(tag)
-        item = next(tag.iterancestors("li"), None)
-        paragraph = next(item.iter("p"), None) if item is not None else None
-        if paragraph is not None and label not in BULLETS:
-            paragraph.text = f"{label} {paragraph.text or ''}"
-        remove(tag)
-    for figure in list(article.iter("figure")):
-        caption = next(figure.iter("figcaption"), None)
-        tables = [t for t in figure.iter("table") if "ltx_tabular" in classes(t)]
-        replace_with(figure, "p", text_of(caption) if caption is not None else "", tables)
-    for element in article.iter():
-        element.attrib.pop("id", None)
-
-
-def math_tex(math: Element) -> str:
-    return re.sub(r"^\\displaystyle\s*", "", (math.get("alttext") or "").strip())
-
-
-def arxiv_notes(article: Element) -> str:
-    """Take the footnotes out of the text; return the prose ones as a "Notes" section in HTML."""
-    notes = []
-    for note in [e for e in article.iter() if {"ltx_note", "ltx_role_footnote"} <= classes(e)]:
-        content = next((e for e in note.iter() if "ltx_note_content" in classes(e)), None)
-        if content is not None and prose_note(content):
-            notes.append(lxml.html.tostring(content, encoding="unicode", with_tail=False))
-        remove(note)
-    return notes_html(notes)
-
-
-def prose_note(note: Element) -> bool:
-    return len(text_of(note).split()) > MIN_NOTE_WORDS
-
-
-def notes_html(notes: list[str]) -> str:
-    """A "Notes" section of the numbered notes, as HTML; nothing without notes."""
-    return "<h2>Notes</h2><ol>" + "".join(f"<li>{note}</li>" for note in notes) + "</ol>" if notes else ""
+    body, errors = latexml.clean(raw)
+    if errors > latexml.MAX_ERRORS:
+        return f"LaTeXML errors: {errors}"
+    return "", body, license_

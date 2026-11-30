@@ -5,9 +5,10 @@ Two domains: math (primary category math.* or stat.*) and science (physics archi
 cond-mat, quant-ph, eess, q-bio, cs). collect() yields up to `limit` documents per domain,
 alternating domains, and yields only items that pass check().
 
-Metadata and licenses come from OAI-PMH, exact v1 timestamps from the export API, full text from
-arxiv.org/html/<id>v1. Skipped: papers without HTML or with LaTeXML errors, papers that disclose AI
-help, and bodies still showing an author's full name or an email address after cleaning.
+Metadata, titles and licenses come from OAI-PMH, exact v1 timestamps from the export API, full text
+from arxiv.org/html/<id>v1, converted by blackbox_bpb.latexml. Skipped: papers without HTML or with
+LaTeXML errors, papers that disclose AI help, and bodies still showing an author's full name or an
+email address after cleaning.
 Raw downloads are cached under .cache/arxiv/; requests are spaced 3 s apart.
 """
 
@@ -23,16 +24,15 @@ import click
 import lxml.etree
 import lxml.html
 
+from blackbox_bpb import latexml
 from blackbox_bpb.collect import (
     Item,
     cached_get,
+    cc_license,
     check,
-    classes,
-    html_to_markdown,
     in_month,
     month_bounds,
     month_days,
-    remove,
     skip,
     url_hash,
 )
@@ -42,29 +42,15 @@ DOMAINS = ("math", "science")
 OAI = "https://oaipmh.arxiv.org/oai"
 API = "https://export.arxiv.org/api/query"
 SETS = ("math", "stat", "physics", "cs", "q-bio", "eess")
-LICENSES = {
-    "http://creativecommons.org/licenses/by/4.0/": "CC-BY-4.0",
-    "http://creativecommons.org/licenses/by-sa/4.0/": "CC-BY-SA-4.0",
-    "http://creativecommons.org/publicdomain/zero/1.0/": "CC0-1.0",
-}
 SCIENCE_ARCHIVES = (
     "physics", "astro-ph", "cond-mat", "quant-ph", "gr-qc", "hep-ex", "hep-lat", "hep-ph", "hep-th",
     "math-ph", "nlin", "nucl-ex", "nucl-th", "eess", "q-bio", "cs",
 )  # fmt: skip
 ML_CATEGORIES = {"cs.AI", "cs.CL", "cs.LG"}
 PER_AUTHOR = 2
-FRONT_MATTER_CHARS = 300  # loose paragraphs shorter than this outside the sections are dropped
-MAX_ERRORS = 5  # LaTeXML error marks a paper may have before its HTML counts as broken
 SPACING = 3.0  # seconds between requests to arXiv
 OAI_NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "a": "http://arxiv.org/OAI/arXiv/"}
 ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
-DROP = {
-    "ltx_authors", "ltx_dates", "ltx_bibliography", "ltx_title_document", "ltx_title_abstract",
-    "ltx_note", "ltx_note_mark", "ltx_pubnotes", "ltx_rdf", "ltx_classification", "ltx_keywords",
-    "ltx_page_logo", "ltx_nodisplay", "ltx_ERROR",
-}  # fmt: skip
-PLACEHOLDER = re.compile(r"QZXMATH(\d{6})XZQ")
-CHECKLIST = re.compile(r"checklist", re.IGNORECASE)  # NeurIPS-style templated checklists
 AI_TOOL = re.compile(
     r"ChatGPT|GPT-\d|(?<!\w)(?<!Jean-)Claude\b(?! Shannon)|Anthropic|Gemini (?:\d|Pro|Flash|Ultra)"
     r"|Copilot|DeepSeek|(?i:generative AI|GAI tools?|AI[- ]assist\w*|LLM assistants?)"
@@ -125,8 +111,8 @@ def parse_records(xml: bytes, month: str) -> tuple[list[Paper], str | None]:
     papers = []
     for meta in root.iterfind(".//oai:metadata/a:arXiv", OAI_NS):
         paper_id = meta.findtext("a:id", "", OAI_NS)
-        license_ = LICENSES.get(meta.findtext("a:license", "", OAI_NS).strip())
-        if not paper_id.startswith(prefix) or license_ is None:
+        license_ = cc_license(meta.findtext("a:license", "", OAI_NS))
+        if not paper_id.startswith(prefix) or not license_:
             continue
         if meta.findtext("a:journal-ref", "", OAI_NS).strip():  # published before: older text
             continue
@@ -171,80 +157,6 @@ def first_published(ids: list[str]) -> dict[str, datetime]:
     return parse_published(cached_get(f"{API}?{query}", "arxiv", spacing=SPACING))
 
 
-def _with_class(tree: lxml.etree._Element, names: set[str]) -> list[lxml.etree._Element]:
-    return [element for element in tree.iter() if classes(element) & names]
-
-
-def _tex(math: lxml.etree._Element) -> str:
-    """The alttext, whitespace collapsed, nested $x$ (as in \\text{for $x$}) as \\(x\\) so it can't
-    end the outer $...$; in a tabular, bars as \\vert so pipe tables survive."""
-    tex = " ".join(math.get("alttext", "").split())
-    tex = re.sub(r"(?<!\\)\$(.*?)(?<!\\)\$", r"\\(\1\\)", tex)
-    if any("ltx_eqn_table" not in classes(table) for table in math.iterancestors("table")):
-        return tex.replace("\\|", "\\Vert ").replace("|", "\\vert ")
-    return tex
-
-
-def _equation_row(row: lxml.etree._Element) -> str:
-    """One displayed equation row's LaTeX, without its equation number."""
-    parts = []
-    for cell in row.iterfind("td"):
-        if "ltx_eqn_eqno" in classes(cell):
-            continue
-        maths = list(cell.iter("math"))
-        if maths:
-            parts.extend(_tex(math) for math in maths)
-        elif text := " ".join(lxml.etree.tostring(cell, method="text", encoding="unicode").split()):
-            parts.append(f"\\text{{{text}}}")
-    return " ".join(part for part in parts if part)
-
-
-def _hold_math(article: lxml.etree._Element) -> list[str]:
-    """Replace equation tables and math with placeholders; return the LaTeX they stand for."""
-    held: list[str] = []
-
-    def hold(tex: str) -> str:
-        held.append(tex)
-        return f"QZXMATH{len(held) - 1:06d}XZQ"
-
-    for table in _with_class(article, {"ltx_equation", "ltx_equationgroup"}):
-        parent = table.getparent()
-        if table.tag != "table" or parent is None:
-            continue
-        div = lxml.etree.Element("div")
-        for row in table.iter("tr"):
-            if tex := _equation_row(row):
-                lxml.etree.SubElement(div, "p").text = hold(f"$${tex}$$")
-        div.tail = table.tail
-        parent.replace(table, div)
-    for math in list(article.iter("math")):
-        tex = _tex(math)
-        delimiter = "$$" if math.get("display") == "block" else "$"
-        remove(math, hold(f"{delimiter}{tex}{delimiter}") if tex else "")
-    return held
-
-
-def _promote_header(table: lxml.etree._Element) -> None:
-    """Make a tabular's first row its header, so the pipe table has no empty header row."""
-    rows = table.findall("tr") + table.findall("tbody/tr")
-    if table.find("thead") is not None or not rows:
-        return
-    head = lxml.etree.Element("thead")
-    table.insert(0, head)
-    head.append(rows[0])
-    for cell in rows[0].iterfind("td"):
-        cell.tag = "th"
-
-
-def _compact_row(line: str) -> str:
-    """A pipe-table line without pandoc's alignment padding."""
-    if not (line.startswith("|") and line.endswith("|")):
-        return line
-    if re.fullmatch(r"[|:\- ]+", line):
-        return re.sub(r"-{3,}", "---", line.replace(" ", ""))
-    return re.sub(r"\s*\|\s*", " | ", line).strip()  # \s also takes the no-break spaces in the padding
-
-
 def ai_disclosure(body: str) -> bool:
     """Whether the paper says an AI assistant helped make it: an AI-use heading, or a sentence
     naming an assistant, a use and something of the paper's (its text, proofs, authors)."""
@@ -254,91 +166,6 @@ def ai_disclosure(body: str) -> bool:
         AI_TOOL.search(sentence) and AI_VERB.search(sentence) and AI_OBJECT.search(sentence)
         for sentence in re.split(r"(?<=[.!?])\s+", body)
     )
-
-
-def _hollow_sections(article: lxml.etree._Element) -> list[lxml.etree._Element]:
-    """Sections that are only a heading, or titled as checklists (venue templates, not the
-    authors' prose)."""
-    hollow = []
-    for section in article.iter("section"):
-        heading = next(iter(section), None)
-        if heading is None or not re.fullmatch(r"h[1-6]", str(heading.tag)):
-            continue
-        rest = "".join(_text(child) for child in list(section)[1:]) + (heading.tail or "").strip()
-        if CHECKLIST.search(_text(heading)) or not rest:
-            hollow.append(section)
-    return hollow
-
-
-def _list_tags(article: lxml.etree._Element) -> list[lxml.etree._Element]:
-    """Item label elements, to drop. Bullets and the "1." numbers of plain numbered lists go, as
-    Markdown writes its own; a list labelled otherwise, like (a) or (i), becomes a bullet list with
-    each label moved to the start of its item's first paragraph."""
-    labels = []
-    for items in list(article.iter("ul", "ol")):
-        tagged = [
-            (item, tags[0]) for item in items.iterfind("li") if (tags := _with_class(item, {"ltx_tag_item"}))
-        ]
-        labels.extend(tag for _, tag in tagged)
-        texts = {item: _text(tag) for item, tag in tagged}
-        if items.tag != "ol" or all(re.fullmatch(r"\d+\.", text) for text in texts.values()):
-            continue
-        items.tag = "ul"
-        for item, text in texts.items():
-            paragraphs = _with_class(item, {"ltx_p"})[:1]
-            if paragraphs:
-                paragraphs[0].text = f"{text} {paragraphs[0].text or ''}"
-    return labels
-
-
-def _text(element: lxml.etree._Element) -> str:
-    return " ".join(lxml.etree.tostring(element, method="text", encoding="unicode").split())
-
-
-def _loose_ends(article: lxml.etree._Element) -> list[lxml.etree._Element]:
-    """Short loose paragraphs before the first, or after the last, section or long paragraph:
-    affiliations, addresses, emails and contribution notes from macros LaTeXML doesn't know."""
-    loose = []
-    if article.find("section") is None:
-        return loose
-    for children in (list(article), list(reversed(article))):
-        for child in children:
-            if child.tag == "section":
-                break
-            if "ltx_para" not in classes(child):
-                continue
-            if (
-                len(lxml.etree.tostring(child, method="text", encoding="unicode").strip())
-                >= FRONT_MATTER_CHARS
-            ):
-                break
-            loose.append(child)
-    return loose
-
-
-def clean(html: bytes) -> tuple[str, int]:
-    """The article's Markdown body and its count of LaTeXML error marks. Math reaches pandoc as
-    placeholders and comes back as its LaTeX alttext, so pandoc neither converts nor escapes it."""
-    tree = lxml.html.fromstring(html)
-    articles = [element for element in tree.iter("article") if "ltx_document" in classes(element)]
-    if not articles:
-        return "", 0
-    article = articles[0]
-    errors = len(_with_class(article, {"ltx_ERROR"}))
-    chrome = _with_class(article, DROP) + list(article.iter("object", "img", "svg", "button"))
-    for element in _list_tags(article) + _loose_ends(article) + _hollow_sections(article) + chrome:
-        remove(element)
-    held = _hold_math(article)
-    for table in list(article.iter("table")):
-        _promote_header(table)
-    for caption in article.iter("figcaption"):
-        caption.tag = "p"
-    lxml.etree.strip_tags(article, "figure")
-    for element in article.iter():
-        element.attrib.pop("id", None)  # LaTeXML ids would come out as {#id} attributes and ::: divs
-    markdown = html_to_markdown(lxml.html.tostring(article, encoding="unicode"))
-    markdown = "\n".join(_compact_row(line) for line in markdown.split("\n"))
-    return PLACEHOLDER.sub(lambda match: held[int(match[1])], markdown), errors
 
 
 def select(papers: list[Paper], domain: str) -> list[Paper]:
@@ -364,7 +191,7 @@ def _full(paper: Paper, domain: str, limit: int, taken: Counter[str]) -> str | N
 
 def _body_problem(paper: Paper, body: str, errors: int) -> str | None:
     """Why a cleaned body can't be used, or None."""
-    if errors > MAX_ERRORS:
+    if errors > latexml.MAX_ERRORS:
         return f"LaTeXML errors: {errors}"
     if any(" " in author and author in body for author in paper.authors):
         return "author name in body"
@@ -383,7 +210,7 @@ def _document(paper: Paper, domain: str, month: str, published: dict[str, dateti
     html = cached_get(f"https://arxiv.org/html/{paper.id}v1", "arxiv", spacing=SPACING, missing_ok=True)
     if not html:
         return "no HTML"
-    body, errors = clean(html)
+    body, errors = latexml.clean(html)
     if (problem := _body_problem(paper, body, errors)) is not None:
         return problem
     item = Item(domain, "arxiv", paper.url, when, paper.license, paper.title, body)
