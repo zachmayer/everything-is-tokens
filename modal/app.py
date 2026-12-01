@@ -23,6 +23,10 @@ image = (
 weights = modal.Volume.from_name("hf-cache", create_if_missing=True)
 app = modal.App("everything-is-tokens", image=image)
 HF_HOME = "/root/.cache/huggingface"  # where the engine's Hugging Face downloads go
+# GPU containers read the weights but can't change them: a model that runs its own code
+# (trust_remote_code) gets no write access to a Volume other projects may share. Hugging Face stays
+# offline there and writes the model's code to the container's own disk.
+GPU_ENV: dict[str, str | None] = {"HF_HUB_OFFLINE": "1", "HF_MODULES_CACHE": "/root/hf_modules"}
 
 with image.imports():
     from everything_is_tokens.score import engine
@@ -36,13 +40,13 @@ def download(spec: ModelSpec) -> float:
     return seconds
 
 
-@app.function(timeout=4 * 3600, volumes={HF_HOME: weights})
+@app.function(timeout=4 * 3600, volumes={HF_HOME: weights.read_only()}, env=GPU_ENV)
 def score_texts(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
     """engine.score on a GPU (the model's own, set per call)."""
     yield from engine.score(spec, texts)
 
 
-@app.function(timeout=3600, volumes={HF_HOME: weights})
+@app.function(timeout=3600, volumes={HF_HOME: weights.read_only()}, env=GPU_ENV)
 def calibrate_on_gpu(spec: ModelSpec, text: str) -> list[Candidate]:
     return engine.calibrate(spec, text)
 

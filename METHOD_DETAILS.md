@@ -4,9 +4,9 @@ How the documents are gathered and the models scored. [inputs/](inputs/README.md
 
 ## Documents
 
-Up to 50 full-length documents per domain, first published in the month and openly licensed where possible. November 2026 has 619: 41 code, 41 social, 45 math, 46 specs, and 49–50 in each other domain. Collection runs once the month is over, in two steps:
+Up to 50 full-length documents per domain, first published in the month and openly licensed where possible. November 2026 has 617: 41 code, 41 social, 45 math, 46 specs, 48 law, and 49–50 in each other domain. Collection runs once the month is over, in two steps:
 
-1. `et find --month YYYY-MM` runs every module in `src/everything_is_tokens/collect/sources/` and writes each one's chosen documents, as URLs, to `inputs/urls/<source>.txt`. Each module says what it keeps and skips: translations, reposts, revisions of older text, and disclosed AI writing, among others. The AI screens look for an AI assistant named as used, in a declaration, the acknowledgements or the text; wording they don't know gets through, and news has no such screen. A code file or proposal whose commits begin before the month counts as an earlier draft and is skipped.
+1. `et find --month YYYY-MM` runs every module in `src/everything_is_tokens/collect/sources/` and writes each one's chosen documents, as URLs, to `inputs/urls/<source>.txt`. Each module says what it keeps and skips: translations, reposts, revisions of older text, and disclosed AI writing, among others. Papers, code and specs are screened for an AI assistant named as used, in a declaration, a commit, the acknowledgements or the text, and Wikipedia articles tagged as AI-generated are skipped; wording the screens don't know gets through, and news, fiction, law, finance and dialogue have no AI screen. A code file or proposal whose commits begin before the month counts as an earlier draft and is skipped, as is a Federal Register summary of an FCC document released in an earlier month.
 2. `et collect --month YYYY-MM` fetches every listed URL and writes it to `inputs/documents/`. Adding a URL to a list adds that document.
 
 Collection needs a logged-in GitHub CLI (`gh auth login`, for the code and specs sources) and Poppler's `pdftotext` on your `PATH` (for court opinions). Listings and pages keep changing, so the committed `inputs/documents/` is the reproducible input, not a later rerun. First published after a model's weights were committed means the document is new; a passage in it can still be older, as a quotation, a reused paragraph or a preprint the collectors didn't catch.
@@ -40,17 +40,18 @@ Papers (arXiv's LaTeXML HTML through `collect/latexml.py`, Europe PMC and PMC JA
 
 They drop the title block (authors, affiliations, `\thanks` and highlights notes, keywords, and on arXiv short loose paragraphs before the first section or after the last), reference lists, the journal's declarations (funding, competing interests, author contributions, data availability, ethics statements, publisher's notes; arXiv papers keep any the authors typeset as sections), author biographies, images and supplementary files. An arXiv paper's title comes from its listing, with its TeX.
 
-The November 2026 documents predate these cleaners: their arXiv papers lack footnotes, their Europe PMC papers lack acknowledgements, and only the biomed papers carry the `## Abstract` heading. December's collection uses the cleaners as described.
+The November 2026 documents predate these cleaners: their arXiv papers lack footnotes, their Europe PMC papers lack acknowledgements, only the biomed papers carry the `## Abstract` heading, and a table with merged cells can show values shifted under the wrong header. December's collection uses the cleaners as described.
 
 ## Models
 
 - **One GPU each:** every model fits one H100 or H200 in bfloat16; the largest, kimi-linear-48b-a3b-base, has 96 GB of weights, so it takes an H200. `base` in `inputs/models.toml` marks pretrained checkpoints. A chat-tuned model is included only when it has no base checkpoint, and the results mark it "(chat)".
 - **Fresh enough:** a model scores a month's documents only if its weight files were committed to Hugging Face before the month began. `et calibrate` records that date in `inputs/calibrations/`. Scoring and `et report` refuse a model committed later, and an `inputs/documents/` that mixes months.
+- **Model code:** kimi-linear-48b-a3b-base and ling-3.0-tiny-base run Python from their Hugging Face repos (`trust_remote_code`), at the pinned commit. On Modal, GPU containers can read the weights Volume but not change it.
 - **Downloads** run before any GPU starts (on Modal, on CPU-only containers into a Volume that keeps the weights between runs). Every file is checked against the pinned revision first.
 
 ## Scoring
 
-The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same on your GPU (`et score`) and on Modal (`modal/app.py`).
+The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same on Modal (`modal/app.py`) and on your GPU, where `et score`, `et check` and `et calibrate` need the pinned GPU packages, as in `make one`: `uv run --locked --with-requirements src/everything_is_tokens/score/requirements.txt et score`.
 
 - **Teacher forcing:** vLLM gives each token's log-probability given the real text before it (`prompt_logprobs`), in bfloat16 for every model, with prefix caching off. Marin's float32 weights are rounded; gpt-oss-120b keeps its 4-bit MXFP4 expert weights. One document per call, so a score never depends on its batch.
 - **What's scored:** everything from the `# Title` line on, starting with the `#`. Every document has one: reading a document without it is an error. The front matter above it isn't scored.
@@ -74,4 +75,4 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 
 ## Cost
 
-Cost per 1,000 documents: the GPU time to load each model once and score every document, at Modal list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`), scaled to 1,000 documents. Container startup isn't counted. The timings are the ones saved with each score: run `et score` on your own GPU and the report prices your GPU's seconds at the model's Modal rate. This is the cost of this harness, which scores one document at a time without CUDA graphs; a server batching documents would cost less, by an amount not measured here. A model's first download is extra but costs no GPU time.
+Cost per 1,000 documents: the GPU time to load the model once and score 1,000 documents at its mean time per document that month, at Modal list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`). Container startup isn't counted. The timings are the ones saved with each score: run `et score` on your own GPU and the report prices your GPU's seconds at the model's Modal rate. This is the cost of this harness, which scores one document at a time without CUDA graphs; a server batching documents would cost less, by an amount not measured here. A model's first download is extra but costs no GPU time.

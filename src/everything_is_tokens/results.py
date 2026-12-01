@@ -89,7 +89,8 @@ def pooled(pairs: pd.DataFrame, by: str | list[str]) -> pd.Series:
 
 def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
     """One row per model, best first: its score, mean cross-entropy, documents, GPU seconds and cost.
-    A model's load time is the median over its loads (one per run), counted once."""
+    A model's load time is the median over its loads (one per run). usd is the month's run: one load
+    and every document. usd_per_1000 is one load and 1,000 documents at the month's mean time each."""
     by_model = pairs.groupby("model")
     table = pd.DataFrame(
         {
@@ -102,7 +103,8 @@ def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
     )
     usd_per_hour = pd.Series({model.name: gpu_usd_per_hour(model.gpu) for model in models})
     table["usd"] = (table["load_seconds"] + table["scoring_seconds"]) * usd_per_hour / 3600
-    table["usd_per_document"] = table["usd"] / table["documents"]
+    per_1000 = table["load_seconds"] + 1000 * table["scoring_seconds"] / table["documents"]
+    table["usd_per_1000"] = per_1000 * usd_per_hour / 3600
     return table.sort_values("score", ascending=False)
 
 
@@ -121,7 +123,7 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
             "Rank": range(1, len(table) + 1),
             "Model": [labels[name] for name in table.index],
             "Score": table["score"].map("{:.3f}".format).to_numpy(),
-            "Cost per 1,000 documents": (1000 * table["usd_per_document"]).map("${:.2f}".format).to_numpy(),
+            "Cost per 1,000 documents": table["usd_per_1000"].map("${:.2f}".format).to_numpy(),
         }
     )
     return shown.to_markdown(index=False, colalign=("right", "left", "right", "right"), disable_numparse=True)
@@ -152,10 +154,9 @@ def tied(ranks: list[int]) -> str:
         return ""
     pairs = [f"{rank}\u2013{rank + 1}" for rank in ranks]
     listed = pairs[0] if len(pairs) == 1 else ", ".join(pairs[:-1]) + f" and {pairs[-1]}"
-    ties = "a statistical tie" if len(pairs) == 1 else "statistical ties"
     return (
-        f"\n\nRanks {listed} are {ties}: resampling the documents 10,000 times, the 95% interval of each"
-        " pair's score difference includes zero."
+        f"\n\nFor ranks {listed}, the 95% interval of the score difference includes zero (a bootstrap over"
+        " the documents, 10,000 resamples), so those neighbors may be in either order."
     )
 
 

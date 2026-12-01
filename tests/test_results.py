@@ -57,9 +57,7 @@ def test_the_pooled_score_divides_mean_losses_not_averages_ratios() -> None:
 
 
 def test_the_ranking_is_a_markdown_table_best_first() -> None:
-    table = pd.DataFrame(
-        {"score": [0.87, 0.85], "usd_per_document": [0.00237, 0.0009]}, index=["big", "small"]
-    )
+    table = pd.DataFrame({"score": [0.87, 0.85], "usd_per_1000": [2.37, 0.9]}, index=["big", "small"])
     lines = results.ranking(table, {"big": "big", "small": "small (chat)"}).splitlines()
     assert [cell.strip() for cell in lines[0].strip("|").split("|")] == [
         "Rank",
@@ -90,5 +88,5 @@ def test_replace_table_needs_the_markers() -> None:
 
 def test_tied_names_each_pair_of_neighbors() -> None:
     assert results.tied([]) == ""
-    assert "Ranks 5\u20136 are a statistical tie" in results.tied([5])
-    assert "Ranks 5\u20136, 8\u20139 and 9\u201310 are statistical ties" in results.tied([5, 8, 9])
+    assert "For ranks 5\u20136, the 95% interval" in results.tied([5])
+    assert "For ranks 5\u20136, 8\u20139 and 9\u201310, the 95% interval" in results.tied([5, 8, 9])

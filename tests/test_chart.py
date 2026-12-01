@@ -31,7 +31,7 @@ def test_the_frontier_is_exactly_the_undominated_points(points: dict[str, tuple[
 
 def test_the_chart_is_the_same_svg_every_time(tmp_path: Path) -> None:
     rows = pd.DataFrame(
-        {"usd_per_document": [0.0005, 0.0015, 0.0016], "score": [0.80, 0.85, 0.82]},
+        {"usd_per_1000": [0.5, 1.5, 1.6], "score": [0.80, 0.85, 0.82]},
         index=["cheap", "best", "dominated"],
     )
     cost_chart(rows, tmp_path / "a.svg")

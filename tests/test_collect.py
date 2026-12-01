@@ -167,3 +167,17 @@ def test_a_rate_limited_server_is_given_the_wait_it_asks_for() -> None:
     assert collect.retry_after(limited) == 90  # noqa: PLR2004 -- the header's value
     assert collect.retry_after(urllib.error.HTTPError("https://example.org", 503, "x", Message(), None)) == 0
     assert collect.retry_after(None) == 0
+
+
+def test_merged_table_cells_leave_every_value_under_its_header() -> None:
+    html = (
+        '<table><thead><tr><th rowspan="2">Model</th><th colspan="2">Inputs</th><th>Score</th></tr>'
+        "<tr><th>Integrals</th><th>J-couplings</th><th>R2</th></tr></thead>"
+        "<tbody><tr><td>Vanilla</td><td>yes</td><td>no</td><td>0.8</td></tr></tbody></table>"
+    )
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")] for line in html_to_markdown(html).splitlines()
+    ]
+    assert rows[0] == ["Model", "Inputs", "", "Score"]
+    assert rows[2] == ["", "Integrals", "J-couplings", "R2"]
+    assert rows[3] == ["Vanilla", "yes", "no", "0.8"]

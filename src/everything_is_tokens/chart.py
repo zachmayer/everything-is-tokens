@@ -32,11 +32,11 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
 
 def cost_chart(models: DataFrame, path: Path) -> None:
     """An SVG scatter of score against cost per 1,000 documents, one point per row (index: model name;
-    columns score and usd_per_document), every model named, the frontier as a step line. The SVG is
+    columns score and usd_per_1000), every model named, the frontier as a step line. The SVG is
     byte-identical for the same rows."""
     points = {
-        name: (1000 * usd, score)
-        for name, usd, score in zip(models.index, models["usd_per_document"], models["score"], strict=True)
+        name: (usd, score)
+        for name, usd, score in zip(models.index, models["usd_per_1000"], models["score"], strict=True)
     }
     frontier = pareto({name: (cost, -value) for name, (cost, value) in points.items()})
     figure = Figure(figsize=(8, 5.5), facecolor=SURFACE)

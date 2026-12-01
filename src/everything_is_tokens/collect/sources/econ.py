@@ -31,8 +31,9 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from zoneinfo import ZoneInfo
 
 import lxml.etree
 import lxml.html
@@ -416,7 +417,7 @@ def parse_minutes(data: bytes) -> Page:
     body = page.get_element_by_id("article")
     meeting = squash(body.xpath("./p/strong")[0].text_content())
     title = f"{squash(body.xpath('./h3')[0].text_content())}, {meeting}"
-    published = page_date(page.get_element_by_id("lastUpdate").text_content().partition(":")[2])
+    published = minutes_released(meeting)
     notes = split_at_rule(body)
     drop(body.xpath("./h3"))
     inline_headings(body, {"strong": "h2", "em": "h3"})
@@ -428,6 +429,17 @@ def parse_minutes(data: bytes) -> Page:
     if attendance:
         drop([attendance[0], *attendance[0].itersiblings()])
     return Page(title, published, finish(body, notes), ())
+
+
+def minutes_released(meeting: str) -> datetime:
+    """When the Fed released a meeting's minutes: three weeks after the meeting's last day, at 2 p.m.
+    Eastern, as it always does. The page's "Last Update" moves whenever the page is edited."""
+    last = re.split(r"\s*[-\u2013]\s*", meeting)[-1]  # "28, 2026", or "November 1, 2026" across months
+    if not last[0].isalpha():
+        last = f"{meeting.split(maxsplit=1)[0]} {last}"
+    eastern = ZoneInfo("America/New_York")
+    day = datetime.strptime(squash(last), "%B %d, %Y").replace(tzinfo=eastern) + timedelta(days=21)
+    return day.replace(hour=14).astimezone(UTC)
 
 
 def parse_crs(data: bytes) -> str:

@@ -1,6 +1,6 @@
 """et, the benchmark's commands. Each one runs on this machine; modal/app.py runs the GPU work on Modal."""
 
-import importlib
+import importlib.metadata
 import importlib.util
 from datetime import datetime
 from types import ModuleType
@@ -8,7 +8,10 @@ from types import ModuleType
 import click
 
 from everything_is_tokens import collect, inputs, results
-from everything_is_tokens.score import cache
+from everything_is_tokens.score import TRANSFORMERS_VERSION, VLLM_VERSION, cache
+
+# How to run the GPU commands (score, check, calibrate) on your own GPU
+GPU_RUN = "uv run --locked --with-requirements src/everything_is_tokens/score/requirements.txt et"
 
 
 @click.group()
@@ -119,11 +122,17 @@ def load(names: tuple[str, ...], limit: int | None) -> tuple[list[inputs.Model],
 def gpu_engine() -> ModuleType:
     """score/engine.py, imported only by the commands that run it: it needs vLLM, which installs only
     on Linux, so importing it at the top would stop every other command on a Mac."""
+    run_it = f"Run it with the pinned GPU packages, as `make one` does: {GPU_RUN} <command>"
     if importlib.util.find_spec("vllm") is None:
+        msg = f"This command runs vLLM on an NVIDIA GPU under Linux. {run_it}. No such GPU: modal/README.md."
+        raise click.ClickException(msg)
+    installed = {name: importlib.metadata.version(name) for name in ("vllm", "transformers")}
+    if installed != {"vllm": VLLM_VERSION, "transformers": TRANSFORMERS_VERSION}:
         msg = (
-            "This command runs vLLM on this machine's NVIDIA GPU (Linux), with the packages in "
-            "src/everything_is_tokens/score/requirements.txt: `make one` sets that up. "
-            "Without one, run it on Modal: modal/README.md."
+            f"Installed {installed}, but the scores are made with vllm {VLLM_VERSION} and transformers "
+            f"{TRANSFORMERS_VERSION}. {run_it}."
         )
         raise click.ClickException(msg)
-    return importlib.import_module("everything_is_tokens.score.engine")
+    from everything_is_tokens.score import engine  # noqa: PLC0415 -- vLLM installs only on Linux, see above
+
+    return engine

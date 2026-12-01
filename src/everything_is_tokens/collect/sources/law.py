@@ -545,12 +545,24 @@ def rules(month: str) -> Iterator[str]:
         yield url
 
 
-def rule(number: str) -> Item:
-    """A Federal Register document, titled and dated by the Federal Register API."""
+# The FCC's synopsis sentence: "This is a summary of the Commission's Report and Order ... released on
+# October 1, 2026." Its text was public on that date, before the Federal Register printed it.
+SUMMARY_OF = re.compile(
+    r"This is a summary of .{0,300}?released on ([A-Z][a-z]+ \d{1,2}, \d{4})"
+)  # "No." has a dot
+
+
+def rule(number: str) -> Item | str:
+    """A Federal Register document, titled and dated by the Federal Register API; or why not, when it
+    summarizes a document released before the month it was printed in."""
     query = urlencode([("fields[]", field) for field in FR_FIELDS])
     doc = json.loads(cached_get(f"{FR_DOCUMENT.format(number)}?{query}", SOURCE))
     body = clean_rule(cached_get(doc["body_html_url"], SOURCE).decode("utf-8"))
     published = datetime.strptime(doc["publication_date"], "%Y-%m-%d").replace(tzinfo=UTC)
+    if (summary := SUMMARY_OF.search(body)) is not None:
+        released = datetime.strptime(summary[1], "%B %d, %Y").replace(tzinfo=UTC)
+        if (released.year, released.month) < (published.year, published.month):
+            return f"summarizes a document released on {summary[1]}"
     return Item(DOMAIN, SOURCE, doc["html_url"], published, LICENSE, doc["title"], body)
 
 

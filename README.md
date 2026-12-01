@@ -6,12 +6,12 @@ LLMs are fundamentally next-token predictors. That sounds narrow, but it is rema
 
 That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each next token, and score those predictions against the actual tokens with logloss. (Closed models won't do: you need the probability the model gives every token of a document you choose, and their APIs don't report it.)
 
-The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 619 documents in 13 domains that their sources date to November 2026: new arXiv papers, court opinions and Wikipedia articles, code, debates and fiction, among others, converted to Markdown and screened for reposts, translations, earlier drafts and disclosed AI writing. For now, I only test models that fit on a single GPU.
+The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 617 documents in 13 domains that their sources date to November 2026: new arXiv papers, court opinions and Wikipedia articles, code, debates and fiction, among others, converted to Markdown and screened for reposts, translations, earlier drafts and, in 8 of the 13 domains, disclosed AI writing. For now, I only test models that fit on a single GPU.
 
 In November 2026:
 
 - gemma-4-31b leads overall and in 8 of the 13 domains. Its score of 0.869 means its logloss per byte is 86.9% below the baseline's (more on the score below).
-- gemma-4-26b-a4b comes third, 0.006 behind, at 38% of the cost: $0.90 per 1,000 documents.
+- gemma-4-26b-a4b comes third, 0.006 behind, at 37% of the cost: $0.83 per 1,000 documents.
 - Newer weights don't guarantee a better score: falcon-h1-34b-base, the oldest here (May 2025), ranks fourth.
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](outputs/results/cost_vs_score.svg)
@@ -19,26 +19,26 @@ In November 2026:
 <!-- results:start -->
 |   Rank | Model                               |   Score |   Cost per 1,000 documents |
 |-------:|:------------------------------------|--------:|---------------------------:|
-|      1 | gemma-4-31b                         |   0.869 |                      $2.35 |
-|      2 | muse-glimmer-30b (chat)             |   0.866 |                      $2.11 |
-|      3 | gemma-4-26b-a4b                     |   0.863 |                      $0.90 |
-|      4 | falcon-h1-34b-base                  |   0.862 |                      $3.30 |
-|      5 | qwen3.8-27b (chat)                  |   0.861 |                      $2.01 |
-|      6 | qwen3.5-35b-a3b-base                |   0.861 |                      $1.24 |
-|      7 | ministral-3-14b-base                |   0.860 |                      $1.08 |
-|      8 | seed-oss-36b-base                   |   0.859 |                      $3.02 |
-|      9 | nemotron-3.5-lightning-30b-a3b-base |   0.858 |                      $1.09 |
-|     10 | kimi-linear-48b-a3b-base            |   0.858 |                      $1.11 |
-|     11 | granite-4.1-30b-base                |   0.856 |                      $2.04 |
-|     12 | marin-32b-base                      |   0.855 |                      $2.25 |
-|     13 | olmo-3-32b                          |   0.854 |                      $2.29 |
-|     14 | apertus-8b                          |   0.845 |                      $1.01 |
-|     15 | lfm2.5-24b-a2b-base                 |   0.842 |                      $0.78 |
-|     16 | gpt-oss-120b (chat)                 |   0.842 |                      $1.23 |
-|     17 | ling-3.0-tiny-base                  |   0.840 |                      $1.12 |
-|     18 | glm-4.7-flash (chat)                |   0.837 |                      $1.15 |
+|      1 | gemma-4-31b                         |   0.869 |                      $2.26 |
+|      2 | muse-glimmer-30b (chat)             |   0.866 |                      $2.05 |
+|      3 | gemma-4-26b-a4b                     |   0.863 |                      $0.83 |
+|      4 | falcon-h1-34b-base                  |   0.862 |                      $3.17 |
+|      5 | qwen3.8-27b (chat)                  |   0.861 |                      $1.92 |
+|      6 | qwen3.5-35b-a3b-base                |   0.861 |                      $1.14 |
+|      7 | ministral-3-14b-base                |   0.860 |                      $1.04 |
+|      8 | seed-oss-36b-base                   |   0.859 |                      $2.94 |
+|      9 | nemotron-3.5-lightning-30b-a3b-base |   0.859 |                      $0.97 |
+|     10 | kimi-linear-48b-a3b-base            |   0.858 |                      $0.98 |
+|     11 | granite-4.1-30b-base                |   0.856 |                      $1.96 |
+|     12 | marin-32b-base                      |   0.855 |                      $2.15 |
+|     13 | olmo-3-32b                          |   0.854 |                      $2.22 |
+|     14 | apertus-8b                          |   0.845 |                      $0.97 |
+|     15 | lfm2.5-24b-a2b-base                 |   0.842 |                      $0.72 |
+|     16 | gpt-oss-120b (chat)                 |   0.842 |                      $1.15 |
+|     17 | ling-3.0-tiny-base                  |   0.840 |                      $1.02 |
+|     18 | glm-4.7-flash (chat)                |   0.837 |                      $1.08 |
 
-Ranks 5–6, 8–9, 9–10, 11–12 and 15–16 are statistical ties: resampling the documents 10,000 times, the 95% interval of each pair's score difference includes zero.
+For ranks 5–6, 8–9, 9–10, 11–12 and 15–16, the 95% interval of the score difference includes zero (a bootstrap over the documents, 10,000 resamples), so those neighbors may be in either order.
 <!-- results:end -->
 
 "(chat)" marks a chat-tuned model, scored because it has no base checkpoint. Base checkpoints come first where they exist, since chat tuning pulls a model away from predicting plain text.
@@ -51,7 +51,7 @@ Ranks 5–6, 8–9, 9–10, 11–12 and 15–16 are statistical ties: resampling
 
 Logloss, cross-entropy and log perplexity are three names for one number. I heard all three in different contexts for almost a decade before I realized they measure the *same thing*.
 
-[Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure AI labs target in pretraining: it is exactly what a large pretraining run minimizes. Most labs believe lower perplexity is what lets reinforcement learning (RL) fine-tuning turn a model into a "conversational assistant", an "AI coding agent" or a "paperclip maximizer". So this benchmark measures that same loss, per byte, on text the models haven't seen. [Uncheatable Eval](https://github.com/Jellyfish042/uncheatable_eval) had the same idea, scoring base models on text from the past week or two; this benchmark adds a committed corpus a run can be replayed on, each model checked against the date its weights were committed, thirteen domains, and a cost for each model.
+[Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure AI labs target in pretraining: it is exactly what a large pretraining run minimizes. Most labs believe lower perplexity is what lets reinforcement learning (RL) fine-tuning turn a model into a "conversational assistant", an "AI coding agent" or a "paperclip maximizer". So this benchmark measures that same loss, per byte, on text the models haven't seen. [Uncheatable Eval](https://github.com/Jellyfish042/uncheatable_eval) had the same idea, scoring base models on text from the past week or two; this benchmark adds thirteen domains, a check of each model against the date its weights were committed, and a cost for each model.
 
 ## How the score works
 
@@ -63,7 +63,7 @@ Logloss runs from 0 (a perfect model) to infinity, a range I've never found intu
 
 ## Cost
 
-I run every model on [Modal](https://modal.com), in bfloat16 on a single H100 or H200 (gpt-oss-120b keeps its 4-bit expert weights). Cost is the GPU time to load each model once and score every document, at Modal's list prices.
+I run every model on [Modal](https://modal.com), in bfloat16 on a single H100 or H200 (gpt-oss-120b keeps its 4-bit expert weights). Cost is the GPU time to load a model once and score 1,000 documents, at Modal's list prices.
 
 ## Run it yourself
 
@@ -71,8 +71,7 @@ You need [uv](https://docs.astral.sh/uv/) and a clone of this repo. Each step is
 
 1. **One document, one model, on your own GPU.** No Linux machine with an NVIDIA GPU? Start at step 2.
    - Needs: x86-64 Linux, a GPU that handles bfloat16 (Ampere or newer), a driver new enough for CUDA 13 (580 or later), and room for 16 GB of weights plus working memory. Tested on an 80 GB H100.
-   - Run `make one`. It downloads apertus-8b into your Hugging Face cache, scores the first document and prints it beside the committed result, saving no scores.
-   - It prints your number beside the committed one. On an H100 they agree to all five digits (`0.000% apart`); another GPU may differ in the last digits.
+   - Run `make one`. It downloads apertus-8b into your Hugging Face cache, scores the first document and prints your number beside the committed one, saving no scores. On an H100 they agree to all five digits (`0.000% apart`); another GPU may differ in the last digits.
 2. **The same on Modal.** Set up Modal ([modal/README.md](modal/README.md)), then run `make modal-one`, for about 10 cents. It prints the same line.
 3. **Everything.** `make all` scores every (document, model) pair not yet in `outputs/scores/` on Modal, then rebuilds the results. The per-token log-probabilities behind the scores aren't in git (the documents and every per-document score are), so on a fresh clone that's every pair: about $20, plus about 1.1 TB of weights stored on Modal.
 

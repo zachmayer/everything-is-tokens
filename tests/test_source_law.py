@@ -308,3 +308,12 @@ def test_find_takes_three_fifths_opinions_then_rules(monkeypatch: pytest.MonkeyP
     assert list(law.find("2026-11", 5)) == ["o1", "o2", "o3", "r1", "r2"]
     monkeypatch.setattr(law, "opinions", lambda _month: iter(["o1"]))
     assert list(law.find("2026-11", 5)) == ["o1", "r1", "r2", "r3", "r4"]
+
+
+def test_an_fcc_summary_of_an_earlier_release_is_not_new() -> None:
+    match = law.SUMMARY_OF.search(
+        "This is a summary of the Commission's Report and Order, in MB Docket No. 17-318, FCC 26-53,"
+        " adopted on August 6, 2026, and released on October 1, 2026. The complete text is available."
+    )
+    assert match is not None
+    assert match[1] == "October 1, 2026"

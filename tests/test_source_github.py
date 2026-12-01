@@ -220,16 +220,40 @@ URL = "https://github.com/FreeRDP/FreeRDP/blob/52075207e3fb114caa441f22afe12d0b9
 RUST_URL = "https://github.com/rust-lang/rust/blob/e231e211e55651a30bebb1f34101a0d6c59b92b3/library/alloc/src/collections/retain.rs"
 # PRs as GitHub's search for a commit names them (saved answers to MERGED)
 FREERDP_PR = {  # FreeRDP/FreeRDP#14125, merged as URL's commit
+    "number": 14125,
+    "files": {
+        "nodes": [
+            {
+                "path": "server/shadow/shadow_autodetect.c",
+                "changeType": "ADDED",
+                "additions": 60,
+                "deletions": 0,
+            }
+        ]
+    },
     "mergedAt": "2026-11-10T18:49:29Z",
     "baseRefOid": "7e8f117206c268b7c366beeb0b8cd6b4c7a2b65b",
     "mergeCommit": {"oid": "52075207e3fb114caa441f22afe12d0b94d30565"},
 }
 ROLLUP_PR = {  # rust-lang/rust#166588, the rollup that merged RUST_URL's commit
+    "number": 166588,
+    "files": {"nodes": []},
     "mergedAt": "2026-11-26T17:46:20Z",
     "baseRefOid": "86e8c946f12c16ad26be9e4813cec57232290d99",
     "mergeCommit": {"oid": "b3d5b3ffa10b2a162f2a2b001378d46e32ec3980"},
 }
 RETAIN_PR = {  # rust-lang/rust#164252, merged as RUST_URL's commit
+    "number": 164252,
+    "files": {
+        "nodes": [
+            {
+                "path": "library/alloc/src/collections/retain.rs",
+                "changeType": "ADDED",
+                "additions": 60,
+                "deletions": 0,
+            }
+        ]
+    },
     "mergedAt": "2026-11-26T17:46:21Z",
     "baseRefOid": "137d1d49458b73b7b85d2c1599d8730886d65e47",
     "mergeCommit": {"oid": "e231e211e55651a30bebb1f34101a0d6c59b92b3"},
@@ -242,6 +266,14 @@ def merged(language: str, *prs: dict, spdx: str = "Apache-2.0") -> dict:
     return {"data": {"repository": repository, "search": {"nodes": list(prs)}}}
 
 
+def detail_answer(authored: str = "2026-11-09T10:00:00Z") -> dict:
+    """GitHub's answer to DETAIL: the PR's description and its one commit."""
+    return {"data": {"repository": {"pullRequest": detail(["Add the file"], [authored])}}}
+
+
+NO_NAMESAKES = {"items": []}  # the code search for files of the same name
+
+
 def blob_pair(before: dict | None = None) -> dict:
     """GitHub's answer for the file at the merge commit and at the PR's base."""
     new = {"text": SOURCE + "\n", "isBinary": False, "byteSize": len(SOURCE) + 1}
@@ -249,7 +281,10 @@ def blob_pair(before: dict | None = None) -> dict:
 
 
 def test_fetch_reads_the_pr_merged_as_the_commit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    answers = [merged("C", FREERDP_PR), blob_pair(), merged("Rust", ROLLUP_PR, RETAIN_PR), blob_pair()]
+    answers = [
+        *(merged("C", FREERDP_PR), detail_answer(), blob_pair(), NO_NAMESAKES),
+        *(merged("Rust", ROLLUP_PR, RETAIN_PR), detail_answer(), blob_pair(), NO_NAMESAKES),
+    ]
     offline(monkeypatch, tmp_path, answers)
     assert github.fetch(URL) == Item(
         "code",
@@ -278,6 +313,11 @@ def test_fetch_refuses_files_it_cannot_date_or_license(
     offline(
         monkeypatch,
         tmp_path / "base",
-        [merged("C", FREERDP_PR), blob_pair({"text": "old", "isBinary": False})],
+        [merged("C", FREERDP_PR), detail_answer(), blob_pair({"text": "old", "isBinary": False})],
     )
     assert github.fetch(URL) == "already at the PR's base"
+    # a URL added by hand meets the checks find() makes: here, a commit written in October
+    offline(
+        monkeypatch, tmp_path / "october", [merged("C", FREERDP_PR), detail_answer("2026-10-27T09:00:00Z")]
+    )
+    assert github.fetch(URL) == "a commit from before the month"

@@ -158,7 +158,10 @@ MERGED = """
 query($owner: String!, $name: String!, $q: String!) {
   repository(owner: $owner, name: $name) { licenseInfo { spdxId } primaryLanguage { name } }
   search(query: $q, type: ISSUE, first: 100) {
-    nodes { ... on PullRequest { mergedAt baseRefOid mergeCommit { oid } } }
+    nodes { ... on PullRequest {
+      number mergedAt baseRefOid mergeCommit { oid }
+      files(first: 100) { nodes { path changeType additions deletions } }
+    } }
   }
 }
 """
@@ -445,15 +448,16 @@ def added(repo: str, merge: str, base: str, path: str) -> tuple[str | None, str]
     return None, new["text"]
 
 
-def file_reason(candidate: dict, month: str) -> str | None:
-    """Why the candidate fails the checks that need more requests, or None."""
-    repo, pr, path = candidate["repo"], candidate["pr"], candidate["path"]
+def pr_file_reason(repo: str, pr: dict, path: str, month: str) -> str | None:
+    """Why a file a PR merged in the month can't be a document, or None: a commit from before the month,
+    AI help, a file that isn't new text, or one copied from code already in the repo. fetch() asks
+    this of every URL, listed or added by hand."""
     owner, name = repo.split("/")
     detail = graphql(DETAIL, {"owner": owner, "name": name, "number": pr["number"]})
     if (reason := commits_reason(detail["repository"]["pullRequest"], month)) is not None:
         return reason
     reason, text = added(repo, pr["mergeCommit"]["oid"], pr["baseRefOid"], path)
-    return reason or content_reason(text) or copy_reason(candidate, text, month)
+    return reason or content_reason(text) or copy_reason({"repo": repo, "pr": pr, "path": path}, text, month)
 
 
 def interleave(found: list[dict]) -> list[dict]:
@@ -485,10 +489,10 @@ def fetch(url: str) -> Item | str:
     if not merged:
         return "no pull request merged as this commit"
     pr = merged[0]
-    reason, text = added(repo, oid, pr["baseRefOid"], path)
-    if reason is not None:
-        return reason
     published = datetime.fromisoformat(pr["mergedAt"])
+    if (reason := pr_file_reason(repo, pr, path, f"{published:%Y-%m}")) is not None:
+        return reason
+    _, text = added(repo, oid, pr["baseRefOid"], path)
     return Item("code", "github", url, published, spdx, f"{repo}:{path}", body(text, lang[0]))
 
 
@@ -516,7 +520,7 @@ def find(month: str, limit: int) -> Iterator[str]:
                 continue
             if per_author[author] >= PER_AUTHOR or per_language[group] >= PER_LANGUAGE:
                 continue
-            reason = file_reason(candidate, month) or refusal(candidate["url"], month)
+            reason = refusal(candidate["url"], month)
             if reason is not None:
                 rejected["size out of bounds" if "bytes" in reason else reason] += 1
                 skip(candidate["url"], reason)

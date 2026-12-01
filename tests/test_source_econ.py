@@ -6,6 +6,7 @@ import pytest
 
 from everything_is_tokens import collect
 from everything_is_tokens.collect import Item, normalize
+from everything_is_tokens.collect.sources import econ
 from everything_is_tokens.collect.sources.econ import (
     fed_math,
     fetch,
@@ -97,7 +98,7 @@ November 18, 2026</div></body></html>"""
 def test_minutes_drop_date_and_attendance() -> None:
     page = parse_minutes(MINUTES.encode())
     assert page.title == "Minutes of the Federal Open Market Committee, October 27-28, 2026"
-    assert page.published == datetime(2026, 11, 18, tzinfo=UTC)
+    assert page.published == datetime(2026, 11, 18, 19, tzinfo=UTC)
     assert normalize(page.body) == (
         "A joint meeting was held.\n\n## Committee Policy Actions\n\nMembers agreed.\n\n"
         "**Voting for this action:** Ann Lee and Bo Kim."
@@ -212,3 +213,8 @@ def test_fetch_reads_crs_reports_from_everycrsreport_and_fed_pages_from_their_ur
     assert fetch("https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm") == (
         "not a Fed speech, FEDS Note or FOMC minutes, a CRS report or an MLR article"
     )
+
+
+def test_minutes_are_dated_three_weeks_after_the_meeting() -> None:
+    assert econ.minutes_released("October 27\u201328, 2026").isoformat() == "2026-11-18T19:00:00+00:00"
+    assert econ.minutes_released("April 30-May 1, 2025").isoformat() == "2025-05-22T18:00:00+00:00"
