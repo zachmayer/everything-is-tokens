@@ -1,11 +1,14 @@
 # Everything is Tokens Bench
 
-How well open models predict text written after they were trained.
+LLMs are fundamentally next token predictors. This is their core capability, and it is remarkably powerful. All of LLM's capabilities come from their ability to put together long sequences of tokens. String together the right sequence of tokens, and you can solve the Riemann hypothesis (which is, itself, a sequence of perplexing tokens).
+
+This motivates a simple, yet effective way to benchmark an LLM: find out-of-sample texts, use the LLM to predict next token probabilities on those texts, then compare the predicted probabilities to the actual next token using logloss.
+
+The easiest way to get out-of-sample tokens is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a collection of models from October 2026 or before and ran them on documents first published in November 2026.
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](outputs/results/cost_vs_score.svg)
 
 <!-- results:start -->
-633 documents first published in 2026-11.
 
 | Rank | Model | Base | Score | Cost per 1,000 documents |
 | ---: | --- | :---: | ---: | ---: |
@@ -29,7 +32,25 @@ How well open models predict text written after they were trained.
 | 18 | glm-4.7-flash | chat | 0.838 | $1.15 |
 <!-- results:end -->
 
-- **Score:** 1 − model loss ÷ baseline loss: 0 = English token frequencies, 1 = perfect. A loss is the mean, over documents, of each document's cross-entropy per byte: the loss summed over the whole document, divided by its bytes. The baseline predicts each token from its frequency in English.
-- **Cost:** GPU time at Modal list prices. Every model runs in bfloat16 on one GPU.
+[Scores by domain](outputs/results/domains.svg)
 
-[Scores by domain](outputs/results/domains.svg) · [Method](docs/method.md) · [Documents](docs/documents.md) · `make help`
+## Details
+`make help` — to reproduce my results
+
+Note that "Log Loss" is the same thing as "Cross Entropy," which is the same thing as "Log Perplexity." I had heard these 3 terms in various contexts for almost a decade before I realized they all measure the *same thing*.
+
+[Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure that AI labs target in pertaining, in the sense that this is exactly what they are minimizing when they run a large backpropegation run. Most labs believe that lower pretraining perplexity is what enables Reinforcment Learning (RL) fine tuning for things like "coversational assistant" or "AI coding agent" or "paperclip maximizer".
+
+In short, pertaining is all about minimizing perplexity, which is what we are measuring here.
+
+[Full Methodology](docs/method.md)
+
+## ML
+I take the model's output probabilities from the softmax layer. We then compare this vector of probabilities to the next actual token in the document (starting after the document title), and compute (logloss)[https://en.wikipedia.org/wiki/Loss_functions_for_classification#Logistic_loss]. We use the model's own tokenizer to do this, so different models will break the document up into different pieces.
+
+I then sum logloss over the document, and divide by the document's bytes to normalize to average logloss (per byte) for the document. This number is comparable across models.
+
+Logloss ranges from 0 (a perfect model) to +Inf, and I've never found this range to be that intuitive. So I normalize by the logloss of a baseline model: using the distribution of tokens in the english language, and assume unknown tokens have a very small probability. I then use this constant "English language" probability vector to compute baseline logloss and then normalize as 1 - sum(model logloss) / sum(baseline logloss) over the entire corpus of documents. This means that 0 is the same as randomly guessing likely English-language words and 1 is a perfect model.
+
+## Compute
+I run the experiments on model, limiting to models I can fit on a single H100 or H200 (these would also be models I could run on my Mac Laptop). Cost is the GPU time to run the experiment for each model, multiplied by Modal list prices. Every model runs in bfloat16 on one GPU. This does't e
