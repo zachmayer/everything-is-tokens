@@ -1,5 +1,5 @@
 """Biomedical research articles and clinical case reports first published in the month, open access
-under CC BY or CC0, as Markdown from their PMC JATS full text (everything_is_tokens.jats). One domain: biomed.
+under CC BY or CC0, as Markdown from their PMC JATS full text (jats.py). One domain: biomed.
 
 Candidates come from the Europe PMC search API, limited to established open-access publishers (PLOS,
 BMC/SpringerOpen, Frontiers, Wiley's Clinical Case Reports) and to articles Europe PMC links to no
@@ -24,12 +24,12 @@ from datetime import UTC, datetime
 
 import lxml.etree
 
-from everything_is_tokens import jats
 from everything_is_tokens.collect import (
     Item,
     cached_get,
     check,
     in_month,
+    jats,
     month_days,
     skip,
     text_of,

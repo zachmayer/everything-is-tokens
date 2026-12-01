@@ -36,7 +36,6 @@ import click
 import lxml.etree
 import lxml.html
 
-from everything_is_tokens import jats, latexml
 from everything_is_tokens.collect import (
     Item,
     cached_get,
@@ -46,6 +45,8 @@ from everything_is_tokens.collect import (
     html_to_markdown,
     http_get,
     in_month,
+    jats,
+    latexml,
     month_bounds,
     month_days,
     notes_html,

@@ -1,0 +1,154 @@
+"""outputs/results/, the README's ranking and the domain page, from the cached scores. analysis.py turns
+one (document, model) pair into numbers; everything here is a pandas aggregate of those pairs."""
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from everything_is_tokens import analysis, inputs
+from everything_is_tokens.chart import cost_chart, heatmap
+from everything_is_tokens.inputs import Document, Model
+from everything_is_tokens.score import cache, gpu_usd_per_hour
+
+RESULTS = Path("outputs/results")
+README = Path("README.md")
+PAGE_TEMPLATE = Path(__file__).with_name("domains.html")
+PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
+START, END = "<!-- results:start -->", "<!-- results:end -->"
+PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "seconds"]
+MODEL_COLUMNS = [
+    "model",
+    "score",
+    "cross_entropy",
+    "documents",
+    "load_seconds",
+    "scoring_seconds",
+    "usd",
+    "usd_per_document",
+]
+
+
+def report() -> None:
+    """Write pairs.csv, models.csv, the cost chart and the domain heat map to outputs/results/, the
+    ranking into README.md, and the sortable domain page to docs/index.html."""
+    models, documents = inputs.load()
+    month = documents[0].published[:7]  # inputs.load checked that every document shares it
+    scored = pairs(models, documents)
+    ranked = model_table(scored, models)
+    labels = {model.name: model.name if model.base else f"{model.name} (chat)" for model in models}
+    domains = domain_table(scored).loc[ranked.index]
+
+    RESULTS.mkdir(exist_ok=True)
+    scored[PAIR_COLUMNS].to_csv(RESULTS / "pairs.csv", index=False)
+    ranked.reset_index(names="model")[MODEL_COLUMNS].to_csv(RESULTS / "models.csv", index=False)
+    cost_chart(ranked, RESULTS / "cost_vs_score.svg")
+    heatmap(
+        domains.rename(index=labels),
+        f"Score by domain: {len(documents)} documents first published in {month}. Each column runs from its"
+        " lowest score (white) to its highest (blue); its best is bold.",
+        RESULTS / "domains.svg",
+    )
+    README.write_text(replace_table(README.read_text(), ranking(ranked, labels)))
+    PAGE.parent.mkdir(exist_ok=True)
+    PAGE.write_text(domain_page(domains, models, len(documents), month))
+
+
+def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
+    """One row per (document, model): its score, its cross-entropy per byte and the baseline's, and its
+    timing. Raises, naming them, if any pair has no current cached score."""
+    rows, unscored = [], []
+    for document in documents:
+        baseline = analysis.baseline_cross_entropy(document.text)
+        for model in models:
+            record = cache.cached(document, model)
+            if record is None:
+                unscored.append(f"{document.doc_id} x {model.name}")
+                continue
+            cross_entropy = analysis.cross_entropy(document.text, record["logprob"])
+            rows.append(
+                {
+                    "doc_id": document.doc_id,
+                    "domain": document.doc_id.split("_")[0],
+                    "model": model.name,
+                    "score": analysis.score(cross_entropy, baseline),
+                    "cross_entropy": cross_entropy,
+                    "baseline": baseline,
+                    "seconds": record["seconds"],
+                    "call_id": record["call_id"],
+                    "call_load_seconds": record["call_load_seconds"],
+                }
+            )
+    if unscored:
+        msg = "Unscored pairs; score them first:\n" + "\n".join(unscored)
+        raise ValueError(msg)
+    return pd.DataFrame(rows)
+
+
+def pooled(pairs: pd.DataFrame, by: str | list[str]) -> pd.Series:
+    """Each group's score: 1 - its mean cross-entropy / its mean baseline, every document weighing the
+    same (McFadden's pseudo-R2, pooled)."""
+    means = pairs.groupby(by)[["cross_entropy", "baseline"]].mean()
+    return 1 - means["cross_entropy"] / means["baseline"]  # analysis.score, over the group's means
+
+
+def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
+    """One row per model, best first: its score, mean cross-entropy, documents, GPU seconds and cost.
+    A model's load time is the median over its loads (one per run), counted once."""
+    by_model = pairs.groupby("model")
+    table = pd.DataFrame(
+        {
+            "score": pooled(pairs, "model"),
+            "cross_entropy": by_model["cross_entropy"].mean(),
+            "documents": by_model.size(),
+            "load_seconds": pairs.drop_duplicates("call_id").groupby("model")["call_load_seconds"].median(),
+            "scoring_seconds": by_model["seconds"].sum(),
+        }
+    )
+    usd_per_hour = pd.Series({model.name: gpu_usd_per_hour(model.gpu) for model in models})
+    table["usd"] = (table["load_seconds"] + table["scoring_seconds"]) * usd_per_hour / 3600
+    table["usd_per_document"] = table["usd"] / table["documents"]
+    return table.sort_values("score", ascending=False)
+
+
+def domain_table(pairs: pd.DataFrame) -> pd.DataFrame:
+    """Each model's score overall and in each domain, one row per model."""
+    table = pooled(pairs, ["model", "domain"]).unstack("domain")
+    table.columns = [str(domain).capitalize() for domain in table.columns]
+    table.insert(0, "Overall", pooled(pairs, "model"))
+    return table
+
+
+def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
+    """The README's ranking, best first, as a Markdown table."""
+    shown = pd.DataFrame(
+        {
+            "Rank": range(1, len(table) + 1),
+            "Model": [labels[name] for name in table.index],
+            "Score": table["score"].map("{:.3f}".format).to_numpy(),
+            "Cost per 1,000 documents": (1000 * table["usd_per_document"]).map("${:.2f}".format).to_numpy(),
+        }
+    )
+    return shown.to_markdown(index=False, colalign=("right", "left", "right", "right"), disable_numparse=True)
+
+
+def replace_table(readme: str, table: str) -> str:
+    """The README with the text between its results markers replaced by table."""
+    before, rest = readme.split(START)
+    _, after = rest.split(END)
+    return f"{before}{START}\n{table}\n{END}{after}"
+
+
+def domain_page(domains: pd.DataFrame, models: list[Model], documents: int, month: str) -> str:
+    """The sortable domain page: the template with the scores filled in."""
+    base = {model.name: model.base for model in models}
+    data = {
+        "month": month,
+        "documents": documents,
+        "columns": list(domains.columns),
+        "models": [
+            {"name": name, "base": base[name], "scores": [round(value, 4) for value in row]}
+            for name, row in zip(domains.index, domains.to_numpy().tolist(), strict=True)
+        ],
+    }
+    return PAGE_TEMPLATE.read_text().replace("/*DATA*/null", json.dumps(data))

@@ -1,5 +1,5 @@
 from everything_is_tokens.collect import normalize
-from everything_is_tokens.sources.econ import (
+from everything_is_tokens.collect.sources.econ import (
     fed_math,
     parse_crs,
     parse_minutes,

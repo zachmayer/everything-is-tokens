@@ -2,9 +2,8 @@ from datetime import UTC, datetime
 
 import lxml.etree
 
-from everything_is_tokens import jats
-from everything_is_tokens.collect import url_hash
-from everything_is_tokens.sources import europepmc
+from everything_is_tokens.collect import jats, url_hash
+from everything_is_tokens.collect.sources import europepmc
 
 ARTICLE = """<?xml version="1.0" encoding="UTF-8"?>
 <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"

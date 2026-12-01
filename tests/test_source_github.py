@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from everything_is_tokens.sources import github
-from everything_is_tokens.sources.github import (
+from everything_is_tokens.collect.sources import github
+from everything_is_tokens.collect.sources.github import (
     ai_reason,
     body,
     commits_reason,

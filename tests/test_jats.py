@@ -1,6 +1,6 @@
 import lxml.etree
 
-from everything_is_tokens import jats
+from everything_is_tokens.collect import jats
 
 ARTICLE = """<article><body><sec><title>Methods</title><p>We surveyed.</p>
 <sec><title>Ethics statement</title><p>The board approved the study.</p></sec>

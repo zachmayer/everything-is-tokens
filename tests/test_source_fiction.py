@@ -1,4 +1,11 @@
-from everything_is_tokens.sources.fiction import NOT_ORIGINAL_NOTE, authors, clean, is_credit, kind, ordered
+from everything_is_tokens.collect.sources.fiction import (
+    NOT_ORIGINAL_NOTE,
+    authors,
+    clean,
+    is_credit,
+    kind,
+    ordered,
+)
 
 
 def page(

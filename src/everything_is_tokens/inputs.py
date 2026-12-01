@@ -1,23 +1,21 @@
-"""The experiment's inputs (inputs/documents/*.md, models.toml) and where each score is cached."""
+"""What a run reads: the month's documents (inputs/documents/*.md) and the models (inputs/models.toml)."""
 
 import hashlib
 import json
 import re
 import tomllib
+import urllib.request
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from everything_is_tokens.remote import GPU_USD_PER_HOUR, SCORING, ModelSpec
+from everything_is_tokens.score import GPU_USD_PER_HOUR, SCORING, Candidate, ModelSpec
 
 DOCUMENTS = Path("inputs/documents")
 MODELS = Path("inputs/models.toml")
-SCORES = Path("outputs/scores")
-RESULTS = Path("outputs/results")
-CALIBRATION = Path(
-    "inputs/calibrations/calibration.md"
-)  # a fixed text for picking start tokens, not a test document
 CALIBRATIONS = Path("inputs/calibrations")
+CALIBRATION = CALIBRATIONS / "calibration.md"  # a fixed text for picking start tokens, not a test document
 
 MODEL_KEYS: dict[str, type] = {
     "hf": str,
@@ -159,24 +157,57 @@ def parse_models(text: str) -> list[Model]:
     return models
 
 
-def score_path(doc_id: str, model_name: str) -> Path:
-    return SCORES / doc_id / f"{model_name}.json"
+def load(names: Collection[str] = (), limit: int | None = None) -> tuple[list[Model], list[Document]]:
+    """The models (only those named, if any) and the month's documents (only the first limit, if
+    given), after check_fresh."""
+    models = parse_models(MODELS.read_text())
+    documents = read_documents(DOCUMENTS)
+    check_fresh(documents, models)
+    if unknown := set(names) - {model.name for model in models}:
+        msg = f"No such model in {MODELS}: {', '.join(sorted(unknown))}"
+        raise ValueError(msg)
+    chosen = [model for model in models if not names or model.name in names]
+    return chosen, documents[:limit]
 
 
-def cached_score(document: Document, model: Model) -> dict | None:
-    """The pair's cached score, or None if there is none made from this exact text, this exact model
-    configuration and the current scoring code."""
-    path = score_path(document.doc_id, model.name)
-    if not path.exists():
-        return None
-    record = json.loads(path.read_text())
-    current = (
-        record["text_sha256"] == document.sha256
-        and record["config_sha256"] == model.config_sha256
-        and record["scoring"] == SCORING
+def new_spec(hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool) -> ModelSpec:
+    """A model to calibrate: its Hugging Face repo at the given revision, or at its latest."""
+    return ModelSpec(
+        hf=hf,
+        revision=revision or latest_revision(hf),
+        gpu=gpu,
+        start_token=None,
+        trust_remote_code=trust_remote_code,
     )
-    return record if current else None
 
 
-def is_scored(document: Document, model: Model) -> bool:
-    return cached_score(document, model) is not None
+def save_calibration(name: str, spec: ModelSpec, candidates: list[Candidate], *, base: bool) -> str:
+    """Write inputs/calibrations/<name>.json: the best start token, every candidate's loss and when the
+    weights were committed. Returns the candidates and the models.toml entry, to print."""
+    record = {
+        **spec,
+        "weights_committed": weights_committed_on_hub(spec["hf"], spec["revision"]),
+        "start_token": candidates[0]["token"],
+        "scoring": SCORING,
+        "candidates": candidates,
+    }
+    CALIBRATIONS.mkdir(exist_ok=True)
+    (CALIBRATIONS / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n")
+    lines = [f"{candidate['nats']:10.2f} nats  {candidate['token']!r}" for candidate in candidates]
+    lines += ["", f"[{json.dumps(name)}]"]
+    lines += [f"{key} = {json.dumps(base if key == 'base' else record[key])}" for key in MODEL_KEYS]
+    return "\n".join(lines)
+
+
+def latest_revision(hf: str) -> str:
+    url = f"https://huggingface.co/api/models/{hf}"
+    with urllib.request.urlopen(url, timeout=30) as response:
+        return json.load(response)["sha"]
+
+
+def weights_committed_on_hub(hf: str, revision: str) -> str:
+    """When the revision's weight files were last committed: the latest commit touching any of them."""
+    url = f"https://huggingface.co/api/models/{hf}/tree/{revision}?recursive=true&expand=true"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        files = json.load(response)
+    return max(file["lastCommit"]["date"] for file in files if file["path"].endswith(".safetensors"))

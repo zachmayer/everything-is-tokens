@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import pytest
@@ -7,19 +6,11 @@ from everything_is_tokens.inputs import (
     Document,
     Model,
     check_fresh,
-    is_scored,
     parse_models,
     read_document,
     read_documents,
-    score_path,
 )
-from everything_is_tokens.remote import (
-    REQUIREMENTS,
-    SCORING,
-    TENACITY_VERSION,
-    TRANSFORMERS_VERSION,
-    VLLM_VERSION,
-)
+from everything_is_tokens.score import REQUIREMENTS, TENACITY_VERSION, TRANSFORMERS_VERSION, VLLM_VERSION
 
 GEMMA = """
 [gemma]  # the short name
@@ -69,26 +60,6 @@ def test_read_documents_names_each_by_its_file_and_skips_front_matter(tmp_path: 
         Document("doc_a", "# A\n\nbody a\n"),
         Document("doc_b", "# B\n\nbody b\n"),
     ]
-
-
-def test_a_score_counts_only_for_the_same_text_model_config_and_scoring_code(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    document = Document("doc", "# A\n\nbody")
-    path = score_path(document.doc_id, "gemma")
-    path.parent.mkdir(parents=True)
-    record = {"text_sha256": document.sha256, "config_sha256": model().config_sha256, "scoring": SCORING}
-    path.write_text(json.dumps(record))
-    assert is_scored(document, model())
-    assert not is_scored(Document("doc", "# A\n\nedited body"), model())
-    assert not is_scored(document, model(start_token="<eos>"))
-    path.write_text(json.dumps(record | {"scoring": "older scoring code"}))
-    assert not is_scored(document, model())
-
-
-def test_score_path_has_one_file_per_pair() -> None:
-    assert score_path("doc", "gemma") == Path("outputs/scores/doc/gemma.json")
 
 
 def test_parse_models_explains_an_unquoted_dotted_name() -> None:

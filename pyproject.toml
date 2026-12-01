@@ -9,7 +9,9 @@ dependencies = [
     "lxml==6.1.3",
     "matplotlib==3.11.2",
     "modal==1.6.4",
+    "pandas==3.1.2",
     "pypandoc-binary==1.17",
+    "tabulate==0.10.0",
     "tenacity==9.2.1",
     "tiktoken==0.14.0",
 ]
@@ -32,6 +34,7 @@ build-backend = "hatchling.build"
 
 [tool.ruff]
 line-length = 110
+src = ["src"]  # first-party code; modal/ at the root is the Modal app, not the modal package
 target-version = "py312"
 extend-exclude = ["documents"]  # collected text, not our code
 

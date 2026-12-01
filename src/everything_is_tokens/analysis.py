@@ -2,8 +2,6 @@
 
 import json
 import math
-import statistics
-from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 
@@ -43,10 +41,3 @@ def score(model_cross_entropy: float, baseline: float) -> float:
     """1 - model / baseline: 0 is no better than English token frequencies, 1 is perfect prediction.
     Negative if the model does worse than the baseline."""
     return 1 - model_cross_entropy / baseline
-
-
-def pooled_score(model_cross_entropies: Iterable[float], baselines: Iterable[float]) -> float:
-    """The score over a set of documents: 1 - the model's mean cross-entropy per byte / the
-    baseline's, every document weighing the same (McFadden's R2, pooled). Models rank by their mean
-    cross-entropy; the baseline sets only the scale."""
-    return score(statistics.fmean(model_cross_entropies), statistics.fmean(baselines))

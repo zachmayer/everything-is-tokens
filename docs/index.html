@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scores by domain · Everything is Tokens Bench</title>
+<meta name="description" content="How well open-weight LLMs predict text first published after they were trained, by domain.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101317);--ink:light-dark(#191919,#e9ecef);--muted:light-dark(#5c6066,#a3aab3);--rule:light-dark(#dfe2e6,#2a3038);--hot:light-dark(#1b5cb3,#2f7be0);--tag:light-dark(#eef1f4,#1d2229)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px}
+.kicker{margin:0 0 6px;color:var(--muted);font-size:14px}
+.kicker a{color:inherit}
+h1{margin:0;font-size:clamp(28px,4vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:650;max-width:24ch}
+.key{margin:12px 0 0;color:var(--muted);max-width:70ch}
+.sort{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;min-height:44px}
+select:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+main.band{padding-top:0}
+.scroll{overflow-x:auto;border-top:2px solid var(--ink)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px;text-align:right;white-space:nowrap}
+thead th{vertical-align:bottom;font-weight:500;color:var(--muted);border-bottom:1px solid var(--rule)}
+th button{all:unset;cursor:pointer;display:inline-flex;align-items:flex-end;min-height:44px}
+th button:focus-visible{outline:2px solid var(--hot);outline-offset:2px;border-radius:2px}
+th button:hover{color:var(--ink)}
+th.on{color:var(--ink);font-weight:650}
+th.on button::after{content:" \25BE"}
+th.on.asc button::after{content:" \25B4"}
+.model{text-align:left;position:sticky;left:0;z-index:1;background:var(--bg);white-space:normal;max-width:16em}
+td.model{border-bottom:1px solid var(--rule)}
+.rank{display:inline-block;width:2.2ch;margin-right:10px;color:var(--muted);text-align:right}
+.tag{margin-left:8px;padding:1px 6px;border-radius:4px;background:var(--tag);color:var(--muted);font-size:13px}
+td.v{box-shadow:inset 2px 0 var(--bg),inset 0 -2px var(--bg)}
+td.best{font-weight:650}
+tfoot td{color:var(--muted);padding-top:12px}
+tfoot td.model{border-bottom:0}
+.note{margin:14px 0 0;color:var(--muted);font-size:14px;max-width:80ch}
+.note a{color:inherit}
+@media(max-width:600px){th,td{padding:6px}.model{min-width:9.5em;max-width:11em}.rank{margin-right:6px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap head">
+    <div>
+      <p class="kicker"><a href="https://github.com/zachmayer/everything-is-tokens">Everything is Tokens Bench</a></p>
+      <h1 id="headline">Scores by domain</h1>
+      <p class="key" id="key"></p>
+    </div>
+    <label class="sort" for="sort">Sort by <select id="sort"></select></label>
+  </div>
+</header>
+<main class="band">
+  <div class="wrap">
+    <div class="scroll"><table id="matrix"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <p class="note">Click a column to sort by it; click again to reverse. <span class="tag">chat</span> marks a chat-tuned model, scored because it has no base checkpoint. Spread is each column's best minus its worst. <a href="https://github.com/zachmayer/everything-is-tokens/blob/main/METHOD_DETAILS.md">How the scores are made</a>.</p>
+  </div>
+</main>
+<script>
+{
+const DATA = {"month": "2026-11", "documents": 633, "columns": ["Overall", "Biomed", "Code", "Dialogue", "Fiction", "Finance", "Law", "Math", "Multilingual", "News", "Reference", "Science", "Social", "Specs"], "models": [{"name": "gemma-4-31b", "base": true, "scores": [0.8698, 0.8665, 0.9531, 0.7872, 0.7726, 0.8455, 0.8654, 0.9345, 0.914, 0.7781, 0.8307, 0.8837, 0.8378, 0.859]}, {"name": "muse-glimmer-30b", "base": false, "scores": [0.8668, 0.8663, 0.9512, 0.7779, 0.7623, 0.8414, 0.8545, 0.9362, 0.9105, 0.7737, 0.8238, 0.8869, 0.8382, 0.8574]}, {"name": "gemma-4-26b-a4b", "base": true, "scores": [0.8638, 0.8607, 0.9502, 0.7804, 0.7641, 0.8397, 0.8591, 0.9309, 0.9097, 0.7707, 0.8234, 0.8774, 0.8305, 0.8489]}, {"name": "falcon-h1-34b-base", "base": true, "scores": [0.8627, 0.8613, 0.9481, 0.7729, 0.765, 0.8366, 0.8408, 0.9373, 0.9062, 0.77, 0.8181, 0.8826, 0.8334, 0.8489]}, {"name": "qwen3.8-27b", "base": false, "scores": [0.8617, 0.8597, 0.9548, 0.7618, 0.7557, 0.8338, 0.8377, 0.9367, 0.9042, 0.763, 0.8074, 0.8852, 0.8332, 0.8659]}, {"name": "qwen3.5-35b-a3b-base", "base": true, "scores": [0.8616, 0.8629, 0.9491, 0.7665, 0.7579, 0.8354, 0.8431, 0.9368, 0.9056, 0.7643, 0.8127, 0.8828, 0.834, 0.8513]}, {"name": "ministral-3-14b-base", "base": true, "scores": [0.8609, 0.8625, 0.9466, 0.7713, 0.7584, 0.836, 0.8412, 0.9345, 0.9062, 0.7647, 0.8138, 0.8813, 0.8309, 0.8477]}, {"name": "seed-oss-36b-base", "base": true, "scores": [0.8601, 0.8591, 0.9513, 0.772, 0.7632, 0.8363, 0.8398, 0.9347, 0.8953, 0.7652, 0.8166, 0.8781, 0.8288, 0.8526]}, {"name": "nemotron-3.5-lightning-30b-a3b-base", "base": true, "scores": [0.8594, 0.8579, 0.9454, 0.7709, 0.759, 0.8353, 0.8417, 0.9322, 0.9024, 0.7684, 0.8196, 0.8777, 0.829, 0.8434]}, {"name": "kimi-linear-48b-a3b-base", "base": true, "scores": [0.8591, 0.8578, 0.9481, 0.772, 0.7629, 0.8353, 0.8395, 0.9341, 0.8966, 0.7665, 0.8176, 0.8766, 0.8284, 0.8446]}, {"name": "granite-4.1-30b-base", "base": true, "scores": [0.8571, 0.8559, 0.9457, 0.7668, 0.7608, 0.8316, 0.8342, 0.9315, 0.8984, 0.7633, 0.8093, 0.8757, 0.8264, 0.8484]}, {"name": "marin-32b-base", "base": true, "scores": [0.8564, 0.8586, 0.9383, 0.7785, 0.7657, 0.836, 0.8461, 0.9284, 0.88, 0.771, 0.822, 0.8749, 0.8274, 0.8414]}, {"name": "olmo-3-32b", "base": true, "scores": [0.8554, 0.8576, 0.9378, 0.7716, 0.7646, 0.8346, 0.842, 0.9308, 0.881, 0.7657, 0.8117, 0.8762, 0.8297, 0.8437]}, {"name": "apertus-8b", "base": true, "scores": [0.8456, 0.8397, 0.937, 0.7608, 0.7497, 0.8222, 0.8245, 0.912, 0.9011, 0.7541, 0.8028, 0.8537, 0.8119, 0.8294]}, {"name": "gpt-oss-120b", "base": false, "scores": [0.8434, 0.8555, 0.9473, 0.722, 0.6949, 0.8169, 0.8064, 0.9329, 0.887, 0.7362, 0.7997, 0.8764, 0.8168, 0.8406]}, {"name": "lfm2.5-24b-a2b-base", "base": true, "scores": [0.8433, 0.8424, 0.9244, 0.7478, 0.7335, 0.82, 0.8194, 0.9226, 0.8979, 0.7465, 0.8041, 0.8627, 0.8148, 0.8187]}, {"name": "ling-3.0-tiny-base", "base": true, "scores": [0.841, 0.8425, 0.9397, 0.7386, 0.7328, 0.8132, 0.807, 0.9228, 0.8877, 0.7424, 0.8005, 0.8604, 0.8085, 0.8244]}, {"name": "glm-4.7-flash", "base": false, "scores": [0.8382, 0.8294, 0.9392, 0.7416, 0.7376, 0.8053, 0.8068, 0.917, 0.8928, 0.7378, 0.7906, 0.8533, 0.7971, 0.8305]}]};
+const fmt = (v) => v.toFixed(3);
+const cols = DATA.columns.map((label, i) => ({label, get: (m) => m.scores[i]}));
+const NAME = -1;
+const range = cols.map((c) => {
+  const v = DATA.models.map(c.get);
+  return [Math.min(...v), Math.max(...v)];
+});
+let sortBy = 0;
+let desc = true;
+
+const month = (() => {
+  const [y, m] = DATA.month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {month: "long", year: "numeric", timeZone: "UTC"});
+})();
+const domains = cols.slice(1);
+const leaders = {};
+domains.forEach((c) => {
+  const best = DATA.models.reduce((a, b) => (c.get(b) > c.get(a) ? b : a));
+  (leaders[best.name] ??= []).push(c.label);
+});
+const [top, led] = Object.entries(leaders).sort((a, b) => b[1].length - a[1].length)[0];
+document.getElementById("headline").textContent =
+  led.length === domains.length ? `${top} leads every domain` : `${top} leads ${led.length} of ${domains.length} domains`;
+document.getElementById("key").textContent =
+  `Each model's score in each domain, on ${DATA.documents} documents first published in ${month}: ` +
+  "0 = English token frequencies, 1 = perfect. Each column is shaded from its lowest score to its highest; its best is bold.";
+
+const select = document.getElementById("sort");
+for (const [i, c] of cols.entries()) select.add(new Option(c.label, String(i)));
+select.add(new Option("Model name", String(NAME)));
+
+// 6% to 70% blue: dark text stays legible on the darkest cell in both themes
+const shade = (v, [lo, hi]) => `color-mix(in oklab, var(--hot) ${Math.round(6 + 64 * (hi > lo ? (v - lo) / (hi - lo) : 1))}%, var(--bg))`;
+
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+const header = () => {
+  const row = el("tr");
+  const th = (i, cls, label) => {
+    const cell = el("th", cls);
+    const button = el("button", "", label);
+    button.type = "button";
+    button.addEventListener("click", () => sort(i, sortBy === i ? !desc : i !== NAME));
+    cell.append(button);
+    if (sortBy === i) {
+      cell.classList.add("on");
+      if (!desc) cell.classList.add("asc");
+      cell.setAttribute("aria-sort", desc ? "descending" : "ascending");
+    }
+    return cell;
+  };
+  row.append(th(NAME, "model", "Model"));
+  cols.forEach((c, i) => row.append(th(i, "", c.label)));
+  return row;
+};
+
+const render = () => {
+  const key = sortBy === NAME ? (m) => m.name : cols[sortBy].get;
+  const models = [...DATA.models].sort((a, b) => {
+    const order = sortBy === NAME ? key(a).localeCompare(key(b)) : key(a) - key(b);
+    return desc ? -order : order;
+  });
+  const table = document.getElementById("matrix");
+  table.tHead.replaceChildren(header());
+  table.tBodies[0].replaceChildren(...models.map((m, r) => {
+    const row = el("tr");
+    const name = el("td", "model");
+    name.append(el("span", "rank", String(r + 1)), document.createTextNode(m.name));
+    if (!m.base) name.append(el("span", "tag", "chat"));
+    row.append(name);
+    cols.forEach((c, i) => {
+      const v = c.get(m);
+      const cell = el("td", v === range[i][1] ? "v best" : "v", fmt(v));
+      cell.style.background = shade(v, range[i]);
+      row.append(cell);
+    });
+    return row;
+  }));
+  const spread = el("tr");
+  spread.append(el("td", "model", "Spread"));
+  range.forEach(([lo, hi]) => spread.append(el("td", "", fmt(hi - lo))));
+  table.tFoot.replaceChildren(spread);
+  select.value = String(sortBy);
+};
+
+const sort = (i, descending) => {
+  sortBy = i;
+  desc = descending;
+  render();
+};
+select.addEventListener("change", () => sort(Number(select.value), Number(select.value) !== NAME));
+render();
+}
+</script>
+</body>
+</html>

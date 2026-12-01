@@ -9,6 +9,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import to_rgb
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
+from pandas import DataFrame
 
 FRONTIER = "#257de0"  # marks only; text stays in the ink colors
 DOMINATED = "#9c9c9c"
@@ -29,11 +30,14 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
     return frontier
 
 
-def cost_chart(model_rows: list[dict], path: Path) -> None:
-    """An SVG scatter of score against cost per 1,000 documents, every model named, the frontier as a step
-    line.
-    The SVG is byte-identical for the same rows."""
-    points = {row["model"]: (1000 * row["usd_per_document"], row["score"]) for row in model_rows}
+def cost_chart(models: DataFrame, path: Path) -> None:
+    """An SVG scatter of score against cost per 1,000 documents, one point per row (index: model name;
+    columns score and usd_per_document), every model named, the frontier as a step line. The SVG is
+    byte-identical for the same rows."""
+    points = {
+        name: (1000 * usd, score)
+        for name, usd, score in zip(models.index, models["usd_per_document"], models["score"], strict=True)
+    }
     frontier = pareto({name: (cost, -value) for name, (cost, value) in points.items()})
     figure = Figure(figsize=(8, 5.5), facecolor=SURFACE)
     FigureCanvasAgg(figure)  # adjust_text measures labels with this canvas's renderer
@@ -77,9 +81,10 @@ def cost_chart(model_rows: list[dict], path: Path) -> None:
     save(figure, path)
 
 
-def heatmap(rows: list[str], columns: list[str], values: list[list[float]], title: str, path: Path) -> None:
-    """An SVG table of values[row][column], each column shaded from its lowest value (white) to its
-    highest (blue), its best in bold, and each column's spread (best - worst) beneath."""
+def heatmap(table: DataFrame, title: str, path: Path) -> None:
+    """An SVG of the table's values, each column shaded from its lowest value (white) to its highest
+    (blue), its best in bold, and each column's spread (best - worst) beneath."""
+    rows, columns, values = list(table.index), list(table.columns), table.to_numpy().tolist()
     figure = Figure(figsize=(2.9 + 0.8 * len(columns), 1.2 + 0.3 * (len(rows) + 1)), facecolor=SURFACE)
     axes = figure.add_subplot()
     heat = to_rgb(HEAT)

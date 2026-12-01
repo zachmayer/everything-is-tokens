@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 
 from everything_is_tokens import collect
-from everything_is_tokens.sources import law
-from everything_is_tokens.sources.law import (
+from everything_is_tokens.collect.sources import law
+from everything_is_tokens.collect.sources.law import (
     Row,
     author,
     clean_rule,

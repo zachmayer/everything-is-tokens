@@ -1,13 +1,17 @@
-"""Shared pieces of the monthly collectors in everything_is_tokens.sources. Each source module has DOMAINS,
-the domains it serves, and collect(month, limit) -> Iterator[Item]; et collect checks the items and
-writes up to limit per domain to inputs/documents/."""
+"""Gathering a month's documents. Each module in sources/ finds one kind of document: its DOMAINS are the
+domains it serves, and collect(month, limit) yields up to limit items per domain. run() checks each item
+and writes it to inputs/documents/. The rest is shared by the sources: fetching with a cache, and
+turning HTML (pandoc), JATS XML (jats.py) and arXiv's LaTeXML HTML (latexml.py) into Markdown."""
 
 import hashlib
+import importlib
+import pkgutil
 import re
 import time
 import unicodedata
 import urllib.error
 import urllib.request
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -19,6 +23,9 @@ import lxml.html
 import pypandoc
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
+from everything_is_tokens.collect import sources
+from everything_is_tokens.inputs import DOCUMENTS
+
 USER_AGENT = "everything-is-tokens/0.1 (research benchmark; fetches each page once)"
 MIN_BYTES = 4_000  # shorter documents are noisy; whole documents only, never truncated
 MAX_BYTES = 256_000
@@ -28,7 +35,7 @@ CACHE = Path("outputs/cache")  # raw downloads, one folder per source; not in gi
 @dataclass(frozen=True)
 class Item:
     domain: str  # one of DOMAINS
-    source: str  # the module name in everything_is_tokens.sources
+    source: str  # the module name in everything_is_tokens.collect.sources
     url: str  # canonical, tracking stripped
     published: datetime  # first publication, timezone-aware
     license: str  # SPDX id (CC-BY-4.0, CC-BY-SA-4.0, CC0-1.0), "public-domain", or the license URL
@@ -273,3 +280,22 @@ def write(item: Item, directory: Path) -> Path:
     path = directory / f"{doc_id(item)}.md"
     path.write_text(render(item))
     return path
+
+
+SOURCES = tuple(module.name for module in pkgutil.iter_modules(sources.__path__))
+
+
+def run(month: str, names: Iterable[str], limit: int) -> None:
+    """Each named source's documents for the month, up to limit per domain, into inputs/documents/."""
+    DOCUMENTS.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        module = importlib.import_module(f"everything_is_tokens.collect.sources.{name}")
+        written: dict[str, list[Path]] = {domain: [] for domain in module.DOMAINS}
+        for item in module.collect(month, limit):
+            if (reason := check(item, month)) is not None:
+                skip(item.url, reason)
+            elif (DOCUMENTS / f"{doc_id(item)}.md") in written[item.domain]:
+                skip(item.url, "already written")
+            elif len(written[item.domain]) < limit:
+                written[item.domain].append(write(item, DOCUMENTS))
+        click.echo(f"{name}: " + ", ".join(f"{len(paths)} {domain}" for domain, paths in written.items()))

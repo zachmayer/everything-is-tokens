@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pandas as pd
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -29,11 +30,10 @@ def test_the_frontier_is_exactly_the_undominated_points(points: dict[str, tuple[
 
 
 def test_the_chart_is_the_same_svg_every_time(tmp_path: Path) -> None:
-    rows = [
-        {"model": "cheap", "usd_per_document": 0.0005, "score": 0.80},
-        {"model": "best", "usd_per_document": 0.0015, "score": 0.85},
-        {"model": "dominated", "usd_per_document": 0.0016, "score": 0.82},
-    ]
+    rows = pd.DataFrame(
+        {"usd_per_document": [0.0005, 0.0015, 0.0016], "score": [0.80, 0.85, 0.82]},
+        index=["cheap", "best", "dominated"],
+    )
     cost_chart(rows, tmp_path / "a.svg")
     cost_chart(rows, tmp_path / "b.svg")
     assert (tmp_path / "a.svg").read_bytes() == (tmp_path / "b.svg").read_bytes()
@@ -41,8 +41,10 @@ def test_the_chart_is_the_same_svg_every_time(tmp_path: Path) -> None:
 
 
 def test_the_heatmap_is_the_same_svg_every_time(tmp_path: Path) -> None:
-    values = [[0.85, 0.90], [0.80, 0.95]]
-    heatmap(["first", "second (chat)"], ["Overall", "Code"], values, "Title", tmp_path / "a.svg")
-    heatmap(["first", "second (chat)"], ["Overall", "Code"], values, "Title", tmp_path / "b.svg")
+    table = pd.DataFrame(
+        [[0.85, 0.90], [0.80, 0.95]], index=["first", "second (chat)"], columns=["Overall", "Code"]
+    )
+    heatmap(table, "Title", tmp_path / "a.svg")
+    heatmap(table, "Title", tmp_path / "b.svg")
     assert (tmp_path / "a.svg").read_bytes() == (tmp_path / "b.svg").read_bytes()
     assert "second (chat)" in (tmp_path / "a.svg").read_text()
