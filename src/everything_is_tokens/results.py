@@ -17,16 +17,6 @@ PAGE_TEMPLATE = Path(__file__).with_name("domains.html")
 PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "seconds"]
-MODEL_COLUMNS = [
-    "model",
-    "score",
-    "cross_entropy",
-    "documents",
-    "load_seconds",
-    "scoring_seconds",
-    "usd",
-    "usd_per_document",
-]
 
 
 def report() -> None:
@@ -41,7 +31,7 @@ def report() -> None:
 
     RESULTS.mkdir(exist_ok=True)
     scored[PAIR_COLUMNS].to_csv(RESULTS / "pairs.csv", index=False)
-    ranked.reset_index(names="model")[MODEL_COLUMNS].to_csv(RESULTS / "models.csv", index=False)
+    ranked.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
     cost_chart(ranked, RESULTS / "cost_vs_score.svg")
     heatmap(
         domains.rename(index=labels),

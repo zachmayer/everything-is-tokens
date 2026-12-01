@@ -57,7 +57,7 @@ I run every model on [Modal](https://modal.com), in bfloat16 on a single H100 or
 
 Each step is bigger than the last:
 
-1. **One document, one model, on your own GPU:** Linux with an NVIDIA GPU of 24 GB or more. Run `make one`. It prints the document's logloss per byte beside the committed result.
+1. **One document, one model, on your own GPU:** Linux with an NVIDIA GPU of 24 GB or more (vLLM needs both, so on a Mac, start at step 2). Run `make one`. It prints the document's logloss per byte beside the committed result.
 2. **The same on Modal:** set up Modal ([modal/README.md](modal/README.md)), then run `make modal-one`, for a few cents.
 3. **Everything:** `make all` scores every missing pair on Modal (about $20 for a month), then rebuilds the results.
 
