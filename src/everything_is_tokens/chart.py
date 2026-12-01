@@ -7,6 +7,7 @@ import matplotlib as mpl
 from adjustText import adjust_text
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from matplotlib.ticker import FuncFormatter, LogLocator, NullLocator
 from pandas import DataFrame
 
 FRONTIER = "#257de0"  # marks only; text stays in the ink colors
@@ -28,17 +29,22 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
 
 
 def cost_chart(models: DataFrame, path: Path) -> None:
-    """An SVG scatter of score against cost per 1,000 documents, one point per row (index: model name;
-    columns score and usd_per_1000), every model named, the frontier as a step line. The SVG is
-    byte-identical for the same rows."""
+    """An SVG scatter of score against cost per 1,000 documents, one point per row (index: the label to
+    show; columns score and usd_per_1000), every model named, the frontier as a step line. Cost is on a
+    log scale, which spreads out the cheap models where most of them sit. The SVG is byte-identical for
+    the same rows."""
     points = {
         name: (usd, score)
         for name, usd, score in zip(models.index, models["usd_per_1000"], models["score"], strict=True)
     }
     frontier = pareto({name: (cost, -value) for name, (cost, value) in points.items()})
-    figure = Figure(figsize=(8, 5.5), facecolor=SURFACE)
+    figure = Figure(figsize=(9, 7), facecolor=SURFACE)
     FigureCanvasAgg(figure)  # adjust_text measures labels with this canvas's renderer
     axes = figure.add_subplot()
+    axes.set_xscale("log")
+    axes.xaxis.set_major_locator(LogLocator(subs=(1.0, 1.5, 2.0, 3.0, 5.0, 7.5)))
+    axes.xaxis.set_minor_locator(NullLocator())
+    axes.xaxis.set_major_formatter(FuncFormatter(lambda usd, _: f"${usd:g}"))
     axes.step(
         [points[name][0] for name in frontier],
         [points[name][1] for name in frontier],
@@ -64,7 +70,14 @@ def cost_chart(models: DataFrame, path: Path) -> None:
         axes.text(cost, loss, name, fontsize=8, color=INK if name in frontier else MUTED)
         for name, (cost, loss) in points.items()
     ]
-    adjust_text(texts, ax=axes, arrowprops={"arrowstyle": "-", "color": DOMINATED, "linewidth": 0.5})
+    adjust_text(  # labels move off the points too, not just off each other
+        texts,
+        x=[cost for cost, _ in points.values()],
+        y=[score for _, score in points.values()],
+        ax=axes,
+        expand=(1.2, 1.5),
+        arrowprops={"arrowstyle": "-", "color": DOMINATED, "linewidth": 0.5},
+    )
     axes.set_xlabel("Cost per 1,000 documents (US$ of GPU time at Modal list prices)", color=INK)
     axes.set_ylabel("Score (0 = English token frequencies, 1 = perfect)", color=INK)
     axes.tick_params(colors=MUTED)

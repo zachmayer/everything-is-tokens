@@ -44,8 +44,10 @@ def report() -> None:
         replace_table(README.read_text(encoding="utf-8"), ranking(tables["all"], labels)), encoding="utf-8"
     )
     CHARTS.mkdir(parents=True, exist_ok=True)
+    # the chart's labels drop "-base" (only chat models are marked) to leave room in its crowded middle
+    short = {model.name: labels[model.name].replace("-base", "", 1) for model in models}
     for key, table in tables.items():
-        cost_chart(table.rename(index=labels), CHARTS / f"{key}.svg")
+        cost_chart(table.rename(index=short), CHARTS / f"{key}.svg")
     PAGE.write_text(domain_page(tables, models, month), encoding="utf-8")
 
 
