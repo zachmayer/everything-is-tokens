@@ -1,6 +1,14 @@
-from everything_is_tokens.collect import normalize
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from everything_is_tokens import collect
+from everything_is_tokens.collect import Item, normalize
 from everything_is_tokens.collect.sources.econ import (
     fed_math,
+    fetch,
     parse_crs,
     parse_minutes,
     parse_mlr,
@@ -34,9 +42,13 @@ Today I discuss inflation.</p>
 
 
 def test_speech_drops_title_block_and_markers_and_keeps_prose_notes() -> None:
-    body, authors = parse_speech(SPEECH.encode())
-    assert authors == []
-    assert normalize(body) == (
+    page = parse_speech(SPEECH.encode())
+    assert (page.title, page.published, page.authors) == (
+        "The Outlook",
+        datetime(2026, 11, 20, tzinfo=UTC),
+        ("Governor Jane Doe",),
+    )
+    assert normalize(page.body) == (
         "Thank you for the introduction. Today I discuss inflation.\n\n## Inflation\n\nPrices rose 3 percent."
         f"\n\n### Core goods\n\nGoods prices rose too.\n\n## Notes\n\n{PROSE_NOTE}"
     )
@@ -60,9 +72,13 @@ NOTE = """<html><body><div id="content"><div class="row"><div class="col-xs-12 c
 
 
 def test_note_takes_authors_from_byline_and_drops_references() -> None:
-    body, authors = parse_note(NOTE.encode())
-    assert authors == ["Ann Lee", "Bo Kim"]
-    assert normalize(body) == (
+    page = parse_note(NOTE.encode())
+    assert (page.title, page.published, page.authors) == (
+        "Rates and Booms",
+        datetime(2026, 11, 20, tzinfo=UTC),
+        ("Ann Lee", "Bo Kim"),
+    )
+    assert normalize(page.body) == (
         "## 1. Introduction\n\n### 1.1 Setup\n\nWe estimate a VAR.\n\nFigure 1. Responses\n\n"
         "Table 1. Yields\n\n"
         "| Year | Yield |\n|------|-------|\n| 2026 | 4.1   |"
@@ -74,12 +90,15 @@ MINUTES = """<html><body><div id="article"><h3>Minutes of the Federal Open Marke
 <p><strong>Committee Policy Actions</strong><br />Members agreed.</p>
 <p><strong>Voting for this action: </strong>Ann Lee and Bo Kim.</p>
 <p><strong>Attendance</strong><br />Ann Lee, Chair</p><p>Bo Kim</p>
-<hr /></div></body></html>"""
+<hr /></div><div class="lastUpdate" id="lastUpdate">Last Update:
+November 18, 2026</div></body></html>"""
 
 
 def test_minutes_drop_date_and_attendance() -> None:
-    body, _ = parse_minutes(MINUTES.encode())
-    assert normalize(body) == (
+    page = parse_minutes(MINUTES.encode())
+    assert page.title == "Minutes of the Federal Open Market Committee, October 27-28, 2026"
+    assert page.published == datetime(2026, 11, 18, tzinfo=UTC)
+    assert normalize(page.body) == (
         "A joint meeting was held.\n\n## Committee Policy Actions\n\nMembers agreed.\n\n"
         "**Voting for this action:** Ann Lee and Bo Kim."
     )
@@ -99,8 +118,7 @@ CRS_IN_FOCUS = f"""<div><div>AI Investment</div><div>
 
 
 def test_crs_drops_title_and_date_and_unwraps_figure_tables() -> None:
-    body, _ = parse_crs(CRS_IN_FOCUS.encode())
-    assert normalize(body) == (
+    assert normalize(parse_crs(CRS_IN_FOCUS.encode())) == (
         f"AI has grown. It is the thing.\n\nFigure 1. Investment\n\nSource: BEA.\n\n## Notes\n\n{PROSE_NOTE}"
     )
 
@@ -119,9 +137,13 @@ MLR = f"""<html><body><div id="mlr-right-side"><a class="author-name-link" href=
 
 
 def test_mlr_moves_captions_and_sources_out_of_tables() -> None:
-    body, authors = parse_mlr(MLR.encode())
-    assert authors == ["Ann Lee"]
-    assert normalize(body) == (
+    page = parse_mlr(MLR.encode())
+    assert (page.title, page.published, page.authors) == (
+        "Retail jobs",
+        datetime(2026, 11, 16, tzinfo=UTC),
+        ("Ann Lee",),
+    )
+    assert normalize(page.body) == (
         "Retail fell.\n\nChart 1. Jobs\n\n| Year | Jobs |\n|------|------|\n| 2025 | -47  |\n\nSource: BLS."
         f"\n\n## Notes\n\n{PROSE_NOTE}"
     )
@@ -144,3 +166,49 @@ def test_substantive_rejects_citations_disclaimers_and_short_notes() -> None:
 
 def test_fed_math_becomes_standard_tex() -> None:
     assert fed_math("<p>trade $$i$$ at</p><p>$$$$h=1$$$$</p>") == "<p>trade $i$ at</p><p>$$h=1$$</p>"
+
+
+def test_fetch_reads_crs_reports_from_everycrsreport_and_fed_pages_from_their_url(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    version = {
+        "date": "2026-11-12",
+        "title": "AI  Investment",
+        "sourceLink": "https://www.congress.gov/crs-product/IF13346",
+        "formats": [
+            {"format": "PDF", "filename": "files/2026-11-12_IF13346_60d7.pdf"},
+            {"format": "HTML", "filename": "files/2026-11-12_IF13346_e7f6.html"},
+        ],
+    }
+    report = {"number": "IF13346", "topics": ["Economic Policy"], "versions": [version]}
+    treaty = {
+        "number": "IF13347",
+        "topics": ["Foreign Affairs"],
+        "versions": [{**version, "title": "Treaties"}],
+    }
+    revised = {**report, "number": "IF13348", "versions": [version, version]}
+    responses = {
+        "https://www.everycrsreport.com/reports/IF13346.json": json.dumps(report).encode(),
+        "https://www.everycrsreport.com/files/2026-11-12_IF13346_e7f6.html": CRS_IN_FOCUS.encode(),
+        "https://www.everycrsreport.com/reports/IF13347.json": json.dumps(treaty).encode(),
+        "https://www.everycrsreport.com/reports/IF13348.json": json.dumps(revised).encode(),
+        "https://www.federalreserve.gov/newsevents/speech/doe20261120a.htm": SPEECH.encode(),
+    }
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "http_get", responses.__getitem__)
+    crs = "https://www.congress.gov/crs-product/IF13346"
+    published = datetime(2026, 11, 12, tzinfo=UTC)
+    body = parse_crs(CRS_IN_FOCUS.encode())
+    assert fetch(crs) == Item("finance", "econ", crs, published, "public-domain", "AI Investment", body)
+    speech = fetch("https://www.federalreserve.gov/newsevents/speech/doe20261120a.htm")
+    assert isinstance(speech, Item)
+    assert (speech.title, speech.published) == ("The Outlook", datetime(2026, 11, 20, tzinfo=UTC))
+    assert (
+        fetch("https://www.congress.gov/crs-product/IF13347")
+        == "not on an economic, fiscal or agricultural topic"
+    )
+    assert fetch("https://www.congress.gov/crs-product/IF13348") == "revised since it was first published"
+    assert fetch("https://www.congress.gov/crs-product/LSB11500") == "a legal sidebar"
+    assert fetch("https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm") == (
+        "not a Fed speech, FEDS Note or FOMC minutes, a CRS report or an MLR article"
+    )

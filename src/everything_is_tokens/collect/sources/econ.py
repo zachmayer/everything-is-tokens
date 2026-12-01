@@ -13,6 +13,10 @@ public domain.
 CBO is not collected: cbo.gov answers scripts with a bot challenge. Regional Reserve Banks are not
 collected: their publications are copyrighted.
 
+A document's title, date and speaker or authors come from its own page (a CRS report's from
+EveryCRSReport's record of it). Fed pages give a date but no time; FOMC minutes are dated by their page's
+last update, the day they were released.
+
 Candidates from every source are ordered by sha1(url), and at most 2 documents come from any one
 speaker or author. Footnotes that are prose (not citations or disclaimers) become a final "Notes"
 section. Raw article downloads are cached under outputs/cache/econ/; feeds and listings are always refetched.
@@ -82,13 +86,14 @@ MIN_CITATION_SPAN = 80  # a first "sentence" cut short by an abbreviation ("Sen.
 
 
 @dataclass(frozen=True)
-class Candidate:
-    url: str  # canonical
-    fetch_url: str  # where the full text is
-    published: datetime
+class Page:
     title: str
-    kind: str  # speech, note, minutes, crs, mlr: picks the parser
-    authors: tuple[str, ...]  # known before fetching; parsers may add more
+    published: datetime
+    body: str  # Markdown
+    authors: tuple[str, ...]  # speakers and authors, for MAX_PER_AUTHOR
+
+
+type Built = tuple[Item, tuple[str, ...]] | str  # the document and its authors, or why it can't be one
 
 
 def parse_html(data: bytes | str) -> lxml.html.HtmlElement:
@@ -100,26 +105,48 @@ def squash(text: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
-    candidates = [*fed_candidates(month), *crs_candidates(month), *mlr_candidates(month)]
+def page_date(text: str) -> datetime:
+    """A date written like "November 9, 2026", at 00:00 UTC."""
+    return datetime.strptime(squash(text), "%B %d, %Y").replace(tzinfo=UTC)
+
+
+def find(month: str, limit: int) -> Iterator[str]:
+    candidates = [*fed_urls(month), *crs_urls(month), *mlr_urls(month)]
     per_author: Counter[str] = Counter()
-    yielded = 0
-    for candidate in sorted(candidates, key=lambda c: url_hash(c.url)):
-        if yielded == limit:
+    found = 0
+    for url in sorted(candidates, key=url_hash):
+        if found == limit:
             return
-        if any(per_author[name] >= MAX_PER_AUTHOR for name in candidate.authors):
-            skip(candidate.url, "author limit")
+        built = document(url)
+        if isinstance(built, str):
+            skip(url, built)
             continue
-        body, authors = PARSERS[candidate.kind](cached_get(candidate.fetch_url, SOURCE))
-        item = Item(DOMAIN, SOURCE, candidate.url, candidate.published, LICENSE, candidate.title, body)
-        names = {*candidate.authors, *authors}
-        if any(per_author[name] >= MAX_PER_AUTHOR for name in names):
-            skip(candidate.url, "author limit")
+        item, authors = built
+        if any(per_author[name] >= MAX_PER_AUTHOR for name in authors):
+            skip(url, "author limit")
             continue
-        if check(item, month) is None:
-            per_author.update(names)
-            yielded += 1
-        yield item
+        if (reason := check(item, month)) is not None:
+            skip(url, reason)
+            continue
+        per_author.update(set(authors))
+        found += 1
+        yield url
+
+
+def fetch(url: str) -> Item | str:
+    built = document(url)
+    return built if isinstance(built, str) else built[0]
+
+
+def document(url: str) -> Built:
+    """The document at a Fed, CRS or MLR URL with its speaker or authors, or why it can't be one."""
+    if match := re.fullmatch(r"https://www\.congress\.gov/crs-product/(\w+)", url):
+        return crs_document(url, match[1])
+    parsers = [parse for pattern, parse in PAGES.items() if re.fullmatch(pattern, url)]
+    if not parsers:
+        return "not a Fed speech, FEDS Note or FOMC minutes, a CRS report or an MLR article"
+    page = parsers[0](cached_get(url, SOURCE))
+    return Item(DOMAIN, SOURCE, url, page.published, LICENSE, page.title, page.body), page.authors
 
 
 # Candidates
@@ -138,60 +165,66 @@ def rss_items(feed: str) -> list[tuple[str, str, datetime]]:
     ]
 
 
-def fed_candidates(month: str) -> list[Candidate]:
-    candidates = []
-    for title, link, published in rss_items("speeches.xml"):
-        if in_month(published, month):
-            speaker, _, name = title.partition(", ")
-            candidates.append(Candidate(link, link, published, name, "speech", (speaker,)))
-    for title, link, published in rss_items("feds_notes.xml"):
-        if in_month(published, month):
-            name = title.removeprefix("FEDS Note: ")
-            candidates.append(Candidate(link, link, published, name, "note", ()))
+def fed_urls(month: str) -> list[str]:
+    """Speeches, FEDS Notes and FOMC minutes the Board's feeds date in the month."""
+    feeds = [*rss_items("speeches.xml"), *rss_items("feds_notes.xml")]
+    urls = [link for _, link, published in feeds if in_month(published, month)]
     for title, link, published in rss_items("press_all.xml"):
         if in_month(published, month) and title.startswith("Minutes of the Federal Open Market Committee"):
             release = parse_html(http_get(link))
             minutes = release.xpath('//a[contains(@href, "fomcminutes") and contains(@href, ".htm")]/@href')
-            url = FED + minutes[0]
-            candidates.append(Candidate(url, url, published, title, "minutes", ()))
-    return candidates
+            urls.append(FED + minutes[0])
+    return urls
 
 
-def crs_candidates(month: str) -> list[Candidate]:
+def crs_urls(month: str) -> list[str]:
+    """New reports that EveryCRSReport's list dates in the month and crs_version() takes."""
     rows = csv.DictReader(io.StringIO(http_get(f"{CRS}/reports.csv").decode("utf-8")))
-    candidates = []
-    for row in rows:
-        if not row["latestPubDate"].startswith(month) or row["number"].startswith("LSB"):
-            continue
-        report = json.loads(cached_get(f"{CRS}/{row['url']}", SOURCE))
-        topics = set(report["topics"])
-        economic = "Economic Policy" in topics and "Foreign Affairs" not in topics
-        if not (economic or CRS_TITLE.search(row["title"])) or len(report["versions"]) != 1:
-            continue
-        version = report["versions"][0]
-        published = datetime.strptime(version["date"], "%Y-%m-%d").replace(tzinfo=UTC)
-        files = [f["filename"] for f in version["formats"] if f["format"] == "HTML"]
-        if files and in_month(published, month):
-            url = version["sourceLink"]
-            candidates.append(
-                Candidate(url, f"{CRS}/{files[0]}", published, squash(version["title"]), "crs", ())
-            )
-    return candidates
+    numbers = [row["number"] for row in rows if row["latestPubDate"].startswith(month)]
+    return [
+        f"https://www.congress.gov/crs-product/{n}" for n in numbers if not isinstance(crs_version(n), str)
+    ]
 
 
-def mlr_candidates(month: str) -> list[Candidate]:
+def crs_version(number: str) -> dict | str:
+    """The one version of a new CRS report on an economic, fiscal or agricultural topic with an HTML
+    text, from EveryCRSReport, or why the report can't be a document."""
+    if number.startswith("LSB"):
+        return "a legal sidebar"
+    report = json.loads(cached_get(f"{CRS}/reports/{number}.json", SOURCE))
+    if len(report["versions"]) != 1:
+        return "revised since it was first published"
+    version = report["versions"][0]
+    topics = set(report["topics"])
+    economic = "Economic Policy" in topics and "Foreign Affairs" not in topics
+    if not (economic or CRS_TITLE.search(version["title"])):
+        return "not on an economic, fiscal or agricultural topic"
+    if not any(f["format"] == "HTML" for f in version["formats"]):
+        return "no HTML text"
+    return version
+
+
+def crs_document(url: str, number: str) -> Built:
+    version = crs_version(number)
+    if isinstance(version, str):
+        return version
+    published = datetime.strptime(version["date"], "%Y-%m-%d").replace(tzinfo=UTC)
+    filename = next(f["filename"] for f in version["formats"] if f["format"] == "HTML")
+    body = parse_crs(cached_get(f"{CRS}/{filename}", SOURCE))
+    return Item(DOMAIN, SOURCE, url, published, LICENSE, squash(version["title"]), body), ()
+
+
+def mlr_urls(month: str) -> list[str]:
+    """MLR articles linked from the journal's front page and dated in the month."""
     listing = parse_html(http_get(MLR))
     links = sorted(set(listing.xpath(f'//a[starts-with(@href, "/opub/mlr/{month[:4]}/article/")]/@href')))
-    candidates = []
-    for link in links:
-        url = "https://www.bls.gov" + link
-        article = parse_html(cached_get(url, SOURCE)).get_element_by_id("mlr-main-article")
-        dated = article.find_class("date")[0].text_content().strip()
-        published = datetime.strptime(dated, "%m/%d/%Y").replace(tzinfo=UTC)
-        title = squash(article.xpath(".//h1")[0].text_content())
-        if in_month(published, month):
-            candidates.append(Candidate(url, url, published, title, "mlr", ()))
-    return candidates
+    urls = ["https://www.bls.gov" + link for link in links]
+    return [url for url in urls if in_month(mlr_date(parse_html(cached_get(url, SOURCE))), month)]
+
+
+def mlr_date(page: lxml.html.HtmlElement) -> datetime:
+    dated = page.get_element_by_id("mlr-main-article").find_class("date")[0].text_content().strip()
+    return datetime.strptime(dated, "%m/%d/%Y").replace(tzinfo=UTC)
 
 
 # Cleaning
@@ -332,8 +365,12 @@ def fed_figures(root: lxml.html.HtmlElement) -> None:
     drop(root.xpath(".//a[@class='watchLive']"))
 
 
-def parse_speech(data: bytes) -> tuple[str, list[str]]:
+def parse_speech(data: bytes) -> Page:
     article = parse_html(data).get_element_by_id("article")
+    heading = article.find_class("heading")[0]
+    title = squash(heading.find_class("title")[0].text_content())
+    speaker = squash(heading.find_class("speaker")[0].text_content())
+    published = page_date(heading.find_class("article__time")[0].text_content())
     body = next(
         d
         for d in article.xpath("./div")
@@ -352,30 +389,36 @@ def parse_speech(data: bytes) -> tuple[str, list[str]]:
     fed_figures(body)
     retag(body, {"h3": "h2", "h4": "h2", "h5": "h3"})
     inline_headings(body, {"strong": "h2", "em": "h3"})
-    return finish(body, notes), []
+    return Page(title, published, finish(body, notes), (speaker,))
 
 
-def parse_note(data: bytes) -> tuple[str, list[str]]:
+def parse_note(data: bytes) -> Page:
     content = parse_html(data).get_element_by_id("content")
     body = next(d for d in content.xpath(".//div[contains(@class, 'col-md-8')]") if d.xpath("./h3"))
     title = body.xpath("./h3")[0]
     byline = title.getnext()
+    drop_markers(title)
     drop_markers(byline)
     authors = [name for name in re.split(r",\s*(?:and\s+)?|\s+and\s+", squash(byline.text_content())) if name]
     date = title.getprevious()
+    heading, published = squash(title.text_content()), page_date(date.text_content())
     references = body.xpath('./h4[normalize-space(.) = "References"]')
     notes = split_at_rule(body)
-    drop([e for e in (date, title, byline) if e is not None])
+    drop([date, title, byline])
     if references:
         drop([references[0], *references[0].itersiblings()])
     fed_figures(body)
     retag(body, {"h4": "h2", "h5": "p"})
     inline_headings(body, {"strong": "h3", "em": "h4"})
-    return finish(body, notes), authors
+    return Page(heading, published, finish(body, notes), tuple(authors))
 
 
-def parse_minutes(data: bytes) -> tuple[str, list[str]]:
-    body = parse_html(data).get_element_by_id("article")
+def parse_minutes(data: bytes) -> Page:
+    page = parse_html(data)
+    body = page.get_element_by_id("article")
+    meeting = squash(body.xpath("./p/strong")[0].text_content())
+    title = f"{squash(body.xpath('./h3')[0].text_content())}, {meeting}"
+    published = page_date(page.get_element_by_id("lastUpdate").text_content().partition(":")[2])
     notes = split_at_rule(body)
     drop(body.xpath("./h3"))
     inline_headings(body, {"strong": "h2", "em": "h3"})
@@ -386,10 +429,10 @@ def parse_minutes(data: bytes) -> tuple[str, list[str]]:
     attendance = body.xpath('./h2[normalize-space(.) = "Attendance"]')
     if attendance:
         drop([attendance[0], *attendance[0].itersiblings()])
-    return finish(body, notes), []
+    return Page(title, published, finish(body, notes), ())
 
 
-def parse_crs(data: bytes) -> tuple[str, list[str]]:
+def parse_crs(data: bytes) -> str:
     root = parse_html(data)
     drop(root.find_class("ReportHeader"))
     drop(root.xpath("//h1"))
@@ -413,13 +456,15 @@ def parse_crs(data: bytes) -> tuple[str, list[str]]:
             notes = [cell for s in section for cell in s.xpath(".//tr/td[2]")]
         drop([heading, *section])
     drop(root.xpath("//hr"))
-    return finish(root, notes), []
+    return finish(root, notes)
 
 
-def parse_mlr(data: bytes) -> tuple[str, list[str]]:
+def parse_mlr(data: bytes) -> Page:
     page = parse_html(data)
-    authors = [squash(a.text_content()) for a in page.find_class("author-name-link")]
+    authors = tuple(squash(a.text_content()) for a in page.find_class("author-name-link"))
+    published = mlr_date(page)
     article = page.get_element_by_id("mlr-main-article")
+    title = squash(article.xpath(".//h1")[0].text_content())
     notes = article.find_class("MsoEndnoteText")
     drop(article.find_class("date"))
     drop(article.xpath(".//h1"))
@@ -428,13 +473,12 @@ def parse_mlr(data: bytes) -> tuple[str, list[str]]:
     drop(article.xpath('.//div[starts-with(@id, "chart") and not(normalize-space(.))]'))
     drop(article.find_class("MsoEndnoteReference"))
     retag(article, {"h3": "h2", "h4": "h3"})
-    return finish(article, notes), authors
+    return Page(title, published, finish(article, notes), authors)
 
 
-PARSERS: dict[str, Callable[[bytes], tuple[str, list[str]]]] = {
-    "speech": parse_speech,
-    "note": parse_note,
-    "minutes": parse_minutes,
-    "crs": parse_crs,
-    "mlr": parse_mlr,
+PAGES: dict[str, Callable[[bytes], Page]] = {  # a URL pattern: the parser of its pages
+    r"https://www\.federalreserve\.gov/newsevents/speech/\w+\.htm": parse_speech,
+    r"https://www\.federalreserve\.gov/econres/notes/feds-notes/[\w-]+\.html": parse_note,
+    r"https://www\.federalreserve\.gov/monetarypolicy/fomcminutes\d{8}\.htm": parse_minutes,
+    r"https://www\.bls\.gov/opub/mlr/\d{4}/article/[\w-]+\.htm": parse_mlr,
 }
