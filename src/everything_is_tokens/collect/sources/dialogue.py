@@ -384,7 +384,10 @@ def crec_granules(package: str) -> dict[str, tuple[str, datetime]]:
     """(title, publication date) of each House and Senate granule of a daily issue with two or more
     Members speaking, by URL."""
     mods = lxml.etree.fromstring(cached_get(f"{GOVINFO}/metadata/pkg/{package}/mods.xml", SOURCE))
-    ingested = utc(mods.findtext(f"{MODS}extension/{MODS}dateIngested") or "")
+    # a calendar date in Washington, kept as that day at 00:00 UTC (utc() would read it as London time)
+    ingested = datetime.fromisoformat(mods.findtext(f"{MODS}extension/{MODS}dateIngested") or "").replace(
+        tzinfo=UTC
+    )
     granules = {}
     for granule in mods.iterfind(f"{MODS}relatedItem[@type='constituent']"):
         extension = granule.find(f"{MODS}extension")

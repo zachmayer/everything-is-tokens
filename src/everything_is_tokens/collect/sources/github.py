@@ -129,20 +129,21 @@ REPO_FIELDS = """
   nameWithOwner stargazerCount createdAt isArchived isFork licenseInfo { spdxId }
   primaryLanguage { name } defaultBranchRef { name }
 """
-SEARCH = """
-query($q: String!, $after: String) {
-  search(query: $q, type: ISSUE, first: 50, after: $after) {
+PR_FIELDS = """
+  number url title mergedAt baseRefName baseRefOid changedFiles
+  author { login __typename }
+  labels(first: 20) { nodes { name } }
+  mergeCommit { oid }
+  files(first: 100) { nodes { path changeType additions deletions } }
+"""
+SEARCH = f"""
+query($q: String!, $after: String) {{
+  search(query: $q, type: ISSUE, first: 50, after: $after) {{
     issueCount
-    pageInfo { hasNextPage endCursor }
-    nodes { ... on PullRequest {
-      number url title mergedAt baseRefName baseRefOid changedFiles
-      author { login __typename }
-      labels(first: 20) { nodes { name } }
-      mergeCommit { oid }
-      files(first: 100) { nodes { path changeType additions deletions } }
-    } }
-  }
-}
+    pageInfo {{ hasNextPage endCursor }}
+    nodes {{ ... on PullRequest {{ {PR_FIELDS} }} }}
+  }}
+}}
 """
 DETAIL = """
 query($owner: String!, $name: String!, $number: Int!) {
@@ -154,16 +155,15 @@ query($owner: String!, $name: String!, $number: Int!) {
 """
 # The repo's license and language, and the PRs search finds for a commit. (A commit's
 # associatedPullRequests won't do: for a PR merged in a rollup, as in rust-lang/rust, it's the rollup.)
-MERGED = """
-query($owner: String!, $name: String!, $q: String!) {
-  repository(owner: $owner, name: $name) { licenseInfo { spdxId } primaryLanguage { name } }
-  search(query: $q, type: ISSUE, first: 100) {
-    nodes { ... on PullRequest {
-      number mergedAt baseRefOid mergeCommit { oid }
-      files(first: 100) { nodes { path changeType additions deletions } }
-    } }
-  }
-}
+MERGED = f"""
+query($owner: String!, $name: String!, $q: String!) {{
+  repository(owner: $owner, name: $name) {{
+    licenseInfo {{ spdxId }} primaryLanguage {{ name }} defaultBranchRef {{ name }}
+  }}
+  search(query: $q, type: ISSUE, first: 100) {{
+    nodes {{ ... on PullRequest {{ {PR_FIELDS} }} }}
+  }}
+}}
 """
 BLOB_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/blob/([0-9a-f]{40})/(.+)")
 
@@ -448,10 +448,19 @@ def added(repo: str, merge: str, base: str, path: str) -> tuple[str | None, str]
     return None, new["text"]
 
 
-def pr_file_reason(repo: str, pr: dict, path: str, month: str) -> str | None:
-    """Why a file a PR merged in the month can't be a document, or None: a commit from before the month,
-    AI help, a file that isn't new text, or one copied from code already in the repo. fetch() asks
-    this of every URL, listed or added by hand."""
+def file_reason(repo: str, pr: dict, default_branch: str, path: str, month: str) -> str | None:
+    """Why a file a PR merged in the month can't be a document, or None: the PR's listing (author,
+    branch, title, size, labels), not a file of enough lines the PR added, a vendored or generated path, a
+    commit from before the month, AI help, a file that isn't new text, or one copied from code already in
+    the repo. fetch() asks this of every URL, listed or added by hand."""
+    if (reason := pr_reason(pr, default_branch)) is not None:
+        return reason
+    files = [f for f in (pr["files"] or {"nodes": []})["nodes"] if f is not None]
+    entry = next((f for f in files if f["path"] == path), None)
+    if entry is None or entry["changeType"] != "ADDED" or entry["additions"] < MIN_ADDED_LINES:
+        return f"not a file of {MIN_ADDED_LINES} or more lines that the PR added"
+    if (reason := path_reason(path)) is not None:
+        return reason
     owner, name = repo.split("/")
     detail = graphql(DETAIL, {"owner": owner, "name": name, "number": pr["number"]})
     if (reason := commits_reason(detail["repository"]["pullRequest"], month)) is not None:
@@ -490,7 +499,8 @@ def fetch(url: str) -> Item | str:
         return "no pull request merged as this commit"
     pr = merged[0]
     published = datetime.fromisoformat(pr["mergedAt"])
-    if (reason := pr_file_reason(repo, pr, path, f"{published:%Y-%m}")) is not None:
+    default_branch = answer["repository"]["defaultBranchRef"]["name"]
+    if (reason := file_reason(repo, pr, default_branch, path, f"{published:%Y-%m}")) is not None:
         return reason
     _, text = added(repo, oid, pr["baseRefOid"], path)
     return Item("code", "github", url, published, spdx, f"{repo}:{path}", body(text, lang[0]))

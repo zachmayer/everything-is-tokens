@@ -1,12 +1,12 @@
 # Everything is Tokens Bench
 
-How well open-weight LLMs predict text written after they were trained.
+How well open-weight LLMs predict text published after they were trained.
 
 LLMs are fundamentally next-token predictors. That sounds narrow, but it is remarkably powerful: everything an LLM writes, from an email to a proof, is built one predicted token at a time. String together the right sequence of tokens and you can prove the Riemann hypothesis (which is, itself, a sequence of perplexing tokens).
 
 That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each next token, and score those predictions against the actual tokens with logloss. (Closed models won't do: you need the probability the model gives every token of a document you choose, and their APIs don't report it.)
 
-The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 617 documents in 13 domains that their sources date to November 2026: new arXiv papers, court opinions and Wikipedia articles, code, debates and fiction, among others, converted to Markdown and screened for reposts, translations, earlier drafts and, in 8 of the 13 domains, disclosed AI writing. For now, I only test models that fit on a single GPU.
+The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 616 documents in 13 domains that their sources date to November 2026: new arXiv papers, court opinions and Wikipedia articles, code, debates and fiction, among others, converted to Markdown and screened for reposts, translations, earlier drafts and, in 8 of the 13 domains, disclosed AI writing. For now, I only test models that fit on a single GPU.
 
 In November 2026:
 
@@ -22,16 +22,16 @@ In November 2026:
 |      1 | gemma-4-31b                         |   0.869 |                      $2.26 |
 |      2 | muse-glimmer-30b (chat)             |   0.866 |                      $2.05 |
 |      3 | gemma-4-26b-a4b                     |   0.863 |                      $0.83 |
-|      4 | falcon-h1-34b-base                  |   0.862 |                      $3.17 |
-|      5 | qwen3.8-27b (chat)                  |   0.861 |                      $1.92 |
-|      6 | qwen3.5-35b-a3b-base                |   0.861 |                      $1.14 |
+|      4 | falcon-h1-34b-base                  |   0.862 |                      $3.18 |
+|      5 | qwen3.8-27b (chat)                  |   0.861 |                      $1.93 |
+|      6 | qwen3.5-35b-a3b-base                |   0.860 |                      $1.14 |
 |      7 | ministral-3-14b-base                |   0.860 |                      $1.04 |
 |      8 | seed-oss-36b-base                   |   0.859 |                      $2.94 |
-|      9 | nemotron-3.5-lightning-30b-a3b-base |   0.859 |                      $0.97 |
+|      9 | nemotron-3.5-lightning-30b-a3b-base |   0.858 |                      $0.97 |
 |     10 | kimi-linear-48b-a3b-base            |   0.858 |                      $0.98 |
 |     11 | granite-4.1-30b-base                |   0.856 |                      $1.96 |
 |     12 | marin-32b-base                      |   0.855 |                      $2.15 |
-|     13 | olmo-3-32b                          |   0.854 |                      $2.22 |
+|     13 | olmo-3-32b                          |   0.854 |                      $2.23 |
 |     14 | apertus-8b                          |   0.845 |                      $0.97 |
 |     15 | lfm2.5-24b-a2b-base                 |   0.842 |                      $0.72 |
 |     16 | gpt-oss-120b (chat)                 |   0.842 |                      $1.15 |
@@ -51,7 +51,7 @@ For ranks 5–6, 8–9, 9–10, 11–12 and 15–16, the 95% interval of the sco
 
 Logloss, cross-entropy and log perplexity are three names for one number. I heard all three in different contexts for almost a decade before I realized they measure the *same thing*.
 
-[Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure AI labs target in pretraining: it is exactly what a large pretraining run minimizes. Most labs believe lower perplexity is what lets reinforcement learning (RL) fine-tuning turn a model into a "conversational assistant", an "AI coding agent" or a "paperclip maximizer". So this benchmark measures that same loss, per byte, on text the models haven't seen. [Uncheatable Eval](https://github.com/Jellyfish042/uncheatable_eval) had the same idea, scoring base models on text from the past week or two; this benchmark adds thirteen domains, a check of each model against the date its weights were committed, and a cost for each model.
+[Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure AI labs target in pretraining: it is exactly what a large pretraining run minimizes. Most labs believe lower perplexity is what lets reinforcement learning (RL) fine-tuning turn a model into a "conversational assistant", an "AI coding agent" or a "paperclip maximizer". So this benchmark measures that same loss, per byte, on text newer than the models. [Uncheatable Eval](https://github.com/Jellyfish042/uncheatable_eval) had the same idea, scoring base models on text from the past week or two; this benchmark adds thirteen domains, a check of each model against the date its weights were committed, and a cost for each model.
 
 ## How the score works
 

@@ -14,8 +14,8 @@ CBO is not collected: cbo.gov answers scripts with a bot challenge. Regional Res
 collected: their publications are copyrighted.
 
 A document's title, date and speaker or authors come from its own page (a CRS report's from
-EveryCRSReport's record of it). Fed pages give a date but no time; FOMC minutes are dated by their page's
-last update, the day they were released.
+EveryCRSReport's record of it). Fed pages give a date but no time; FOMC minutes are dated by the press release
+that published them, in the Board's press feed (about two months of releases).
 
 Candidates from every source are ordered by sha1(url), and at most 2 documents come from any one
 speaker or author. Footnotes that are prose (not citations or disclaimers) become a final "Notes"
@@ -31,9 +31,9 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from zoneinfo import ZoneInfo
+from functools import cache
 
 import lxml.etree
 import lxml.html
@@ -142,9 +142,14 @@ def document(url: str) -> Built:
     if match := re.fullmatch(r"https://www\.congress\.gov/crs-product/(\w+)", url):
         return crs_document(url, match[1])
     parsers = [parse for pattern, parse in PAGES.items() if re.fullmatch(pattern, url)]
-    if not parsers:
+    if re.fullmatch(MINUTES, url):
+        if url not in minutes_releases():
+            return "FOMC minutes that no press release in the Board's feed published"
+        page = parse_minutes(cached_get(url, SOURCE), minutes_releases()[url])
+    elif parsers:
+        page = parsers[0](cached_get(url, SOURCE))
+    else:
         return "not a Fed speech, FEDS Note or FOMC minutes, a CRS report or an MLR article"
-    page = parsers[0](cached_get(url, SOURCE))
     return Item(DOMAIN, SOURCE, url, page.published, LICENSE, page.title, page.body), page.authors
 
 
@@ -168,12 +173,20 @@ def fed_urls(month: str) -> list[str]:
     """Speeches, FEDS Notes and FOMC minutes the Board's feeds date in the month."""
     feeds = [*rss_items("speeches.xml"), *rss_items("feds_notes.xml")]
     urls = [link for _, link, published in feeds if in_month(published, month)]
+    return urls + [url for url, released in minutes_releases().items() if in_month(released, month)]
+
+
+@cache
+def minutes_releases() -> dict[str, datetime]:
+    """Each FOMC minutes page that a press release in the Board's press feed published, with the time
+    the release went out."""
+    releases = {}
     for title, link, published in rss_items("press_all.xml"):
-        if in_month(published, month) and title.startswith("Minutes of the Federal Open Market Committee"):
+        if title.startswith("Minutes of the Federal Open Market Committee"):
             release = parse_html(http_get(link))
             minutes = release.xpath('//a[contains(@href, "fomcminutes") and contains(@href, ".htm")]/@href')
-            urls.append(FED + minutes[0])
-    return urls
+            releases[FED + minutes[0]] = published
+    return releases
 
 
 def crs_urls(month: str) -> list[str]:
@@ -412,12 +425,11 @@ def parse_note(data: bytes) -> Page:
     return Page(heading, published, finish(body, notes), tuple(authors))
 
 
-def parse_minutes(data: bytes) -> Page:
+def parse_minutes(data: bytes, released: datetime) -> Page:
     page = parse_html(data)
     body = page.get_element_by_id("article")
     meeting = squash(body.xpath("./p/strong")[0].text_content())
     title = f"{squash(body.xpath('./h3')[0].text_content())}, {meeting}"
-    published = minutes_released(meeting)
     notes = split_at_rule(body)
     drop(body.xpath("./h3"))
     inline_headings(body, {"strong": "h2", "em": "h3"})
@@ -428,18 +440,7 @@ def parse_minutes(data: bytes) -> Page:
     attendance = body.xpath('./h2[normalize-space(.) = "Attendance"]')
     if attendance:
         drop([attendance[0], *attendance[0].itersiblings()])
-    return Page(title, published, finish(body, notes), ())
-
-
-def minutes_released(meeting: str) -> datetime:
-    """When the Fed released a meeting's minutes: three weeks after the meeting's last day, at 2 p.m.
-    Eastern, as it always does. The page's "Last Update" moves whenever the page is edited."""
-    last = re.split(r"\s*[-\u2013]\s*", meeting)[-1]  # "28, 2026", or "November 1, 2026" across months
-    if not last[0].isalpha():
-        last = f"{meeting.split(maxsplit=1)[0]} {last}"
-    eastern = ZoneInfo("America/New_York")
-    day = datetime.strptime(squash(last), "%B %d, %Y").replace(tzinfo=eastern) + timedelta(days=21)
-    return day.replace(hour=14).astimezone(UTC)
+    return Page(title, released, finish(body, notes), ())
 
 
 def parse_crs(data: bytes) -> str:
@@ -486,9 +487,9 @@ def parse_mlr(data: bytes) -> Page:
     return Page(title, published, finish(article, notes), authors)
 
 
+MINUTES = r"https://www\.federalreserve\.gov/monetarypolicy/fomcminutes\d{8}\.htm"  # dated by their release
 PAGES: dict[str, Callable[[bytes], Page]] = {  # a URL pattern: the parser of its pages
     r"https://www\.federalreserve\.gov/newsevents/speech/\w+\.htm": parse_speech,
     r"https://www\.federalreserve\.gov/econres/notes/feds-notes/[\w-]+\.html": parse_note,
-    r"https://www\.federalreserve\.gov/monetarypolicy/fomcminutes\d{8}\.htm": parse_minutes,
     r"https://www\.bls\.gov/opub/mlr/\d{4}/article/[\w-]+\.htm": parse_mlr,
 }

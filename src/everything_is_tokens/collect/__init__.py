@@ -32,6 +32,7 @@ from everything_is_tokens.inputs import DOCUMENTS
 USER_AGENT = "everything-is-tokens/0.1 (research benchmark; fetches each page once)"
 MIN_BYTES = 4_000  # shorter documents are noisy; whole documents only, never truncated
 MAX_BYTES = 256_000
+MAX_REPEATED = 0.25  # the share of a document's bytes that may repeat an earlier paragraph verbatim
 CACHE = Path("outputs/cache")  # raw downloads, one folder per source; not in git
 
 
@@ -317,7 +318,7 @@ def render(item: Item) -> str:
     return front + f"# {title}\n\n{normalize(item.body)}\n"
 
 
-def check(item: Item, month: str) -> str | None:
+def check(item: Item, month: str) -> str | None:  # noqa: PLR0911 -- one return per rule, in order
     """Why the item can't be a document, or None."""
     if item.domain not in DOMAINS:
         return f"unknown domain {item.domain!r}"
@@ -328,10 +329,24 @@ def check(item: Item, month: str) -> str | None:
     size = len(normalize(item.body).encode("utf-8"))
     if not MIN_BYTES <= size <= MAX_BYTES:
         return f"{size} bytes, outside [{MIN_BYTES}, {MAX_BYTES}]"
+    if repeated_share(item.body) > MAX_REPEATED:
+        return f"over {MAX_REPEATED:.0%} of its text repeats an earlier paragraph verbatim"
     prose = LITERAL.sub("", item.body)
     if re.search(r"!\[|\]\(#|data:image|</?(?:div|span|img|a|table|p|br)\b", prose):
         return "an image, an internal link, a data URI or HTML left outside code and math"
     return None
+
+
+def repeated_share(text: str) -> float:
+    """The share of the text's bytes in paragraphs of 200 or more characters that repeat an earlier one:
+    a model can copy those from its context."""
+    seen: set[str] = set()
+    repeated = 0
+    for paragraph in (part.strip() for part in text.split("\n\n")):
+        if len(paragraph) >= 200 and paragraph in seen:  # noqa: PLR2004 -- long enough not to repeat by chance
+            repeated += len(paragraph.encode("utf-8"))
+        seen.add(paragraph)
+    return repeated / len(text.encode("utf-8"))
 
 
 def write(item: Item, directory: Path) -> Path:

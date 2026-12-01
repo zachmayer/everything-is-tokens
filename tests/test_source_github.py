@@ -218,51 +218,61 @@ def test_a_new_month_searches_for_namesakes_again(monkeypatch: pytest.MonkeyPatc
 
 URL = "https://github.com/FreeRDP/FreeRDP/blob/52075207e3fb114caa441f22afe12d0b94d30565/server/shadow/shadow_autodetect.c"
 RUST_URL = "https://github.com/rust-lang/rust/blob/e231e211e55651a30bebb1f34101a0d6c59b92b3/library/alloc/src/collections/retain.rs"
-# PRs as GitHub's search for a commit names them (saved answers to MERGED)
-FREERDP_PR = {  # FreeRDP/FreeRDP#14125, merged as URL's commit
-    "number": 14125,
-    "files": {
-        "nodes": [
-            {
-                "path": "server/shadow/shadow_autodetect.c",
-                "changeType": "ADDED",
-                "additions": 60,
-                "deletions": 0,
-            }
-        ]
-    },
-    "mergedAt": "2026-11-10T18:49:29Z",
-    "baseRefOid": "7e8f117206c268b7c366beeb0b8cd6b4c7a2b65b",
-    "mergeCommit": {"oid": "52075207e3fb114caa441f22afe12d0b94d30565"},
-}
-ROLLUP_PR = {  # rust-lang/rust#166588, the rollup that merged RUST_URL's commit
-    "number": 166588,
-    "files": {"nodes": []},
-    "mergedAt": "2026-11-26T17:46:20Z",
-    "baseRefOid": "86e8c946f12c16ad26be9e4813cec57232290d99",
-    "mergeCommit": {"oid": "b3d5b3ffa10b2a162f2a2b001378d46e32ec3980"},
-}
-RETAIN_PR = {  # rust-lang/rust#164252, merged as RUST_URL's commit
-    "number": 164252,
-    "files": {
-        "nodes": [
-            {
-                "path": "library/alloc/src/collections/retain.rs",
-                "changeType": "ADDED",
-                "additions": 60,
-                "deletions": 0,
-            }
-        ]
-    },
-    "mergedAt": "2026-11-26T17:46:21Z",
-    "baseRefOid": "137d1d49458b73b7b85d2c1599d8730886d65e47",
-    "mergeCommit": {"oid": "e231e211e55651a30bebb1f34101a0d6c59b92b3"},
-}
+
+
+def merged_pr(number: int, merged_at: str, base: str, merge: str, *paths: str) -> dict:
+    """A PR as GitHub's search for a commit names it (PR_FIELDS): by a person, into the default branch,
+    adding paths."""
+    added = [{"path": path, "changeType": "ADDED", "additions": 60, "deletions": 0} for path in paths]
+    return {
+        "number": number,
+        "url": f"https://github.com/o/r/pull/{number}",
+        "title": "Add a module",
+        "mergedAt": merged_at,
+        "baseRefName": "main",
+        "baseRefOid": base,
+        "changedFiles": len(paths),
+        "author": {"login": "someone", "__typename": "User"},
+        "labels": {"nodes": []},
+        "mergeCommit": {"oid": merge},
+        "files": {"nodes": added},
+    }
+
+
+FREERDP_SHA = "52075207e3fb114caa441f22afe12d0b94d30565"
+RUST_SHA = "e231e211e55651a30bebb1f34101a0d6c59b92b3"
+# FreeRDP/FreeRDP#14125, merged as URL's commit
+FREERDP_PR = merged_pr(
+    14125,
+    "2026-11-10T18:49:29Z",
+    "7e8f117206c268b7c366beeb0b8cd6b4c7a2b65b",
+    FREERDP_SHA,
+    "server/shadow/shadow_autodetect.c",
+)
+# rust-lang/rust#166588, the rollup that merged RUST_URL's commit
+ROLLUP_PR = merged_pr(
+    166588,
+    "2026-11-26T17:46:20Z",
+    "86e8c946f12c16ad26be9e4813cec57232290d99",
+    "b3d5b3ffa10b2a162f2a2b001378d46e32ec3980",
+)
+# rust-lang/rust#164252, merged as RUST_URL's commit
+RETAIN_PR = merged_pr(
+    164252,
+    "2026-11-26T17:46:21Z",
+    "137d1d49458b73b7b85d2c1599d8730886d65e47",
+    RUST_SHA,
+    "library/alloc/src/collections/retain.rs",
+)
 
 
 def merged(language: str, *prs: dict, spdx: str = "Apache-2.0") -> dict:
     """GitHub's answer to MERGED: the repo's license and language, and the PRs the search found."""
-    repository = {"licenseInfo": {"spdxId": spdx}, "primaryLanguage": {"name": language}}
+    repository = {
+        "licenseInfo": {"spdxId": spdx},
+        "primaryLanguage": {"name": language},
+        "defaultBranchRef": {"name": "main"},
+    }
     return {"data": {"repository": repository, "search": {"nodes": list(prs)}}}
 
 
@@ -321,3 +331,20 @@ def test_fetch_refuses_files_it_cannot_date_or_license(
         monkeypatch, tmp_path / "october", [merged("C", FREERDP_PR), detail_answer("2026-10-27T09:00:00Z")]
     )
     assert github.fetch(URL) == "a commit from before the month"
+    # and the listing's checks: the PR's author, the file's place in the PR, its path
+    bot = {**FREERDP_PR, "author": {"login": "renovate", "__typename": "Bot"}}
+    offline(monkeypatch, tmp_path / "bot", [merged("C", bot)])
+    assert github.fetch(URL) == "bot author"
+    unlisted = {**FREERDP_PR, "files": {"nodes": []}}
+    offline(monkeypatch, tmp_path / "unlisted", [merged("C", unlisted)])
+    assert github.fetch(URL) == "not a file of 60 or more lines that the PR added"
+    vendored = f"https://github.com/FreeRDP/FreeRDP/blob/{FREERDP_SHA}/vendor/dep/impl.c"
+    vendor_pr = merged_pr(
+        1,
+        "2026-11-10T18:49:29Z",
+        "7e8f117206c268b7c366beeb0b8cd6b4c7a2b65b",
+        FREERDP_SHA,
+        "vendor/dep/impl.c",
+    )
+    offline(monkeypatch, tmp_path / "vendored", [merged("C", vendor_pr)])
+    assert github.fetch(vendored) == "in vendor/"

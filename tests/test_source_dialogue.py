@@ -9,9 +9,11 @@ import pytest
 from everything_is_tokens import collect
 from everything_is_tokens.collect import Item
 from everything_is_tokens.collect.sources.dialogue import (
+    GOVINFO,
     OPEN_PARLIAMENT,
     Turn,
     committee_turns,
+    crec_granules,
     crec_turns,
     fetch,
     hansard_times,
@@ -207,6 +209,18 @@ MODS = b"""<mods xmlns="http://www.loc.gov/mods/v3">
 <extension><granuleClass>HOUSE</granuleClass><accessId>CREC-2026-11-18-pt1-PgH6267</accessId>
 <congMember role="SPEAKING"/></extension></relatedItem>
 </mods>"""
+
+
+def test_a_congressional_record_keeps_its_calendar_day(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    summer = MODS.replace(b"2026-11-19", b"2027-06-01")  # London is on summer time, an hour ahead of UTC
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(
+        collect, "http_get", {f"{GOVINFO}/metadata/pkg/CREC-2027-05-28/mods.xml": summer}.__getitem__
+    )
+    granules = crec_granules("CREC-2027-05-28")
+    assert {published for _, published in granules.values()} == {datetime(2027, 6, 1, tzinfo=UTC)}
 
 
 def test_fetch_reads_each_kind_of_record_from_its_api(

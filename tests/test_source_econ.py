@@ -96,7 +96,7 @@ November 18, 2026</div></body></html>"""
 
 
 def test_minutes_drop_date_and_attendance() -> None:
-    page = parse_minutes(MINUTES.encode())
+    page = parse_minutes(MINUTES.encode(), datetime(2026, 11, 18, 19, tzinfo=UTC))
     assert page.title == "Minutes of the Federal Open Market Committee, October 27-28, 2026"
     assert page.published == datetime(2026, 11, 18, 19, tzinfo=UTC)
     assert normalize(page.body) == (
@@ -215,6 +215,34 @@ def test_fetch_reads_crs_reports_from_everycrsreport_and_fed_pages_from_their_ur
     )
 
 
-def test_minutes_are_dated_three_weeks_after_the_meeting() -> None:
-    assert econ.minutes_released("October 27\u201328, 2026").isoformat() == "2026-11-18T19:00:00+00:00"
-    assert econ.minutes_released("April 30-May 1, 2025").isoformat() == "2025-05-22T18:00:00+00:00"
+PRESS_FEED = """<rss><channel>
+<item><title>Minutes of the Federal Open Market Committee, October 27-28, 2026</title>
+<link>https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm</link>
+<pubDate>Wed, 18 Nov 2026 19:00:00 GMT</pubDate></item>
+<item><title>Minutes of the Board's discount rate meetings on October 19 and October 28, 2026</title>
+<link>https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm</link>
+<pubDate>Tue, 24 Nov 2026 19:00:00 GMT</pubDate></item>
+</channel></rss>"""
+
+
+def test_minutes_are_dated_by_the_press_release_that_published_them(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    minutes = "https://www.federalreserve.gov/monetarypolicy/fomcminutes20261028.htm"
+    release = '<html><body><a href="/monetarypolicy/fomcminutes20261028.htm">HTML</a></body></html>'
+    responses = {
+        "https://www.federalreserve.gov/feeds/press_all.xml": PRESS_FEED.encode(),
+        "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm": release.encode(),
+        minutes: MINUTES.encode(),
+    }
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "http_get", responses.__getitem__)
+    monkeypatch.setattr(econ, "http_get", responses.__getitem__)
+    econ.minutes_releases.cache_clear()
+    item = econ.fetch(minutes)
+    assert isinstance(item, Item)
+    assert item.published == datetime(2026, 11, 18, 19, tzinfo=UTC)
+    assert econ.fetch("https://www.federalreserve.gov/monetarypolicy/fomcminutes20260917.htm") == (
+        "FOMC minutes that no press release in the Board's feed published"
+    )
+    econ.minutes_releases.cache_clear()

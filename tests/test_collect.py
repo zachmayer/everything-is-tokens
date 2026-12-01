@@ -181,3 +181,21 @@ def test_merged_table_cells_leave_every_value_under_its_header() -> None:
     assert rows[0] == ["Model", "Inputs", "", "Score"]
     assert rows[2] == ["", "Integrals", "J-couplings", "R2"]
     assert rows[3] == ["Vanilla", "yes", "no", "0.8"]
+
+
+def test_check_rejects_a_document_that_repeats_itself() -> None:
+    paragraph = "A paragraph long enough to count as one that repeats. " * 5
+    unique = "\n\n".join(f"Paragraph {i}: {paragraph}" for i in range(20))
+    published = datetime(2026, 11, 2, tzinfo=UTC)
+    item = Item("reference", "wikipedia", "https://example.org/a", published, "CC-BY-SA-4.0", "T", unique)
+    assert check(item, "2026-11") is None
+    doubled = Item(
+        "reference",
+        "wikipedia",
+        "https://example.org/b",
+        published,
+        "CC-BY-SA-4.0",
+        "T",
+        f"{unique}\n\n{unique}",
+    )
+    assert check(doubled, "2026-11") == "over 25% of its text repeats an earlier paragraph verbatim"
