@@ -4,19 +4,28 @@ version = "0.1.0"
 description = "How well open-weight LLMs predict text published after they were trained."
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.12"
+requires-python = "==3.12.*"
 dependencies = [
     "adjusttext==1.4.0",
     "click==8.5.1",
     "lxml==6.1.3",
     "matplotlib==3.11.2",
     "modal==1.6.4",
-    "numpy==2.5.5",
+    "numpy==2.3.5",
     "pandas==3.1.2",
     "pypandoc-binary==1.17",
     "tabulate==0.10.0",
     "tenacity==9.2.1",
     "tiktoken==0.14.0",
+]
+
+[project.optional-dependencies]
+# The scoring stack, which the cache key and tests/test_inputs.py freeze: vLLM's CUDA build on Linux
+# (Modal, or your own NVIDIA GPU), its macOS build with vllm-metal on a Mac (make one only).
+gpu = [
+    "transformers==5.22.2",
+    "vllm==0.34.0",
+    "vllm-metal==0.34.0 ; sys_platform == 'darwin'",
 ]
 
 [project.scripts]
@@ -26,6 +35,7 @@ et = "everything_is_tokens.cli:main"
 dev = [
     "hypothesis==6.170.24",
     "lxml-stubs==0.5.1",
+    "packaging==26.4",
     "pytest==9.2.0",
     "ruff==0.17.6",
     "ty==0.0.113",
@@ -55,9 +65,20 @@ select = [
 ]
 
 [tool.ty.analysis]
-# Installed only where vLLM runs (Linux): the Modal image, and make one's environment.
-allowed-unresolved-imports = ["vllm.**", "transformers", "huggingface_hub.**"]
+# The gpu extra's packages, as Any: ty checks the same whether or not the extra is installed.
+replace-imports-with-any = ["vllm", "vllm.**", "transformers", "transformers.**", "huggingface_hub", "huggingface_hub.**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["error"]
+
+[tool.uv]
+# Linux on x86-64 (Modal, NVIDIA GPUs) and Macs on Apple silicon: the platforms vLLM's builds cover.
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64' and platform_python_implementation == 'CPython'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64' and platform_python_implementation == 'CPython'",
+]
+
+[tool.uv.sources]
+vllm = { url = "https://github.com/vllm-project/vllm/releases/download/v0.34.0/vllm-0.34.0%2Bcpu-cp38-abi3-macosx_11_0_arm64.whl", marker = "sys_platform == 'darwin'" }
+vllm-metal = { url = "https://github.com/vllm-project/vllm-metal/releases/download/v0.34.0/vllm_metal-0.34.0-cp312-cp312-macosx_15_0_arm64.whl" }

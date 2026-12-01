@@ -1,0 +1,22 @@
+{
+  "hf": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16",
+  "revision": "e0ac9ee3dfd02be21b5479edfc2f671ed269d0a2",
+  "gpu": "H100!",
+  "start_token": "</s>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-12-03T06:23:18.000Z",
+  "candidates": [
+    {
+      "token": "</s>",
+      "nats": 714.1934786873098
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 786.4090748400486
+    },
+    {
+      "token": "<s>",
+      "nats": 816.0865354679408
+    }
+  ]
+}

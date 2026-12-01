@@ -1,0 +1,14 @@
+{
+  "hf": "Qwen/Qwen3-30B-A3B-Base",
+  "revision": "1b75feb79f60b8dc6c5bc769a898c206a1c6a4f9",
+  "gpu": "H100!",
+  "start_token": "<|endoftext|>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-04-28T07:16:38.000Z",
+  "candidates": [
+    {
+      "token": "<|endoftext|>",
+      "nats": 714.300376167811
+    }
+  ]
+}

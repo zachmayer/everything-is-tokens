@@ -1,7 +1,7 @@
 """Teacher-forced token log-probs with vLLM on one GPU: each model loaded once, each document's scores
 returned as it finishes, a document longer than one window scored in overlapping windows. The same code
-runs on Modal (modal/app.py) and on your machine (et score), with the packages pinned in requirements.txt
-beside this file; on a Mac, vLLM runs on Metal (requirements-mac.txt), for et check only."""
+runs on Modal (modal/app.py) and on your machine (et score), with the packages uv.lock pins for the gpu
+extra; on a Mac, that extra installs vLLM's Metal build, for et check only."""
 
 import gc
 import time
@@ -10,7 +10,7 @@ from collections.abc import Iterator
 
 from huggingface_hub import snapshot_download
 from tenacity import retry, stop_after_attempt, wait_exponential
-from transformers import AutoConfig, AutoTokenizer
+from transformers import AutoConfig, AutoTokenizer, PreTrainedTokenizerBase
 from vllm import LLM, SamplingParams
 from vllm.inputs import TokensPrompt
 
@@ -81,7 +81,7 @@ def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
     return sorted(candidates, key=lambda candidate: candidate["nats"])
 
 
-def load(spec: ModelSpec) -> tuple[AutoTokenizer, LLM]:
+def load(spec: ModelSpec) -> tuple[PreTrainedTokenizerBase, LLM]:
     tokenizer = AutoTokenizer.from_pretrained(
         spec["hf"],
         revision=spec["revision"],
@@ -104,7 +104,7 @@ def load(spec: ModelSpec) -> tuple[AutoTokenizer, LLM]:
     return tokenizer, llm
 
 
-def token_id(tokenizer: AutoTokenizer, token: str) -> int:
+def token_id(tokenizer: PreTrainedTokenizerBase, token: str) -> int:
     ids = tokenizer.convert_tokens_to_ids([token])
     # Round-trip rather than compare with the unknown token: GPT-style tokenizers make <|endoftext|>
     # their unknown token too.
@@ -114,7 +114,7 @@ def token_id(tokenizer: AutoTokenizer, token: str) -> int:
     return ids[0]
 
 
-def start_candidates(tokenizer: AutoTokenizer, spec: ModelSpec) -> list[int]:
+def start_candidates(tokenizer: PreTrainedTokenizerBase, spec: ModelSpec) -> list[int]:
     """Every token the tokenizer or the model config names as a start or end of text."""
     config = AutoConfig.from_pretrained(
         spec["hf"], revision=spec["revision"], trust_remote_code=spec["trust_remote_code"]
@@ -132,7 +132,7 @@ def start_candidates(tokenizer: AutoTokenizer, spec: ModelSpec) -> list[int]:
     return list(dict.fromkeys(token for token in named if token is not None))
 
 
-def encode(tokenizer: AutoTokenizer, text: str) -> list[int]:
+def encode(tokenizer: PreTrainedTokenizerBase, text: str) -> list[int]:
     """The text's tokens. Literal special-token strings in the text are plain text. The tokens must
     decode back to the exact text: otherwise the model would be scored on a normalized text but
     credited for every original byte."""

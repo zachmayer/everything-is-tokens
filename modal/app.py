@@ -5,19 +5,22 @@ and costs: README.md beside this file.
     uv run modal run modal/app.py::check --model apertus-8b    one document, saving nothing
     uv run modal run modal/app.py::score                       every missing pair, saved
     uv run modal run modal/app.py::calibrate --name NAME --hf ORG/REPO
+    uv run modal run modal/app.py::prune                       the models' weights off the Volume
 """
 
+import shutil
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import modal
 
 from everything_is_tokens import inputs
-from everything_is_tokens.score import REQUIREMENTS, Candidate, ModelSpec, TextResult, cache
+from everything_is_tokens.score import Candidate, ModelSpec, TextResult, cache
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .uv_pip_install(requirements=[str(REQUIREMENTS)])
+    .uv_sync(extras=["gpu"], uv_version="0.13.9")  # uv.lock's versions, as on your machine
     .add_local_python_source("everything_is_tokens")
 )
 weights = modal.Volume.from_name("hf-cache", create_if_missing=True)
@@ -109,3 +112,23 @@ def calibrate(  # noqa: PLR0913 -- one parameter per command-line option, as et 
         spec, inputs.read_document(inputs.CALIBRATION).text
     )
     print(inputs.save_calibration(name, spec, committed, candidates, base=not chat))
+
+
+@app.function(volumes={HF_HOME: weights}, cpu=1.0, timeout=3600)
+def delete_weights(repos: list[str]) -> list[str]:
+    """Delete these Hugging Face repos' downloads from the Volume; the folders it removed."""
+    folders = [Path(HF_HOME) / "hub" / f"models--{repo.replace('/', '--')}" for repo in repos]
+    removed = [folder for folder in folders if folder.exists()]
+    for folder in removed:
+        shutil.rmtree(folder)
+    weights.commit()
+    return [folder.name for folder in removed]
+
+
+@app.local_entrypoint()
+def prune() -> None:
+    """Delete every model's weights from the Volume after a month's run, so it stays under Modal's free
+    1 TiB between runs; the next run downloads them again. Other projects' models on the Volume stay."""
+    models = inputs.parse_models(inputs.MODELS.read_text(encoding="utf-8"))
+    for folder in delete_weights.remote(sorted({model.hf for model in models})):
+        print(f"deleted {folder}")

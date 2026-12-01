@@ -1,19 +1,17 @@
 """Scoring: engine.py runs a model over each document on one GPU, and cache.py keeps the results in
 outputs/scores/. This module holds what decides a score besides the text and the model, and the shapes
 passed between the two. It imports only the standard library, so every machine can import it: the engine
-needs vLLM, which only the pinned GPU packages bring."""
+needs vLLM, which only the gpu extra installs."""
 
-from pathlib import Path
 from typing import TypedDict
 
 VLLM_VERSION = "0.34.0"
 TRANSFORMERS_VERSION = "5.22.2"
 SCORER_VERSION = 6  # bump when a change alters scores, so every cached score is redone
-# Every package the engine runs with, pinned, so a rebuilt environment scores the same way.
-REQUIREMENTS = Path(__file__).with_name("requirements.txt")
-# Its hash when the scores were made. A change to any pin can change scores, so it needs SCORER_VERSION
-# bumped (every score redone) and this updated; tests/test_inputs.py holds the two together.
-REQUIREMENTS_SHA256 = "29075367201361c133c7e7c66d50843c16c7ca8340acbf55fd4dac761ecd301a"
+# Every package the scores ran with: vllm, transformers and their dependencies on Linux, as uv.lock's gpu
+# extra pins them, hashed. A change to any of them can change scores, so it needs SCORER_VERSION bumped
+# (every score redone) and this updated; tests/test_inputs.py holds the two together.
+GPU_PACKAGES_SHA256 = "74e7e8081b7889bf46e46e67448f6c40c89bef8ff02cf6f1aee3caf65eb4026a"
 MAX_MODEL_LEN = 4096  # fixed for every model and document; every model here supports at least this
 # Text tokens per prompt: the start token comes first, and vLLM needs room for the one generated token.
 WINDOW = MAX_MODEL_LEN - 2

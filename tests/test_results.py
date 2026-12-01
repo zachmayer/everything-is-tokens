@@ -96,14 +96,12 @@ def test_the_ranking_is_a_markdown_table_best_first() -> None:
     assert [cell.strip() for cell in lines[0].strip("|").split("|")] == [
         "Rank",
         "Model",
-        "Cross-entropy per byte",
         "Score",
         "Cost per 1,000 documents",
     ]
     assert [cell.strip() for cell in lines[3].strip("|").split("|")] == [
         "1\u20132",
         "small (chat)",
-        "0.350",
         "0.850",
         "$0.90",
     ]

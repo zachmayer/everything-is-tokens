@@ -11,9 +11,6 @@ import click
 from everything_is_tokens import collect, inputs, results
 from everything_is_tokens.score import TRANSFORMERS_VERSION, VLLM_VERSION, cache
 
-# The pinned vLLM packages the GPU commands (score, check, calibrate) run with on this machine
-PACKAGES = f"src/everything_is_tokens/score/requirements{'-mac' if sys.platform == 'darwin' else ''}.txt"
-
 
 @click.group()
 def main() -> None:
@@ -121,10 +118,10 @@ def load(names: tuple[str, ...], limit: int | None) -> tuple[list[inputs.Model],
 
 
 def gpu_engine(*, saves: bool) -> ModuleType:
-    """score/engine.py, imported only by the commands that run it: it needs vLLM, which the project's own
-    environment doesn't install. A command that saves runs only on Linux, so every saved score and
+    """score/engine.py, imported only by the commands that run it: it needs vLLM, which only the gpu extra
+    installs. A command that saves runs only on Linux, so every saved score and
     calibration comes from an NVIDIA GPU; a Mac (vLLM on Metal) can check a score but not save one."""
-    run_it = f"Run it as `make one` does: uv run --locked --with-requirements {PACKAGES} et <command>"
+    run_it = "Run it with the gpu extra, as `make one` does: uv run --locked --extra gpu et <command>"
     if saves and sys.platform != "linux":
         msg = "Saved scores all come from NVIDIA GPUs: run this on Linux or Modal. On a Mac, make one checks."
         raise click.ClickException(msg)
@@ -139,6 +136,6 @@ def gpu_engine(*, saves: bool) -> ModuleType:
             f"{TRANSFORMERS_VERSION}. {run_it}."
         )
         raise click.ClickException(msg)
-    from everything_is_tokens.score import engine  # noqa: PLC0415 -- needs vLLM, which only make one adds
+    from everything_is_tokens.score import engine  # noqa: PLC0415 -- needs vLLM, which only the gpu extra adds
 
     return engine

@@ -1,0 +1,18 @@
+{
+  "hf": "mistralai/Mistral-Nemo-Base-2407",
+  "revision": "a4477a2f977929a969745b69bbd62e03043551a5",
+  "gpu": "H100!",
+  "start_token": "<s>",
+  "trust_remote_code": false,
+  "weights_committed": "2024-07-18T12:58:49.000Z",
+  "candidates": [
+    {
+      "token": "<s>",
+      "nats": 733.7547972293723
+    },
+    {
+      "token": "</s>",
+      "nats": 763.1132173014048
+    }
+  ]
+}

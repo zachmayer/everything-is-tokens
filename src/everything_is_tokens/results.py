@@ -16,14 +16,16 @@ RESULTS = Path("outputs/results")
 README = Path("README.md")
 PAGE_TEMPLATE = Path(__file__).with_name("domains.html")
 PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
+EXAMPLE_MODEL = "apertus-8b"  # make one's default; its score of the first document goes in git as an example
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 PAIR_COLUMNS = ["doc_id", "model", "cross_entropy", "seconds"]
 DOCUMENT_COLUMNS = ["doc_id", "domain", "bytes", "baseline"]
 
 
 def report() -> None:
-    """Write documents.csv, pairs.csv, models.csv and the cost chart to outputs/results/, the ranking
-    into README.md, and the sortable domain page to docs/index.html."""
+    """Write documents.csv, pairs.csv, models.csv, the cost chart and example_score.json (one pair's raw
+    scores, as outputs/scores/ keeps them) to outputs/results/, the ranking into README.md, and the domain
+    page to docs/index.html."""
     models, documents = inputs.load()
     month = documents[0].published[:7]  # inputs.load checked that every document shares it
     scored = pairs(models, documents)
@@ -35,6 +37,9 @@ def report() -> None:
     RESULTS.mkdir(exist_ok=True)
     scored.drop_duplicates("doc_id")[DOCUMENT_COLUMNS].to_csv(RESULTS / "documents.csv", index=False)
     scored[PAIR_COLUMNS].to_csv(RESULTS / "pairs.csv", index=False)
+    (example,) = [model for model in models if model.name == EXAMPLE_MODEL]
+    record = cache.cached(documents[0], example)
+    (RESULTS / "example_score.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     ranked.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
     cost_chart(ranked.rename(index=labels), RESULTS / "cost_vs_score.svg")
     README.write_text(
@@ -124,14 +129,11 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
                 for low, high in zip(table["rank_low"], table["rank_high"], strict=True)
             ],
             "Model": [labels[name] for name in table.index],
-            "Cross-entropy per byte": table["cross_entropy"].map("{:.3f}".format).to_numpy(),
             "Score": table["score"].map("{:.3f}".format).to_numpy(),
             "Cost per 1,000 documents": table["usd_per_1000"].map("${:.2f}".format).to_numpy(),
         }
     )
-    return shown.to_markdown(
-        index=False, colalign=("right", "left", "right", "right", "right"), disable_numparse=True
-    )
+    return shown.to_markdown(index=False, colalign=("right", "left", "right", "right"), disable_numparse=True)
 
 
 def rank_ranges(

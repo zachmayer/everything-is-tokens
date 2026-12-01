@@ -94,8 +94,7 @@ def describe(model: Model, document: Document, logprobs: list[float]) -> str:
 
 @functools.cache
 def committed() -> dict[tuple[str, str], float]:
-    """Each (doc_id, model)'s cross-entropy per byte in the committed results, if there are any. Read
-    with csv rather than pandas: this module runs in the Modal image, which has no pandas."""
+    """Each (doc_id, model)'s cross-entropy per byte in the committed results, if there are any."""
     if not COMMITTED.exists():
         return {}
     with COMMITTED.open() as handle:

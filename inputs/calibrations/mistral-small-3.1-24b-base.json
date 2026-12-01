@@ -1,0 +1,18 @@
+{
+  "hf": "mistralai/Mistral-Small-3.1-24B-Base-2503",
+  "revision": "ba6496e3dce1d0bdc93848804b1d4b9d5f3c57bc",
+  "gpu": "H100!",
+  "start_token": "<s>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-03-18T13:08:45.000Z",
+  "candidates": [
+    {
+      "token": "<s>",
+      "nats": 699.7048601495335
+    },
+    {
+      "token": "</s>",
+      "nats": 713.8408443484223
+    }
+  ]
+}
