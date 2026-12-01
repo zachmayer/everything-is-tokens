@@ -12,9 +12,9 @@ from everything_is_tokens.collect.sources import news
 LONG = "<p>" + "Reporting that runs long enough to pass the size check. " * 90 + "</p>"
 
 
-def blocks_text(fragment: str, caption_xpath: str = "") -> list[str]:
+def blocks_text(fragment: str) -> list[str]:
     root = lxml.html.fromstring(f"<div>{fragment}</div>")
-    return [b.text_content().strip() for b in news.kept_blocks(root, caption_xpath)]
+    return [b.text_content().strip() for b in news.kept_blocks(root)]
 
 
 def test_kept_blocks_drops_notes_bios_embeds_and_promos() -> None:
@@ -33,7 +33,7 @@ def test_kept_blocks_drops_notes_bios_embeds_and_promos() -> None:
     assert blocks_text(fragment) == ["First real paragraph.", "A real quote.", "Last real paragraph."]
 
 
-def test_kept_blocks_turns_figure_captions_into_paragraphs_without_credits() -> None:
+def test_kept_blocks_keeps_a_figures_tables_but_not_its_caption() -> None:
     fragment = (
         "<p>Text.</p>"
         '<figure><img src="x.jpg"><figcaption><span class="caption">A map.</span>'
@@ -41,7 +41,7 @@ def test_kept_blocks_turns_figure_captions_into_paragraphs_without_credits() -> 
         '<figure class="wp-block-table"><table><tr><td>cell</td></tr></table></figure>'
         "<p>More text.</p>"
     )
-    assert blocks_text(fragment, './/span[@class="caption"]') == ["Text.", "A map.", "cell", "More text."]
+    assert blocks_text(fragment) == ["Text.", "cell", "More text."]
 
 
 def test_formatted_only_tells_notes_from_reporting() -> None:
@@ -65,7 +65,7 @@ def test_to_markdown_renumbers_headings_and_keeps_typography() -> None:
     root = lxml.html.fromstring(
         f"<div><h5><strong>Different words</strong></h5><p>{typography}<br>next</p></div>"
     )
-    text = news.to_markdown(news.kept_blocks(root, ""))
+    text = news.to_markdown(news.kept_blocks(root))
     assert text.splitlines() == [
         "## Different words",
         "",
@@ -84,47 +84,13 @@ def test_wordpress_item_skips_republished_posts_but_not_360info_license_line() -
             "Attribution 4.0</i></a><i> by </i><a href='y'><i>360info</i></a><i>™.</i></p>"
         },
     }
-    item = news.wordpress_item(post, "CC-BY-4.0", "")
+    item = news.wordpress_item(post, "CC-BY-4.0")
     assert isinstance(item, Item)
     assert item.title == "A \u2018title\u2019"
     assert item.published == datetime(2026, 11, 5, 5, 25, 12, tzinfo=UTC)
     assert "360info" not in item.body
     republished = {**post, "content": {"rendered": "<p><em>Originally published by HKFP.</em></p>" + LONG}}
-    assert news.wordpress_item(republished, "CC-BY-4.0", "") == "republished, translated or a newsletter"
-
-
-def conversation_page(canonical: str, lang: str = "en-US") -> str:
-    return (
-        f'<html lang="{lang}"><head><link rel="canonical" href="{canonical}" />'
-        '<meta property="og:title" content="What are AI chips?" /><meta name="author" content="Ann Lee" />'
-        '</head><body><time itemprop="datePublished" datetime="2026-11-24T20:08:14Z"></time>'
-        f'<div itemprop="articleBody">{LONG}<div class="slot">ad</div></div></body></html>'
-    )
-
-
-def test_conversation_item_reads_the_article_page() -> None:
-    url = "https://theconversation.com/what-are-ai-chips-297128"
-    built = news.conversation_item(url, conversation_page(url))
-    assert not isinstance(built, str)
-    item, keys = built
-    assert item.title == "What are AI chips?"
-    assert item.published == datetime(2026, 11, 24, 20, 8, 14, tzinfo=UTC)
-    assert item.license == "CC-BY-ND-4.0"
-    assert "ad" not in item.body.split()
-    assert keys == ["conversation-author:Ann Lee"]
-    assert news.conversation_item(url, conversation_page(url, "fr")) == "not English"
-    elsewhere = conversation_page("https://theconversation.com/other-1")
-    assert news.conversation_item(url, elsewhere) == "canonical URL elsewhere"
-
-
-def test_conversation_urls_keeps_the_months_entries() -> None:
-    sitemap = (
-        '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        "<url><loc>https://theconversation.com/a-1</loc><lastmod>2026-11-25T13:39:48Z</lastmod></url>"
-        "<url><loc>https://theconversation.com/b-2</loc><lastmod>2026-10-31T23:59:59Z</lastmod></url>"
-        "</urlset>"
-    )
-    assert news.conversation_urls(sitemap, "2026-11") == ["https://theconversation.com/a-1"]
+    assert news.wordpress_item(republished, "CC-BY-4.0") == "republished, translated or a newsletter"
 
 
 def built(url: str, keys: list[str]) -> news.Built:
@@ -162,34 +128,81 @@ def test_fetch_reads_a_post_from_its_outlets_api_by_slug(
     api = "https://360info.org/wp-json/wp/v2/posts"
     fields = "_fields=id%2Cdate_gmt%2Clink%2Ctitle%2Ccontent%2Ccategories"
     moved = {**post, "link": "https://360info.org/2026/moved/"}
-    article = "https://theconversation.com/what-are-ai-chips-297128"
     responses = {
         f"{api}?slug=a-story&{fields}": json.dumps([post]).encode(),
         f"{api}?slug=moved&{fields}": json.dumps([moved]).encode(),
-        article: conversation_page(article).encode(),
     }
     monkeypatch.setattr(collect, "CACHE", tmp_path)
     monkeypatch.setattr(collect, "http_get", responses.__getitem__)
     monkeypatch.setattr(news, "REQUEST_PAUSE", 0.0)
     published = datetime(2026, 11, 5, 5, 25, 12, tzinfo=UTC)
-    body = news.body_from_html(LONG, "")
+    body = news.body_from_html(LONG)
     title = "A \u2018story\u2019"
     assert news.fetch(url) == Item("news", "news", url, published, "CC-BY-4.0", title, body)
     assert news.fetch("https://360info.org/moved/") == "no post at this URL"
-    conversation = news.fetch(article)
-    assert isinstance(conversation, Item)
-    assert conversation.title == "What are AI chips?"
     announcement = "https://globalvoices.org/2026/11/02/global-voices-turns-21/"
     assert news.fetch(announcement) == "an announcement by the outlet"
-    other = "not a Global Voices, Conversation, ProPublica or 360info URL"
-    assert news.fetch("https://example.org/a-story/") == other
+    other = "not a Global Voices or 360info URL"
+    assert news.fetch("https://theconversation.com/what-are-ai-chips-297128") == other
+    assert news.fetch("https://www.propublica.org/article/trump-tariff-refunds-corporate-bonuses") == other
 
 
-def test_narrative_in_graphics_tells_stories_from_chart_notes() -> None:
-    chart = '<figure class="graphics-embed"><style>.g{}</style><p>Note: one. Source: two. Three.</p></figure>'
-    story = '<figure class="graphics-embed"><p>' + "He arrived. " * 8 + "</p></figure>"
-    assert not news.narrative_in_graphics("<p>Text.</p>" + chart)
-    assert news.narrative_in_graphics("<p>Text.</p>" + story)
+GLOBAL_VOICES_POST = (
+    "https://globalvoices.org/2026/11/06/venezuela-welcomes-opposition-leader-maria-corina-machado-home/"
+)
+# That post's page as served, cut to the head's charset, title and author tags.
+GLOBAL_VOICES_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta property="og:title" content="Venezuela welcomes opposition leader Mar\u00eda Corina Machado home" />
+<meta name="author" content="\u00d3scar Calles" />
+</head>
+<body></body>
+</html>
+"""
+
+
+def serve_global_voices(monkeypatch: pytest.MonkeyPatch, cache: Path, page: str) -> None:
+    """Serve GLOBAL_VOICES_POST from Global Voices' API, and page as its article page, into an empty
+    cache."""
+    url = GLOBAL_VOICES_POST
+    post = {
+        "id": 1,
+        "date_gmt": "2026-11-06T06:00:36",
+        "link": url,
+        "title": {"rendered": "Venezuela welcomes opposition leader Mar\u00eda Corina Machado home"},
+        "content": {"rendered": LONG},
+        "author": 7,
+    }
+    fields = "_fields=id%2Cdate_gmt%2Clink%2Ctitle%2Ccontent%2Cauthor"
+    responses = {
+        f"{news.GLOBAL_VOICES}?slug={news.slug(url)}&{fields}": json.dumps([post]).encode(),
+        url: page.encode(),
+    }
+    monkeypatch.setattr(collect, "CACHE", cache)
+    monkeypatch.setattr(collect, "http_get", responses.__getitem__)
+    monkeypatch.setattr(news, "REQUEST_PAUSE", 0.0)
+
+
+def test_global_voices_credits_the_author_its_page_names(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    serve_global_voices(monkeypatch, tmp_path / "signed", GLOBAL_VOICES_PAGE)
+    built = news.document(GLOBAL_VOICES_POST)
+    assert not isinstance(built, str)
+    item, keys = built
+    assert item.authors == ("\u00d3scar Calles",)
+    assert item.body == news.body_from_html(LONG)
+    assert keys == ["globalvoices-author:7"]
+    unsigned = GLOBAL_VOICES_PAGE.replace('<meta name="author" content="\u00d3scar Calles" />\n', "")
+    serve_global_voices(monkeypatch, tmp_path / "unsigned", unsigned)
+    assert news.fetch(GLOBAL_VOICES_POST) == "no author named on its page"
+
+
+def test_named_authors_collapses_whitespace_and_skips_empty_tags() -> None:
+    tags = '<meta name="author" content=" Jane\n Doe " /><meta name="author" content=" " />'
+    assert news.named_authors(f"<html><head>{tags}</head></html>") == ("Jane Doe",)
 
 
 def test_kept_blocks_keeps_translations_of_quotes_not_originals() -> None:

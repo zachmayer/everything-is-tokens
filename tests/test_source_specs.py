@@ -1,5 +1,4 @@
 import json
-import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,8 +8,6 @@ from everything_is_tokens import collect
 from everything_is_tokens.collect import Item, normalize
 from everything_is_tokens.collect.sources import specs
 from everything_is_tokens.collect.sources.specs import (
-    draft_markdown,
-    draft_screen,
     drop_contacts,
     drop_metadata,
     drop_sections,
@@ -18,81 +15,6 @@ from everything_is_tokens.collect.sources.specs import (
     text_problem,
     to_markdown,
 )
-
-DRAFT = b"""<?xml version='1.0' encoding='utf-8'?>
-<!DOCTYPE rfc [ <!ENTITY nbsp "&#160;"> ]>
-<rfc docName="draft-doe-tls-example-00" version="3">
-  <front>
-    <title abbrev="Ex">An   Example
-      Extension</title>
-    <author fullname="Jane Doe"><address><email>jane@example.com</email></address></author>
-    <abstract><t>This document defines an example.</t></abstract>
-    <note removeInRFC="true"><name>Discussion Venues</name><t>Discuss on the list.</t></note>
-  </front>
-  <middle>
-    <section anchor="intro"><name>Introduction</name>
-      <t>See <xref target="wire"/> and <xref target="RFC8446" section="4.2"/>; also<?line 9?> <eref target="https://example.com/x"/>.</t>
-      <section anchor="terms"><name>Terms</name>
-        <t>The key word <bcp14>MUST</bcp14>&nbsp;matters.</t></section>
-    </section>
-    <section anchor="wire"><name>Wire Format</name>
-      <figure anchor="fig"><name>The layout</name>
-        <artset>
-          <artwork type="svg"><svg xmlns="http://www.w3.org/2000/svg"><text>x</text></svg></artwork>
-          <artwork type="ascii-art"><![CDATA[
-   +------+
-   | data |
-   +------+
-]]></artwork>
-        </artset>
-      </figure>
-      <table><name>Codes</name><thead><tr><th>Code</th><th>Meaning</th></tr></thead>
-        <tbody><tr><td><t>1</t></td><td><tt>ok</tt></td></tr></tbody></table>
-      <sourcecode type="asn1"><![CDATA[
-Foo ::= INTEGER
-]]></sourcecode>
-    </section>
-  </middle>
-  <back>
-    <references><name>References</name>
-      <reference anchor="RFC8446"><front><title>TLS 1.3</title></front></reference>
-    </references>
-    <section anchor="extra"><name>Extra</name><t>Appendix text, per <xref target="fig"/>.</t></section>
-    <section numbered="false"><name>Contributors</name><contact fullname="John Roe"/></section>
-  </back>
-</rfc>
-"""
-
-
-def test_draft_markdown_keeps_sections_figures_and_rendered_xrefs() -> None:
-    title, body = draft_markdown(DRAFT)
-    assert title == "An Example Extension"
-    assert body.startswith("## Abstract\n\nThis document defines an example.")
-    assert "## 1. Introduction" in body
-    assert "### 1.1. Terms" in body
-    assert "## 2. Wire Format" in body
-    assert "## A. Extra" in body
-    assert "See Section 2 and Section 4.2 of [RFC8446]; also https://example.com/x." in body
-    assert "MUST\u00a0matters" in body
-    assert "```ascii-art\n+------+\n| data |\n+------+\n```" in body
-    assert "Figure 1: The layout" in body
-    assert "| Code | Meaning |" in body
-    assert re.search(r"^\| 1 +\| `ok` +\|$", body, re.MULTILINE)
-    assert "Table 1: Codes" in body
-    assert "``` asn1\nFoo ::= INTEGER\n```" in body
-    assert "per Figure 1." in body
-    for gone in ("Discussion Venues", "TLS 1.3", "References", "Contributors", "John Roe", "jane@", "svg"):
-        assert gone not in body
-
-
-def test_draft_screen() -> None:
-    groups = {"tls", "oauth"}
-    assert draft_screen("draft-ietf-tls-thing", groups, 1) is not None
-    assert draft_screen("draft-doe-nogroup-thing", groups, 1) == "names no active working group"
-    assert draft_screen("draft-doe-oauth-agent-tokens", groups, 1) == "about AI agents or LLMs"
-    assert draft_screen("draft-doe-tls-thing", groups, 7) is not None
-    assert draft_screen("draft-doe-tls-thing", groups, 1) is None
-
 
 EIP = (
     "---\neip: 9999\ntitle: Cheaper Widgets\nauthor: Jane Doe (@jdoe)\nstatus: Draft\n---\n\n"
@@ -174,21 +96,6 @@ def test_drop_contacts() -> None:
     assert normalize(drop_contacts(markdown)) == "Intended usage:\n\n: COMMON\n\nAfter.\n\n```\nx@y.org\n```"
 
 
-NAME = "draft-doe-tls-example"
-API = "https://datatracker.ietf.org/api/v1"
-DRAFT_RECORDS = {
-    f"{API}/doc/newrevisiondocevent/?doc__name={NAME}&rev=00&format=json": {
-        "objects": [{"rev": "00", "time": "2026-11-02T16:50:10Z"}]
-    },
-    f"{API}/doc/document/{NAME}/?format=json": {
-        "name": NAME,
-        "title": "An Example Extension",
-        "submissions": ["/api/v1/submit/submission/1/"],
-    },
-    f"{API}/submit/submission/1/?format=json": {"replaces": "", "xml_version": "3"},
-    f"{API}/doc/relateddocument/?source__name={NAME}&relationship=replaces&format=json": {"objects": []},
-    f"{API}/doc/document/?title=An+Example+Extension&type=draft&format=json": {"objects": [{"name": NAME}]},
-}
 PULL = "https://github.com/ethereum/EIPs/pull/9999"
 PULL_RECORD = {"merged_at": None, "created_at": "2026-11-12T00:12:30Z", "title": "Add EIP: widgets"}
 PULL_LISTS = {
@@ -216,11 +123,9 @@ PULL_LISTS = {
 
 
 def serve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, state: str) -> None:
-    """The raw answers fetch() reads, cached under tmp_path: Datatracker's records of NAME and its -00
-    source; gh's records of the pull request, in the given state, and its file at the month's last commit."""
-    answers = {url: json.dumps(record).encode() for url, record in DRAFT_RECORDS.items()}
-    answers[f"https://www.ietf.org/archive/id/{NAME}-00.xml"] = DRAFT
-    answers["https://raw.githubusercontent.com/ethereum/EIPs/a1/EIPS/eip-9999.md"] = EIP.encode()
+    """The raw answers fetch() reads, cached under tmp_path: gh's records of the pull request, in the
+    given state, and its file at the month's last commit."""
+    answers = {"https://raw.githubusercontent.com/ethereum/EIPs/a1/EIPS/eip-9999.md": EIP.encode()}
     records = {**PULL_LISTS, "repos/ethereum/EIPs/pulls/9999": {**PULL_RECORD, "state": state}}
     monkeypatch.setattr(collect, "CACHE", tmp_path)
     monkeypatch.setattr(collect, "http_get", lambda url: answers[url])
@@ -230,18 +135,6 @@ def serve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, state: str) -> None:
 def offline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(collect, "http_get", lambda url: pytest.fail(f"fetched {url} again"))
     monkeypatch.setattr(specs, "gh", lambda path, **_params: pytest.fail(f"asked gh for {path} again"))
-
-
-def test_fetch_builds_a_draft_from_its_records_and_reruns_offline(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    serve(monkeypatch, tmp_path, "open")
-    url = f"https://datatracker.ietf.org/doc/{NAME}/00/"
-    posted = datetime(2026, 11, 2, 16, 50, 10, tzinfo=UTC)
-    item = specs.fetch(url)
-    assert item == Item("specs", "specs", url, posted, "IETF-Trust-unmodified", *draft_markdown(DRAFT))
-    offline(monkeypatch)
-    assert specs.fetch(url) == item
 
 
 def test_fetch_builds_a_proposal_from_its_pull_request_and_reruns_offline(
@@ -260,9 +153,9 @@ def test_fetch_builds_a_proposal_from_its_pull_request_and_reruns_offline(
 def test_fetch_says_why_a_url_cant_be_a_document(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     serve(monkeypatch, tmp_path, "closed")
     assert specs.fetch(PULL) == "closed without merging"
-    elsewhere = "neither a Datatracker -00 URL nor a pull request in one of PROJECTS"
+    elsewhere = "not a pull request in one of PROJECTS"
     assert specs.fetch("https://github.com/someone/else/pull/1") == elsewhere
-    assert specs.fetch(f"https://datatracker.ietf.org/doc/{NAME}/01/") == elsewhere
+    assert specs.fetch("https://datatracker.ietf.org/doc/draft-doe-tls-example/00/") == elsewhere
 
 
 def test_project_of_reads_each_projects_search() -> None:
@@ -271,13 +164,11 @@ def test_project_of_reads_each_projects_search() -> None:
     assert [project and project.key for project in projects] == ["w3c", "w3c", "eips", "rust-rfcs", None]
 
 
-def test_find_gives_proposals_their_share_and_drafts_the_rest(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(specs, "proposal_urls", lambda _month, _used: (f"p{i}" for i in range(100)))
-    monkeypatch.setattr(specs, "draft_urls", lambda _month, _used: (f"d{i}" for i in range(100)))
-    assert list(specs.find("2026-11", 3)) == ["p0", "p1", "d0"]
-    assert [url[0] for url in specs.find("2026-11", 50)] == ["p"] * 20 + ["d"] * 30
-    monkeypatch.setattr(specs, "proposal_urls", lambda _month, _used: iter(["p0"]))
-    assert list(specs.find("2026-11", 3)) == ["p0", "d0", "d1"]
+def test_find_fills_the_limit_with_proposals(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(specs, "proposal_urls", lambda _month: (f"p{i}" for i in range(100)))
+    assert list(specs.find("2026-11", 50)) == [f"p{i}" for i in range(50)]
+    monkeypatch.setattr(specs, "proposal_urls", lambda _month: iter(["p0"]))
+    assert list(specs.find("2026-11", 3)) == ["p0"]
 
 
 def test_a_commit_from_before_the_month_means_an_earlier_draft(monkeypatch: pytest.MonkeyPatch) -> None:

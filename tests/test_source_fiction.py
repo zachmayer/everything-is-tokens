@@ -162,6 +162,10 @@ CROM_UNKNOWN = (
     '{"data":{"page":{"url":"http://scp-wiki.wikidot.com/a-tale","wikidotInfo":null,"attributions":[],'
     '"translationOf":null}}}'
 )
+# The same page with no one to credit: no attributions, no creator on record.
+CROM_UNSIGNED = CROM_PAGE.replace('"createdBy":{"name":"Someone"}', '"createdBy":null').replace(
+    '"attributions":[{"type":"AUTHOR","user":{"name":"Someone"}}]', '"attributions":[]'
+)
 
 
 def saved_answers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, crom: str, html: str) -> list[str]:
@@ -186,7 +190,8 @@ def test_fetch_builds_the_page_crom_describes(monkeypatch: pytest.MonkeyPatch, t
     url = "https://scp-wiki.wikidot.com/a-tale"
     published = datetime(2026, 11, 3, 4, 5, 6, tzinfo=UTC)
     body = clean(story, ["Someone"])[0]
-    assert fetch(url) == Item("fiction", "fiction", url, published, "CC-BY-SA-3.0", "A Tale", body)
+    item = Item("fiction", "fiction", url, published, "CC-BY-SA-3.0", "A Tale", body, authors=("Someone",))
+    assert fetch(url) == item
     assert fetch("http://scp-wiki.wikidot.com/a-tale") == fetch(url)
     assert requested == [url]  # the page is fetched once, then read from the cache
 
@@ -197,3 +202,5 @@ def test_fetch_says_why_a_url_is_not_a_document(monkeypatch: pytest.MonkeyPatch,
     assert "not a page on" in str(fetch("https://scp-jp.wikidot.com/a-tale"))
     saved_answers(monkeypatch, tmp_path, CROM_UNKNOWN, HTML)
     assert fetch("https://scp-wiki.wikidot.com/a-tale") == "a page Crom doesn't know"
+    saved_answers(monkeypatch, tmp_path, CROM_UNSIGNED, HTML)
+    assert fetch("https://scp-wiki.wikidot.com/a-tale") == "no author to credit"

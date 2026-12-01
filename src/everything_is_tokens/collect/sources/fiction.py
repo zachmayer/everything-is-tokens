@@ -5,10 +5,10 @@ outputs/cache/fiction/) and cleans it to Markdown.
 
 Eligible: a story (tale, GoI-format, Wanderers' Library entry) or an in-universe article (SCP, Backrooms
 level or entity) created in the month, not a translation or rewrite, rated 0 or more. fetch() turns away
-other kinds of page, translations and rewrites; the rating, which moves with every vote, is find()'s
-alone. Order: pages rated 10 or more (past the deletion vote) before the rest, each tier by sha1(url).
-At most 2 documents per author and at most 15 SCP articles; the rest are stories and Backrooms
-articles."""
+other kinds of page, translations, rewrites and pages with no author to credit; the rating, which moves
+with every vote, is find()'s alone. Order: pages rated 10 or more (past the deletion vote) before the
+rest, each tier by sha1(url). At most 2 documents per author and at most 15 SCP articles; the rest are
+stories and Backrooms articles."""
 
 import json
 import re
@@ -265,20 +265,23 @@ def fetch(url: str) -> Item | str:
 
 
 def document(page: dict) -> Item | str:
-    """The document of a page Crom describes, or why it can't be one: not an original story or
-    in-universe article, split across offset pages, or credited as a rewrite or translation."""
+    """The document of a page Crom describes, crediting its authors as the license asks, or why it can't
+    be one: not an original story or in-universe article, no author to credit, split across offset pages,
+    or credited as a rewrite or translation."""
     if kind(page) is None:
         return "not an original story or in-universe article"
+    if not (names := authors(page)):
+        return "no author to credit"
     url = page["url"].replace("http://", "https://", 1)
     html = cached_get(url, SOURCE, spacing=SECONDS_BETWEEN_PAGES).decode("utf-8")
     if parse(html).xpath(OFFSET_XPATH):
         return "split across offset pages"
-    body, removed = clean(html, authors(page))
+    body, removed = clean(html, names)
     if NOT_ORIGINAL_NOTE.search(removed):
         return "credits name a rewrite or translation"
     published = datetime.fromisoformat(page["wikidotInfo"]["createdAt"])
     title = page["wikidotInfo"]["title"] or url.rsplit("/", 1)[-1]
-    return Item(DOMAIN, SOURCE, url, published, LICENSE, title, body)
+    return Item(DOMAIN, SOURCE, url, published, LICENSE, title, body, authors=tuple(names))
 
 
 def find(month: str, limit: int) -> Iterator[str]:

@@ -1,29 +1,18 @@
-"""specs: technical standards drafts and design proposals first posted in the month.
+"""specs: design proposals from open-source projects, first posted in the month.
 
-- IETF Internet-Drafts: individual -00 drafts first posted in the month whose name targets an active
-  working or research group (draft-<author>-<group>-...), converted from their xml2rfc v3 source.
-  Skipped, as older text: working-group -00 drafts (draft-ietf-, draft-irtf-: nearly always adopted
-  individual drafts), drafts that replace another, drafts sharing an older draft's title (renames).
-  Skipped, as likely machine-written: drafts about AI agents or LLMs, and drafts from a submitter who
-  posted MILL_DRAFTS or more first drafts that month.
-- Design proposals: a pull request opened in the month that adds a new proposal file to one of
-  PROJECTS (PEPs, Rust RFCs, KEPs, Swift Evolution, EIPs, ...); the text is the file as of the PR's
-  last commit before that month ended. Skipped: PRs closed without merging, and bots'.
+A document is the new proposal file that a pull request opened in the month adds to one of PROJECTS
+(PEPs, Rust RFCs, KEPs, Swift Evolution, EIPs, ...), as of the PR's last commit before that month
+ended. Skipped: PRs closed without merging, and bots'. At most PER_KEY documents share a project.
 
-Proposals come first, up to PROPOSAL_SHARE of the limit; drafts fill the rest. At most PER_KEY
-documents share a project, a draft's first author (the name's second word) or its target group.
-
-find() lists a draft by its Datatracker -00 URL and a proposal by its pull request URL. It screens
-drafts by name and submitter and pull requests by author, and applies the caps; fetch() makes every
-other check from the document's own records. fetch() keeps each answer it reads under
-outputs/cache/specs/ as first given, so a rerun is offline; find()'s month-wide lists are asked afresh.
+find() lists a proposal by its pull request URL. It screens pull requests by author and applies the
+cap; fetch() makes every other check from the document's own records. fetch() keeps each answer it
+reads under outputs/cache/specs/ as first given, so a rerun is offline; find()'s month-wide lists are
+asked afresh.
 """
 
 import json
-import math
 import re
 import subprocess
-import textwrap
 import urllib.parse
 from collections import Counter
 from collections.abc import Iterator
@@ -41,28 +30,19 @@ from everything_is_tokens.collect import (
     cached_get,
     check,
     html_to_markdown,
-    http_get,
     month_bounds,
     month_days,
     normalize,
-    remove,
     skip,
-    text_of,
     url_hash,
 )
 
 DOMAIN = "specs"
 SOURCE = "specs"
-PROPOSAL_SHARE = 0.4
 PER_KEY = 2
-MILL_DRAFTS = 5
-DATATRACKER = "https://datatracker.ietf.org"
-DRAFT_URL = re.compile(rf"{re.escape(DATATRACKER)}/doc/(draft-[^/]+)/00/")
 PULL_URL = re.compile(r"https://github\.com/([^/]+/[^/]+)/pull/(\d+)")
-ARCHIVE = "https://www.ietf.org/archive/id"
 GITHUB_API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
-IETF_LICENSE = "IETF-Trust-unmodified"
 W3C_LICENSE = "https://www.w3.org/copyright/software-license-2023/"
 BIP_LICENSES = {"BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "MIT", "PD", "CC-BY-4.0", "CC-BY-SA-4.0"}
 DROP_SECTIONS = re.compile(
@@ -75,11 +55,6 @@ AI_DISCLOSURE = re.compile(
     r"\b(?:generated|written|drafted|authored|prepared|produced|created|assisted|edited)\b[^.\n]{0,60}"
     r"\b(?:AI|LLMs?|large language models?|ChatGPT|Claude|Gemini|GPT-?\d|Copilot)\b"
     r"|\b(?:with the (?:help|assistance) of|using) (?:an? )?(?:AI|LLM|ChatGPT|Claude|Gemini|Copilot)\b",
-    re.IGNORECASE,
-)
-AI_TOPIC = re.compile(
-    r"\b(?:AI|LLMs?|agents?|agentic|agentproto|MCP|A2A|GenAI|generative|machine learning|inference|"
-    r"kvcache)\b",
     re.IGNORECASE,
 )
 PLACEHOLDER = re.compile(r"^(?:TODO|TBD)\b[^.\n]{0,40}\.?$", re.MULTILINE)
@@ -130,19 +105,14 @@ PROJECTS = [
 
 
 def find(month: str, limit: int) -> Iterator[str]:
-    used: Counter[str] = Counter()
-    proposals = list(islice(proposal_urls(month, used), math.ceil(limit * PROPOSAL_SHARE)))
-    yield from proposals
-    yield from islice(draft_urls(month, used), limit - len(proposals))
+    yield from islice(proposal_urls(month), limit)
 
 
 def fetch(url: str) -> Item | str:
-    """The -00 draft or the proposal at a URL, or why it can't be a document."""
-    if draft := DRAFT_URL.fullmatch(url):
-        return draft_item(url, draft[1])
+    """The proposal a pull request URL adds, or why it can't be a document."""
     if (pull := PULL_URL.fullmatch(url)) and (project := project_of(pull[1])):
         return proposal_item(url, project, pull[1], int(pull[2]))
-    return "neither a Datatracker -00 URL nor a pull request in one of PROJECTS"
+    return "not a pull request in one of PROJECTS"
 
 
 def accepted(url: str, month: str) -> bool:
@@ -164,160 +134,6 @@ def text_problem(body: str) -> str | None:
     return None
 
 
-# IETF Internet-Drafts
-
-
-def datatracker(path: str, **params: str) -> dict:
-    """A Datatracker API answer, asked afresh: the month's lists."""
-    query = urllib.parse.urlencode({**params, "format": "json"})
-    return json.loads(http_get(f"{DATATRACKER}{path}?{query}"))
-
-
-def draft_record(path: str, **params: str) -> dict:
-    """A Datatracker API answer about one draft, kept in outputs/cache/specs/ as first given."""
-    query = urllib.parse.urlencode({**params, "format": "json"})
-    return json.loads(cached_get(f"{DATATRACKER}{path}?{query}", SOURCE))
-
-
-def first_drafts(month: str) -> dict[str, tuple[datetime, str]]:
-    """Each draft whose -00 was posted in the month: name -> (posting time, submitter)."""
-    start, end = month_bounds(month)
-    found: dict[str, tuple[datetime, str]] = {}
-    offset = 0
-    while True:
-        page = datatracker(
-            "/api/v1/doc/newrevisiondocevent/",
-            rev="00",
-            doc__type="draft",
-            time__gte=start.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            time__lt=end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            limit="1000",
-            offset=str(offset),
-        )
-        for event in page["objects"]:
-            name = event["doc"].rstrip("/").rsplit("/", 1)[-1]
-            posted = (datetime.fromisoformat(event["time"]), event["by"])
-            found[name] = min(posted, found.get(name, posted))
-        if page["meta"]["next"] is None:
-            return found
-        offset += len(page["objects"])
-
-
-def active_groups() -> set[str]:
-    page = datatracker("/api/v1/group/group/", type__in="wg,rg", state="active", limit="1000")
-    return {group["acronym"] for group in page["objects"]}
-
-
-def draft_screen(name: str, groups: set[str], drafts_by_submitter: int) -> str | None:
-    """Why a draft's name or submitter rules it out before anything is fetched, or None."""
-    words = name.split("-")
-    if words[1] in {"ietf", "irtf"}:
-        return "a working-group -00, usually an adopted older draft"
-    if len(words) < 4 or words[2] not in groups:  # noqa: PLR2004 -- draft-<author>-<group>-<topic>
-        return "names no active working group"
-    if AI_TOPIC.search(name.replace("-", " ")):
-        return "about AI agents or LLMs"
-    if drafts_by_submitter >= MILL_DRAFTS:
-        return f"its submitter posted {drafts_by_submitter} first drafts this month"
-    return None
-
-
-def draft_problem(name: str, document: dict, submission: dict) -> str | None:
-    """Why a draft's records rule it out, or None."""
-    if AI_TOPIC.search(document["title"]):
-        return "about AI agents or LLMs"
-    if (
-        submission["replaces"]
-        or draft_record("/api/v1/doc/relateddocument/", source__name=name, relationship="replaces")["objects"]
-    ):
-        return "replaces an older draft"
-    namesakes = draft_record("/api/v1/doc/document/", title=document["title"], type="draft")["objects"]
-    if others := [doc["name"] for doc in namesakes if doc["name"] != name]:
-        return f"same title as {others[0]}"
-    if submission["xml_version"] != "3":
-        return "no xml2rfc v3 source"
-    return None
-
-
-def draft_urls(month: str, used: Counter[str]) -> Iterator[str]:
-    drafts = first_drafts(month)
-    by_submitter = Counter(submitter for _, submitter in drafts.values())
-    groups = active_groups()
-    for name in sorted(drafts, key=lambda name: url_hash(draft_url(name))):
-        _, submitter = drafts[name]
-        url = draft_url(name)
-        if (problem := draft_screen(name, groups, by_submitter[submitter])) is not None:
-            skip(url, problem)
-            continue
-        words = name.split("-")
-        keys = [f"author:{words[1]}", f"group:{words[2]}"]
-        if any(used[key] >= PER_KEY for key in keys):
-            skip(url, f"already {PER_KEY} documents from {' or '.join(keys)}")
-            continue
-        if accepted(url, month):
-            used.update(keys)
-            yield url
-
-
-def draft_item(url: str, name: str) -> Item | str:
-    """The draft's -00, published when it was first posted, or why it can't be a document."""
-    events = draft_record("/api/v1/doc/newrevisiondocevent/", doc__name=name, rev="00")["objects"]
-    if not events:
-        return "no -00 on record"
-    document = draft_record(f"/api/v1/doc/document/{name}/")
-    submission = draft_record(document["submissions"][0])
-    if (problem := draft_problem(name, document, submission)) is not None:
-        return problem
-    title, body = draft_markdown(cached_get(f"{ARCHIVE}/{name}-00.xml", SOURCE))
-    if (problem := text_problem(body)) is not None:
-        return problem
-    posted = min(datetime.fromisoformat(event["time"]) for event in events)
-    return Item(DOMAIN, SOURCE, url, posted, IETF_LICENSE, title, body)
-
-
-def draft_url(name: str) -> str:
-    return f"{DATATRACKER}/doc/{name}/00/"
-
-
-def draft_markdown(xml: bytes) -> tuple[str, str]:
-    """Title and Markdown body of an xml2rfc v3 draft: the abstract, then the numbered sections and
-    appendices. Front-matter notes, references and contact details go. Only internal entities are
-    resolved (lxml's default), so the file can't pull in other files."""
-    root = lxml.etree.fromstring(
-        xml, lxml.etree.XMLParser(no_network=True, remove_comments=True, remove_pis=True)
-    )
-    title = " ".join(root.findtext("front/title", "").split())
-    for junk in nodes(
-        root,
-        "//references | //front/note | //iref | //cref | //section[contact]"
-        " | //artwork[@type='svg' or @src or *]",
-    ):
-        remove(junk)
-    labels = number(root)
-    for ref in nodes(root, "//xref | //relref"):
-        remove(ref, xref_text(ref, labels))
-    for ref in nodes(root, "//eref"):
-        remove(ref, text_of(ref) or ref.get("target", ""))
-    for section in nodes(root, "//section"):
-        depth = len(nodes(section, "ancestor::section")) + 2
-        heading = section.find("name")
-        label = labels.get(section.get("anchor", ""), "")
-        name = text_of(heading) if heading is not None else ""
-        new = lxml.etree.Element(f"h{min(depth, 6)}")
-        new.text = f"{label.removeprefix('Section ').removeprefix('Appendix ')}. {name}" if label else name
-        section.insert(0, new)
-        if heading is not None:
-            remove(heading)
-    caption_floats(root, labels)
-    to_html_tags(root)
-    parts = [
-        "<h2>Abstract</h2>",
-        *map(html_of, nodes(root, "front/abstract/*")),
-        *map(html_of, nodes(root, "middle/* | back/*")),
-    ]
-    return title, normalize(drop_contacts(drop_sections(to_markdown("".join(parts)))))
-
-
 def to_markdown(html: str) -> str:
     """html_to_markdown with every <pre> a fenced code block: pandoc indents one without a language,
     and reads a <pre> without <code> as a paragraph."""
@@ -332,104 +148,6 @@ def to_markdown(html: str) -> str:
         code.text = text
         pre.append(code)
     return html_to_markdown(lxml.html.tostring(tree, encoding="unicode"))
-
-
-def nodes(root: lxml.etree._Element, path: str) -> list[lxml.etree._Element]:
-    found = root.xpath(path)
-    if not isinstance(found, list):
-        msg = f"{path} selects a value, not elements"
-        raise TypeError(msg)
-    return [node for node in found if isinstance(node, lxml.etree._Element)]
-
-
-def html_of(element: lxml.etree._Element) -> str:
-    return lxml.etree.tostring(element, encoding="unicode")
-
-
-def number(root: lxml.etree._Element) -> dict[str, str]:
-    """Anchor -> label as xml2rfc renders it: "Section 3.1", "Appendix A.2", "Figure 4", "Table 1",
-    "[RFC8446]" for references."""
-    labels = {
-        anchor: f"[{anchor}]" for ref in nodes(root, "//reference[@anchor]") if (anchor := ref.get("anchor"))
-    }
-
-    def walk(parent: lxml.etree._Element, prefix: str, kind: str, *, letters: bool) -> None:
-        count = 0
-        for section in parent.findall("section"):
-            if section.get("numbered") == "false":
-                continue
-            count += 1
-            label = prefix + (chr(ord("A") + count - 1) if letters else str(count))
-            if anchor := section.get("anchor"):
-                labels[anchor] = f"{kind} {label}"
-            walk(section, f"{label}.", kind, letters=False)
-
-    for middle in root.findall("middle"):
-        walk(middle, "", "Section", letters=False)
-    for back in root.findall("back"):
-        walk(back, "", "Appendix", letters=True)
-    for kind in ("figure", "table"):
-        for index, element in enumerate(nodes(root, f"//{kind}"), start=1):
-            if anchor := element.get("anchor"):
-                labels[anchor] = f"{kind.title()} {index}"
-    return labels
-
-
-def xref_text(ref: lxml.etree._Element, labels: dict[str, str]) -> str:
-    target = ref.get("target", "")
-    label = labels.get(target, f"[{target}]")
-    section = ref.get("section")
-    if section is None:
-        return text_of(ref) or label
-    where = f"Section {section}" if section[0].isdigit() else f"Appendix {section}"
-    return {
-        "comma": f"{label}, {where}",
-        "parens": f"{label} ({where})",
-        "bare": section,
-    }.get(ref.get("sectionFormat", "of"), f"{where} of {label}")
-
-
-def caption_floats(root: lxml.etree._Element, labels: dict[str, str]) -> None:
-    """A figure's or table's name becomes a "Figure N: name" paragraph after it."""
-    for kind in ("figure", "table"):
-        for index, element in enumerate(nodes(root, f"//{kind}"), start=1):
-            name = element.find("name")
-            if name is None:
-                continue
-            caption = lxml.etree.Element("p")
-            caption.text = (
-                f"{labels.get(element.get('anchor', ''), f'{kind.title()} {index}')}: {text_of(name)}"
-            )
-            remove(name)
-            element.addnext(caption)
-
-
-def to_html_tags(root: lxml.etree._Element) -> None:
-    for code in nodes(root, "//artwork | //sourcecode"):
-        text = textwrap.dedent(code.text or "").strip("\n")
-        for child in code:
-            code.remove(child)
-        language = code.get("type")
-        code.attrib.clear()
-        if language:
-            code.set("class", language)
-        code.text = text
-        code.tag = "pre"
-    for artset in nodes(root, "//artset"):
-        for extra in artset.findall("pre")[1:]:
-            artset.remove(extra)
-    for cell in nodes(root, "//td | //th"):
-        for paragraph in cell.findall("t"):
-            paragraph.tag = "span"
-            paragraph.tail = " " + (paragraph.tail or "")
-    renames = {"t": "p", "tt": "code", "aside": "blockquote"}
-    for element in root.iter():
-        if isinstance(element.tag, str):
-            element.tag = renames.get(element.tag, element.tag)
-    lxml.etree.strip_tags(root, "section", "figure", "artset", "bcp14", "u", "contact", "name", "span")
-
-
-# Design proposals on GitHub
 
 
 def gh(path: str, **params: str) -> str:
@@ -478,7 +196,8 @@ def proposal_candidates(month: str) -> list[tuple[str, Project, dict]]:
     return sorted(candidates.values(), key=lambda candidate: url_hash(candidate[0]))
 
 
-def proposal_urls(month: str, used: Counter[str]) -> Iterator[str]:
+def proposal_urls(month: str) -> Iterator[str]:
+    used: Counter[str] = Counter()
     for url, project, pr in proposal_candidates(month):
         if used[project.key] >= PER_KEY or pr["user"]["type"] == "Bot":
             continue

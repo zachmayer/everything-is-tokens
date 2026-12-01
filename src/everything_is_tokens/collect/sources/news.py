@@ -1,19 +1,17 @@
-"""News: original reporting and explainers from four openly licensed English-language outlets.
+"""News: original reporting and explainers from two openly licensed English-language outlets.
 
-- Global Voices (CC BY 3.0): the WordPress API's posts for the month.
-- The Conversation (CC BY-ND 4.0: we reproduce the text unmodified, minus links and images): the
-  English editions' sitemaps, then each article page.
-- ProPublica (CC BY-NC-ND 3.0): the WordPress API.
+- Global Voices (CC BY 3.0): the WordPress API's posts for the month. The license asks us to credit
+  the author, whose name the API hides, so it comes from the author meta tag of the article's page.
 - 360info (CC BY 4.0): the WordPress API.
 
-A WordPress outlet's post is read from its API by the URL's slug.
+A post is read from its outlet's WordPress API by the URL's slug.
 
 Each outlet's candidates are ordered by sha1(url); outlets take turns, one document each, at most
-PER_OUTLET documents per outlet and PER_KEY per author or series (Global Voices' Spotlights, ProPublica's
-series). Leading and trailing editor's notes, bylines, author bios, credits
-and tip requests are dropped; figure captions stay as paragraphs. Skipped: posts republished from
-another outlet, translations, newsletters, photo essays, the outlets' own announcements. Raw downloads
-are cached under outputs/cache/news/.
+PER_OUTLET documents per outlet and PER_KEY per author or series (Global Voices' Spotlights). Leading
+and trailing editor's notes, bylines, author bios, credits and tip requests are dropped, and so are
+images and captions; a table inside a figure stays. Skipped: posts republished from another outlet,
+translations, newsletters, the outlets' own announcements. Raw downloads are cached under
+outputs/cache/news/.
 """
 
 import copy
@@ -22,6 +20,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from itertools import islice
 from urllib.parse import urlencode
@@ -34,7 +33,6 @@ from everything_is_tokens.collect import (
     cached_get,
     check,
     html_to_markdown,
-    http_get,
     month_bounds,
     skip,
     url_hash,
@@ -46,10 +44,7 @@ PER_OUTLET = 15
 PER_KEY = 2
 PAGE_SIZE = 100  # the WordPress API's maximum
 REQUEST_PAUSE = 1.0  # seconds between uncached requests
-GRAPHIC_SENTENCES = 5  # chart notes run to 3 sentences; storytelling graphics to 7 or more
-CONVERSATION_EDITIONS = ["us", "uk", "au", "africa", "ca", "global", "nz", "europe"]
 GLOBAL_VOICES = "https://globalvoices.org/wp-json/wp/v2/posts"
-PROPUBLICA = "https://www.propublica.org/wp-json/wp/v2/posts"
 INFO360 = "https://360info.org/wp-json/wp/v2/posts"
 
 REPUBLISHED = re.compile(
@@ -108,10 +103,10 @@ def is_note(element: lxml.html.HtmlElement, *, tail: bool) -> bool:
     return formatted_only(element) or bool(BYLINE.match(text)) or (tail and bool(TAIL_NOTE.search(text)))
 
 
-def kept_blocks(root: lxml.html.HtmlElement, caption_xpath: str) -> list[lxml.html.HtmlElement]:
-    """The article's top-level text blocks: paragraphs, headings, lists, quotes, tables, and figure
-    captions as paragraphs. Embeds, promos, pull quotes, images and quotes' original-language versions
-    go."""
+def kept_blocks(root: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
+    """The article's top-level text blocks: paragraphs, headings, lists, quotes and tables, a figure's
+    tables among them. Embeds, promos, pull quotes, images, captions and quotes' original-language
+    versions go."""
     blocks = []
     for element in root:
         if not isinstance(element.tag, str):
@@ -128,10 +123,6 @@ def kept_blocks(root: lxml.html.HtmlElement, caption_xpath: str) -> list[lxml.ht
             blocks.append(element)
         elif element.tag == "figure":
             blocks += nodes(element, ".//table")
-            for caption in nodes(element, caption_xpath) if caption_xpath else []:
-                paragraph = lxml.html.Element("p")
-                paragraph.text = " ".join(caption.text_content().split())
-                blocks.append(paragraph)
     blocks = [b for b in blocks if b.text_content().strip()]
     blocks = [b for b in blocks if not b.text_content().strip().lower().startswith("read more:")]
     blocks = [b for b in blocks if not (SERIES_NOTE.search(b.text_content()) and formatted_only(b))]
@@ -154,14 +145,14 @@ def to_markdown(blocks: list[lxml.html.HtmlElement]) -> str:
     )
 
 
-def body_from_html(fragment: str, caption_xpath: str) -> str:
+def body_from_html(fragment: str) -> str:
     root = lxml.html.fromstring(f"<div>{fragment}</div>")
-    return to_markdown(kept_blocks(root, caption_xpath))
+    return to_markdown(kept_blocks(root))
 
 
 def utc(stamp: str) -> datetime:
-    """A WordPress date_gmt or an ISO timestamp ending in Z, as UTC."""
-    return datetime.fromisoformat(stamp.removesuffix("Z")).replace(tzinfo=UTC)
+    """A WordPress date_gmt (UTC, written without an offset) as a timezone-aware datetime."""
+    return datetime.fromisoformat(stamp).replace(tzinfo=UTC)
 
 
 def wordpress_links(api: str, month: str) -> list[str]:
@@ -189,12 +180,20 @@ def wordpress_post(api: str, fields: str, url: str) -> dict | str:
     return next((post for post in posts if post["link"] == url), "no post at this URL")
 
 
-def wordpress_item(post: dict, license_id: str, caption_xpath: str) -> Item | str:
+def wordpress_item(post: dict, license_id: str) -> Item | str:
     if republished(OWN_LICENSE_LINE.sub("", text_of(post["content"]["rendered"]))):
         return "republished, translated or a newsletter"
     title = text_of(post["title"]["rendered"])
-    body = body_from_html(post["content"]["rendered"], caption_xpath)
+    body = body_from_html(post["content"]["rendered"])
     return Item(DOMAIN, SOURCE, post["link"], utc(post["date_gmt"]), license_id, title, body)
+
+
+def named_authors(page: str) -> tuple[str, ...]:
+    """The names in an article page's author meta tags, whitespace collapsed (front matter is one line
+    per field)."""
+    tags = strings(lxml.html.fromstring(page), '//meta[@name="author"]/@content')
+    names = [" ".join(tag.split()) for tag in tags]
+    return tuple(name for name in names if name)
 
 
 def global_voices(url: str) -> Built:
@@ -203,107 +202,36 @@ def global_voices(url: str) -> Built:
     post = wordpress_post(GLOBAL_VOICES, "id,date_gmt,link,title,content,author", url)
     if isinstance(post, str):
         return post
-    item = wordpress_item(post, "CC-BY-3.0", "")
+    item = wordpress_item(post, "CC-BY-3.0")
     if isinstance(item, str):
         return item
+    # The API hides user names, which the license asks us to credit; the article page shows them.
+    page = cached_get(url, SOURCE, spacing=REQUEST_PAUSE).decode("utf-8")
+    if not (authors := named_authors(page)):
+        return "no author named on its page"
     keys = [f"globalvoices-author:{post['author']}"]
     if series := re.search(r"Spotlight series, “([^”]+)”", text_of(post["content"]["rendered"])):
         keys.append(f"globalvoices-series:{series.group(1)}")
-    return item, keys
-
-
-def narrative_in_graphics(fragment: str) -> bool:
-    """True when an embedded graphic holds running prose (not just chart labels and notes), which
-    the article's text would then be missing."""
-    root = lxml.html.fromstring(f"<div>{fragment}</div>")
-    lxml.etree.strip_elements(root, "style", "script", with_tail=False)
-    graphics = '//figure[contains(@class, "graphics-embed") or contains(@class, "propublica-html")]'
-    return any(graphic.text_content().count(". ") >= GRAPHIC_SENTENCES for graphic in nodes(root, graphics))
-
-
-def propublica(url: str) -> Built:
-    if not url.startswith("https://www.propublica.org/article/") or "photo-essay" in url:
-        return "not an article"
-    post = wordpress_post(PROPUBLICA, "id,date_gmt,link,title,content,series,yoast_head_json.author", url)
-    if isinstance(post, str):
-        return post
-    if narrative_in_graphics(post["content"]["rendered"]):
-        return "part of the story told inside an interactive graphic"
-    item = wordpress_item(post, "CC-BY-NC-ND-3.0", './/span[@class="attribution__caption"]')
-    if isinstance(item, str):
-        return item
-    authors = re.split(r",\s*(?:and\s+)?|\s+and\s+", post.get("yoast_head_json", {}).get("author", ""))
-    keys = [f"propublica-author:{a}" for a in authors if a] + [
-        f"propublica-series:{s}" for s in post["series"]
-    ]
-    return item, keys
+    return replace(item, authors=authors), keys
 
 
 def info360(url: str) -> Built:
     post = wordpress_post(INFO360, "id,date_gmt,link,title,content,categories", url)
     if isinstance(post, str):
         return post
-    item = wordpress_item(post, "CC-BY-4.0", "")
+    item = wordpress_item(post, "CC-BY-4.0")
     if isinstance(item, str):
         return item
     return item, []
-
-
-def conversation_urls(sitemap: str, month: str) -> list[str]:
-    """Article URLs in an edition's yearly sitemap last modified in the month."""
-    tree = lxml.etree.fromstring(sitemap.encode())
-    ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    return [
-        entry.findtext("s:loc", default="", namespaces=ns)
-        for entry in tree.findall("s:url", ns)
-        if (entry.findtext("s:lastmod", namespaces=ns) or "").startswith(month)
-    ]
-
-
-def conversation_month(month: str) -> list[str]:
-    """Article URLs in the English editions' sitemaps last modified in the month."""
-    urls: set[str] = set()
-    for edition in CONVERSATION_EDITIONS:
-        # Not cached: the year's sitemap grows every month.
-        sitemap = http_get(f"https://theconversation.com/{edition}/sitemap_archive_{month[:4]}.xml").decode()
-        urls.update(conversation_urls(sitemap, month))
-    return list(urls)
-
-
-def conversation_item(url: str, page: str) -> Built:
-    tree = lxml.html.fromstring(page)
-    if not (tree.get("lang") or "").startswith("en"):
-        return "not English"
-    if strings(tree, '//link[@rel="canonical"]/@href') != [url]:
-        return "canonical URL elsewhere"
-    published = utc(strings(tree, '//time[@itemprop="datePublished"]/@datetime')[0])
-    article = nodes(tree, '//div[@itemprop="articleBody"]')[0]
-    if republished(article.text_content()):
-        return "republished, translated or a newsletter"
-    title = strings(tree, '//meta[@property="og:title"]/@content')[0]
-    if "podcast" in title.lower() or "/podcast" in url:
-        return "a podcast"
-    body = to_markdown(kept_blocks(article, './/figcaption//span[@class="caption"]'))
-    item = Item(DOMAIN, SOURCE, url, published, "CC-BY-ND-4.0", title, body)
-    authors = strings(tree, '//meta[@name="author"]/@content')
-    return item, [f"conversation-author:{a}" for a in authors]
-
-
-def conversation(url: str) -> Built:
-    return conversation_item(url, cached_get(url, SOURCE, spacing=REQUEST_PAUSE).decode())
 
 
 def document(url: str) -> Built:
     """The document at an outlet's URL with its author and series keys, or why it can't be one."""
     if url.startswith("https://globalvoices.org/"):
         return global_voices(url)
-    if url.startswith("https://theconversation.com/"):
-        return conversation(url)
-    if url.startswith("https://www.propublica.org/"):
-        return propublica(url)
     if url.startswith("https://360info.org/"):
         return info360(url)
-    return "not a Global Voices, Conversation, ProPublica or 360info URL"
+    return "not a Global Voices or 360info URL"
 
 
 def take_turns(queues: dict[str, list[str]], month: str) -> Iterator[str]:
@@ -335,8 +263,6 @@ def take_turns(queues: dict[str, list[str]], month: str) -> Iterator[str]:
 def find(month: str, limit: int) -> Iterator[str]:
     queues = {
         "globalvoices": wordpress_links(GLOBAL_VOICES, month),
-        "conversation": conversation_month(month),
-        "propublica": wordpress_links(PROPUBLICA, month),
         "360info": wordpress_links(INFO360, month),
     }
     yield from islice(take_turns(queues, month), limit)
