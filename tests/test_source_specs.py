@@ -1,6 +1,13 @@
+import json
 import re
+from datetime import UTC, datetime
+from pathlib import Path
 
-from everything_is_tokens.collect import normalize
+import pytest
+
+from everything_is_tokens import collect
+from everything_is_tokens.collect import Item, normalize
+from everything_is_tokens.collect.sources import specs
 from everything_is_tokens.collect.sources.specs import (
     draft_markdown,
     draft_screen,
@@ -87,13 +94,15 @@ def test_draft_screen() -> None:
     assert draft_screen("draft-doe-tls-thing", groups, 1) is None
 
 
+EIP = (
+    "---\neip: 9999\ntitle: Cheaper Widgets\nauthor: Jane Doe (@jdoe)\nstatus: Draft\n---\n\n"
+    "## Abstract\n\nWidgets cost less.\n\n## Specification\n\n```solidity\nuint x;\n```\n\n"
+    "## Copyright\n\nCopyright and related rights waived via CC0.\n"
+)
+
+
 def test_eip_front_matter_and_copyright() -> None:
-    text = (
-        "---\neip: 9999\ntitle: Cheaper Widgets\nauthor: Jane Doe (@jdoe)\nstatus: Draft\n---\n\n"
-        "## Abstract\n\nWidgets cost less.\n\n## Specification\n\n```solidity\nuint x;\n```\n\n"
-        "## Copyright\n\nCopyright and related rights waived via CC0.\n"
-    )
-    title, body, own_license = proposal_markdown("EIPS/eip-9999.md", text, "Add EIP: widgets")
+    title, body, own_license = proposal_markdown("EIPS/eip-9999.md", EIP, "Add EIP: widgets")
     assert title == "Cheaper Widgets"
     assert own_license == ""
     assert body == "## Abstract\n\nWidgets cost less.\n\n## Specification\n\n```solidity\nuint x;\n```"
@@ -163,3 +172,97 @@ def test_drop_contacts() -> None:
     contact = "Contact:\n\n: Jane Doe jane@example.com\n\n"
     markdown = f"Intended usage:\n\n: COMMON\n\n{contact}After.\n\n```\nx@y.org\n```"
     assert normalize(drop_contacts(markdown)) == "Intended usage:\n\n: COMMON\n\nAfter.\n\n```\nx@y.org\n```"
+
+
+NAME = "draft-doe-tls-example"
+API = "https://datatracker.ietf.org/api/v1"
+DRAFT_RECORDS = {
+    f"{API}/doc/newrevisiondocevent/?doc__name={NAME}&rev=00&format=json": {
+        "objects": [{"rev": "00", "time": "2026-11-02T16:50:10Z"}]
+    },
+    f"{API}/doc/document/{NAME}/?format=json": {
+        "name": NAME,
+        "title": "An Example Extension",
+        "submissions": ["/api/v1/submit/submission/1/"],
+    },
+    f"{API}/submit/submission/1/?format=json": {"replaces": "", "xml_version": "3"},
+    f"{API}/doc/relateddocument/?source__name={NAME}&relationship=replaces&format=json": {"objects": []},
+    f"{API}/doc/document/?title=An+Example+Extension&type=draft&format=json": {"objects": [{"name": NAME}]},
+}
+PULL = "https://github.com/ethereum/EIPs/pull/9999"
+PULL_RECORD = {"merged_at": None, "created_at": "2026-11-12T00:12:30Z", "title": "Add EIP: widgets"}
+PULL_LISTS = {
+    "repos/ethereum/EIPs/pulls/9999/files": [
+        {"filename": "assets/eip-9999/diagram.png", "status": "added"},
+        {"filename": "EIPS/eip-9999.md", "status": "added"},
+    ],
+    "repos/ethereum/EIPs/pulls/9999/commits": [
+        {"sha": "a1", "commit": {"committer": {"date": "2026-11-12T00:10:00Z"}}},
+        {"sha": "b2", "commit": {"committer": {"date": "2026-12-03T09:00:00Z"}}},  # after the month: unread
+    ],
+}
+
+
+def serve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, state: str) -> None:
+    """The raw answers fetch() reads, cached under tmp_path: Datatracker's records of NAME and its -00
+    source; gh's records of the pull request, in the given state, and its file at the month's last commit."""
+    answers = {url: json.dumps(record).encode() for url, record in DRAFT_RECORDS.items()}
+    answers[f"https://www.ietf.org/archive/id/{NAME}-00.xml"] = DRAFT
+    answers["https://raw.githubusercontent.com/ethereum/EIPs/a1/EIPS/eip-9999.md"] = EIP.encode()
+    records = {**PULL_LISTS, "repos/ethereum/EIPs/pulls/9999": {**PULL_RECORD, "state": state}}
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "http_get", lambda url: answers[url])
+    monkeypatch.setattr(specs, "gh", lambda path, **_params: json.dumps(records[path]))
+
+
+def offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(collect, "http_get", lambda url: pytest.fail(f"fetched {url} again"))
+    monkeypatch.setattr(specs, "gh", lambda path, **_params: pytest.fail(f"asked gh for {path} again"))
+
+
+def test_fetch_builds_a_draft_from_its_records_and_reruns_offline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    serve(monkeypatch, tmp_path, "open")
+    url = f"https://datatracker.ietf.org/doc/{NAME}/00/"
+    posted = datetime(2026, 11, 2, 16, 50, 10, tzinfo=UTC)
+    item = specs.fetch(url)
+    assert item == Item("specs", "specs", url, posted, "IETF-Trust-unmodified", *draft_markdown(DRAFT))
+    offline(monkeypatch)
+    assert specs.fetch(url) == item
+
+
+def test_fetch_builds_a_proposal_from_its_pull_request_and_reruns_offline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    serve(monkeypatch, tmp_path, "open")
+    item = specs.fetch(PULL)
+    title, body, _ = proposal_markdown("EIPS/eip-9999.md", EIP, "Add EIP: widgets")
+    assert item == Item(
+        "specs", "specs", PULL, datetime(2026, 11, 12, 0, 12, 30, tzinfo=UTC), "CC0-1.0", title, body
+    )
+    offline(monkeypatch)
+    assert specs.fetch(PULL) == item
+
+
+def test_fetch_says_why_a_url_cant_be_a_document(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    serve(monkeypatch, tmp_path, "closed")
+    assert specs.fetch(PULL) == "closed without merging"
+    elsewhere = "neither a Datatracker -00 URL nor a pull request in one of PROJECTS"
+    assert specs.fetch("https://github.com/someone/else/pull/1") == elsewhere
+    assert specs.fetch(f"https://datatracker.ietf.org/doc/{NAME}/01/") == elsewhere
+
+
+def test_project_of_reads_each_projects_search() -> None:
+    repos = ("w3c/event-timing", "WICG/fenced-frame", "ethereum/eips", "rust-lang/rfcs", "someone/else")
+    projects = [specs.project_of(repo) for repo in repos]
+    assert [project and project.key for project in projects] == ["w3c", "w3c", "eips", "rust-rfcs", None]
+
+
+def test_find_gives_proposals_their_share_and_drafts_the_rest(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(specs, "proposal_urls", lambda _month, _used: (f"p{i}" for i in range(100)))
+    monkeypatch.setattr(specs, "draft_urls", lambda _month, _used: (f"d{i}" for i in range(100)))
+    assert list(specs.find("2026-11", 3)) == ["p0", "p1", "d0"]
+    assert [url[0] for url in specs.find("2026-11", 50)] == ["p"] * 20 + ["d"] * 30
+    monkeypatch.setattr(specs, "proposal_urls", lambda _month, _used: iter(["p0"]))
+    assert list(specs.find("2026-11", 3)) == ["p0", "d0", "d1"]

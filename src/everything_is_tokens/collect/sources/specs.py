@@ -7,15 +7,20 @@
   Skipped, as likely machine-written: drafts about AI agents or LLMs, and drafts from a submitter who
   posted MILL_DRAFTS or more first drafts that month.
 - Design proposals: a pull request opened in the month that adds a new proposal file to one of
-  PROJECTS (PEPs, Rust RFCs, KEPs, Swift Evolution, EIPs, ...); the text is the file at the PR head.
-  Skipped: PRs closed without merging, and bots'.
+  PROJECTS (PEPs, Rust RFCs, KEPs, Swift Evolution, EIPs, ...); the text is the file as of the PR's
+  last commit before that month ended. Skipped: PRs closed without merging, and bots'.
 
 Proposals come first, up to PROPOSAL_SHARE of the limit; drafts fill the rest. At most PER_KEY
 documents share a project, a draft's first author (the name's second word) or its target group.
+
+find() lists a draft by its Datatracker -00 URL and a proposal by its pull request URL. It screens
+drafts by name and submitter and pull requests by author, and applies the caps; fetch() makes every
+other check from the document's own records. fetch() keeps each answer it reads under
+outputs/cache/specs/ as first given, so a rerun is offline; find()'s month-wide lists are asked afresh.
 """
 
-import base64
 import json
+import math
 import re
 import subprocess
 import textwrap
@@ -24,13 +29,16 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import islice
 
 import lxml.etree
 import lxml.html
 import pypandoc
 
+from everything_is_tokens import collect
 from everything_is_tokens.collect import (
     Item,
+    cached_get,
     check,
     html_to_markdown,
     http_get,
@@ -51,7 +59,11 @@ PROPOSAL_SHARE = 0.4
 PER_KEY = 2
 MILL_DRAFTS = 5
 DATATRACKER = "https://datatracker.ietf.org"
+DRAFT_URL = re.compile(rf"{re.escape(DATATRACKER)}/doc/(draft-[^/]+)/00/")
+PULL_URL = re.compile(r"https://github\.com/([^/]+/[^/]+)/pull/(\d+)")
 ARCHIVE = "https://www.ietf.org/archive/id"
+GITHUB_API = "https://api.github.com"
+RAW = "https://raw.githubusercontent.com"
 IETF_LICENSE = "IETF-Trust-unmodified"
 W3C_LICENSE = "https://www.w3.org/copyright/software-license-2023/"
 BIP_LICENSES = {"BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "MIT", "PD", "CC-BY-4.0", "CC-BY-SA-4.0"}
@@ -119,16 +131,29 @@ PROJECTS = [
 ]
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
+def find(month: str, limit: int) -> Iterator[str]:
     used: Counter[str] = Counter()
-    proposals = 0
-    for item in proposal_items(month, used):
-        if proposals >= limit * PROPOSAL_SHARE:
-            break
-        if check(item, month) is None:
-            proposals += 1
-        yield item
-    yield from draft_items(month, used)
+    proposals = list(islice(proposal_urls(month, used), math.ceil(limit * PROPOSAL_SHARE)))
+    yield from proposals
+    yield from islice(draft_urls(month, used), limit - len(proposals))
+
+
+def fetch(url: str) -> Item | str:
+    """The -00 draft or the proposal at a URL, or why it can't be a document."""
+    if draft := DRAFT_URL.fullmatch(url):
+        return draft_item(url, draft[1])
+    if (pull := PULL_URL.fullmatch(url)) and (project := project_of(pull[1])):
+        return proposal_item(url, project, pull[1], int(pull[2]))
+    return "neither a Datatracker -00 URL nor a pull request in one of PROJECTS"
+
+
+def accepted(url: str, month: str) -> bool:
+    """Whether fetch() makes the URL a document that passes check(); if not, say why."""
+    item = fetch(url)
+    reason = item if isinstance(item, str) else check(item, month)
+    if reason is not None:
+        skip(url, reason)
+    return reason is None
 
 
 def text_problem(body: str) -> str | None:
@@ -145,8 +170,15 @@ def text_problem(body: str) -> str | None:
 
 
 def datatracker(path: str, **params: str) -> dict:
+    """A Datatracker API answer, asked afresh: the month's lists."""
     query = urllib.parse.urlencode({**params, "format": "json"})
     return json.loads(http_get(f"{DATATRACKER}{path}?{query}"))
+
+
+def draft_record(path: str, **params: str) -> dict:
+    """A Datatracker API answer about one draft, kept in outputs/cache/specs/ as first given."""
+    query = urllib.parse.urlencode({**params, "format": "json"})
+    return json.loads(cached_get(f"{DATATRACKER}{path}?{query}", SOURCE))
 
 
 def first_drafts(month: str) -> dict[str, tuple[datetime, str]]:
@@ -198,10 +230,10 @@ def draft_problem(name: str, document: dict, submission: dict) -> str | None:
         return "about AI agents or LLMs"
     if (
         submission["replaces"]
-        or datatracker("/api/v1/doc/relateddocument/", source__name=name, relationship="replaces")["objects"]
+        or draft_record("/api/v1/doc/relateddocument/", source__name=name, relationship="replaces")["objects"]
     ):
         return "replaces an older draft"
-    namesakes = datatracker("/api/v1/doc/document/", title=document["title"], type="draft")["objects"]
+    namesakes = draft_record("/api/v1/doc/document/", title=document["title"], type="draft")["objects"]
     if others := [doc["name"] for doc in namesakes if doc["name"] != name]:
         return f"same title as {others[0]}"
     if submission["xml_version"] != "3":
@@ -209,12 +241,12 @@ def draft_problem(name: str, document: dict, submission: dict) -> str | None:
     return None
 
 
-def draft_items(month: str, used: Counter[str]) -> Iterator[Item]:
+def draft_urls(month: str, used: Counter[str]) -> Iterator[str]:
     drafts = first_drafts(month)
     by_submitter = Counter(submitter for _, submitter in drafts.values())
     groups = active_groups()
     for name in sorted(drafts, key=lambda name: url_hash(draft_url(name))):
-        posted, submitter = drafts[name]
+        _, submitter = drafts[name]
         url = draft_url(name)
         if (problem := draft_screen(name, groups, by_submitter[submitter])) is not None:
             skip(url, problem)
@@ -224,19 +256,25 @@ def draft_items(month: str, used: Counter[str]) -> Iterator[Item]:
         if any(used[key] >= PER_KEY for key in keys):
             skip(url, f"already {PER_KEY} documents from {' or '.join(keys)}")
             continue
-        document = datatracker(f"/api/v1/doc/document/{name}/")
-        submission = json.loads(http_get(f"{DATATRACKER}{document['submissions'][0]}?format=json"))
-        if (problem := draft_problem(name, document, submission)) is not None:
-            skip(url, problem)
-            continue
-        title, body = draft_markdown(http_get(f"{ARCHIVE}/{name}-00.xml"))
-        if (problem := text_problem(body)) is not None:
-            skip(url, problem)
-            continue
-        item = Item(DOMAIN, SOURCE, url, posted, IETF_LICENSE, title, body)
-        if check(item, month) is None:
+        if accepted(url, month):
             used.update(keys)
-        yield item
+            yield url
+
+
+def draft_item(url: str, name: str) -> Item | str:
+    """The draft's -00, published when it was first posted, or why it can't be a document."""
+    events = draft_record("/api/v1/doc/newrevisiondocevent/", doc__name=name, rev="00")["objects"]
+    if not events:
+        return "no -00 on record"
+    document = draft_record(f"/api/v1/doc/document/{name}/")
+    submission = draft_record(document["submissions"][0])
+    if (problem := draft_problem(name, document, submission)) is not None:
+        return problem
+    title, body = draft_markdown(cached_get(f"{ARCHIVE}/{name}-00.xml", SOURCE))
+    if (problem := text_problem(body)) is not None:
+        return problem
+    posted = min(datetime.fromisoformat(event["time"]) for event in events)
+    return Item(DOMAIN, SOURCE, url, posted, IETF_LICENSE, title, body)
 
 
 def draft_url(name: str) -> str:
@@ -396,7 +434,8 @@ def to_html_tags(root: lxml.etree._Element) -> None:
 # Design proposals on GitHub
 
 
-def gh(path: str, **params: str) -> dict | list:
+def gh(path: str, **params: str) -> str:
+    """GitHub's JSON answer to a GET, through the user's logged-in gh CLI."""
     args = [arg for key, value in params.items() for arg in ("-f", f"{key}={value}")]
     result = subprocess.run(  # noqa: S603 -- fixed gh command; the arguments are API paths and fields
         ["gh", "api", "-X", "GET", path, *args],  # noqa: S607 -- gh from PATH, the user's logged-in CLI
@@ -404,7 +443,16 @@ def gh(path: str, **params: str) -> dict | list:
         text=True,
         check=True,
     )
-    return json.loads(result.stdout)
+    return result.stdout
+
+
+def pull_request(path: str, **params: str) -> str:
+    """gh()'s answer about one pull request, kept in outputs/cache/specs/ as first given."""
+    kept = collect.CACHE / SOURCE / url_hash(f"{GITHUB_API}/{path}?{urllib.parse.urlencode(params)}")
+    if not kept.exists():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(gh(path, **params))
+    return kept.read_text()
 
 
 def pull_requests(query: str, month: str) -> list[dict]:
@@ -413,10 +461,9 @@ def pull_requests(query: str, month: str) -> list[dict]:
     found: list[dict] = []
     page = 1
     while True:
-        result = gh("search/issues", q=f"{query} is:pr created:{created}", per_page="100", page=str(page))
-        if not isinstance(result, dict):
-            msg = f"search/issues returned {type(result).__name__}"
-            raise TypeError(msg)
+        result = json.loads(
+            gh("search/issues", q=f"{query} is:pr created:{created}", per_page="100", page=str(page))
+        )
         found += result["items"]
         if len(found) >= result["total_count"] or not result["items"]:
             return found
@@ -424,57 +471,68 @@ def pull_requests(query: str, month: str) -> list[dict]:
 
 
 def proposal_candidates(month: str) -> list[tuple[str, Project, dict]]:
-    candidates = [
-        (pr["html_url"], project, pr) for project in PROJECTS for pr in pull_requests(project.query, month)
-    ]
-    return sorted(candidates, key=lambda candidate: url_hash(candidate[0]))
+    """The month's pull requests in PROJECTS, each once, ordered by sha1(url)."""
+    candidates = {
+        pr["html_url"]: (pr["html_url"], project, pr)
+        for project in PROJECTS
+        for pr in pull_requests(project.query, month)
+    }
+    return sorted(candidates.values(), key=lambda candidate: url_hash(candidate[0]))
 
 
-def proposal_items(month: str, used: Counter[str]) -> Iterator[Item]:
+def proposal_urls(month: str, used: Counter[str]) -> Iterator[str]:
     for url, project, pr in proposal_candidates(month):
         if used[project.key] >= PER_KEY or pr["user"]["type"] == "Bot":
             continue
-        repo = pr["repository_url"].removeprefix("https://api.github.com/repos/")
-        files = gh(f"repos/{repo}/pulls/{pr['number']}/files", per_page="100")
-        added = [f for f in files if f["status"] == "added" and re.fullmatch(project.path, f["filename"])]
-        if not added:
+        repo = pr["repository_url"].removeprefix(f"{GITHUB_API}/repos/")
+        if proposal_file(repo, pr["number"], project) is None:
             continue
-        if pr["state"] == "closed" and not pr["pull_request"].get("merged_at"):
-            skip(url, "closed without merging")
-            continue
-        if (text := text_in_month(repo, pr["number"], added[0]["filename"], month)) is None:
-            skip(url, "no commit of the file before the month ended")
-            continue
-        title, body, own_license = proposal_markdown(added[0]["filename"], text, pr["title"])
-        if not project.license and own_license not in BIP_LICENSES:
-            skip(url, f"license {own_license or 'missing'}")
-            continue
-        license_id = project.license or own_license
-        if (problem := text_problem(body)) is not None:
-            skip(url, problem)
-            continue
-        posted = datetime.fromisoformat(pr["created_at"])
-        item = Item(DOMAIN, SOURCE, url, posted, license_id, title, body)
-        if check(item, month) is None:
+        if accepted(url, month):
             used[project.key] += 1
-        yield item
+            yield url
+
+
+def project_of(repo: str) -> Project | None:
+    """The project whose search names the repository or its owner."""
+    names = {f"repo:{repo}".lower(), f"org:{repo.partition('/')[0]}".lower()}
+    return next((project for project in PROJECTS if names & set(project.query.lower().split())), None)
+
+
+def proposal_file(repo: str, number: int, project: Project) -> str | None:
+    """The first file the pull request adds whose whole path matches the project's, or None."""
+    files = json.loads(pull_request(f"repos/{repo}/pulls/{number}/files", per_page="100"))
+    added = [f for f in files if f["status"] == "added" and re.fullmatch(project.path, f["filename"])]
+    return added[0]["filename"] if added else None
+
+
+def proposal_item(url: str, project: Project, repo: str, number: int) -> Item | str:
+    """The proposal file a pull request adds, or why it can't be a document."""
+    if (filename := proposal_file(repo, number, project)) is None:
+        return "adds no proposal file"
+    pr = json.loads(pull_request(f"repos/{repo}/pulls/{number}"))
+    if pr["state"] == "closed" and not pr["merged_at"]:
+        return "closed without merging"
+    posted = datetime.fromisoformat(pr["created_at"])
+    if (text := text_in_month(repo, number, filename, f"{posted:%Y-%m}")) is None:
+        return "no commit of the file before the month ended"
+    title, body, own_license = proposal_markdown(filename, text, pr["title"])
+    if not project.license and own_license not in BIP_LICENSES:
+        return f"license {own_license or 'missing'}"
+    if (problem := text_problem(body)) is not None:
+        return problem
+    return Item(DOMAIN, SOURCE, url, posted, project.license or own_license, title, body)
 
 
 def text_in_month(repo: str, number: int, filename: str, month: str) -> str | None:
     """The file as of the pull request's last commit before the month ended, so recollecting a past
     month doesn't pick up later edits; None if the file isn't in that commit."""
     end = month_bounds(month)[1]
-    commits = gh(f"repos/{repo}/pulls/{number}/commits", per_page="100")
+    commits = json.loads(pull_request(f"repos/{repo}/pulls/{number}/commits", per_page="100"))
     shas = [c["sha"] for c in commits if datetime.fromisoformat(c["commit"]["committer"]["date"]) < end]
     if not shas:
         return None
-    try:
-        content = gh(f"repos/{repo}/contents/{filename}", ref=shas[-1])
-    except subprocess.CalledProcessError:  # a 404: the file was added after that commit
-        return None
-    if not isinstance(content, dict):  # a directory listing, not a file
-        return None
-    return base64.b64decode(content["content"]).decode()
+    raw = cached_get(f"{RAW}/{repo}/{shas[-1]}/{urllib.parse.quote(filename)}", SOURCE, missing_ok=True)
+    return raw.decode() or None
 
 
 def proposal_markdown(filename: str, text: str, pr_title: str) -> tuple[str, str, str]:

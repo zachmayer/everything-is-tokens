@@ -1,7 +1,12 @@
+import json
+import urllib.parse
 from datetime import UTC, datetime
+from pathlib import Path
 
 import lxml.etree
+import pytest
 
+from everything_is_tokens import collect
 from everything_is_tokens.collect import jats, url_hash
 from everything_is_tokens.collect.sources import europepmc
 
@@ -59,6 +64,56 @@ RECORD = {
 
 def root_of(xml: str) -> lxml.etree._Element:
     return lxml.etree.fromstring(xml.encode())
+
+
+HIT = {**RECORD, "id": "1", "source": "MED", "pmcid": "PMC1", "pubType": "journal article; case-report"}
+EFETCH = (
+    b'<?xml version="1.0"  ?><pmc-articleset>' + ARTICLE.split("?>", 1)[1].encode() + b"</pmc-articleset>"
+)
+
+
+def serve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, hits: list[dict], relation: dict) -> None:
+    """The raw answers fetch() reads for RECORD's DOI: Europe PMC's search for it, the Crossref work
+    and NCBI's efetch article set; cached under tmp_path."""
+    query = urllib.parse.urlencode(
+        {"query": f'DOI:"{RECORD["doi"]}"', "format": "json", "resultType": "lite"}
+    )
+    search = {"hitCount": len(hits), "resultList": {"result": hits}}
+    crossref = {"status": "ok", "message": {"DOI": RECORD["doi"], "relation": relation}}
+    answers = {
+        f"{europepmc.SEARCH}?{query}": json.dumps(search).encode(),
+        europepmc.CROSSREF.format(doi=urllib.parse.quote(RECORD["doi"])): json.dumps(crossref).encode(),
+        europepmc.FULL_TEXT.format(pmc="1"): EFETCH,
+    }
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(europepmc, "SPACING", 0)
+    monkeypatch.setattr(collect, "http_get", lambda url: answers[url])
+
+
+def test_fetch_builds_the_article_at_its_doi_url_and_reruns_offline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    serve(monkeypatch, tmp_path, [HIT], {})
+    url = "https://doi.org/10.3389/fonc.2026.1"
+    item = europepmc.fetch(url)
+    assert item == europepmc.item_of(HIT, EFETCH)
+    assert not isinstance(item, str)
+    assert (item.url, item.published, item.license) == (url, datetime(2026, 11, 12, tzinfo=UTC), "CC-BY-4.0")
+    monkeypatch.setattr(collect, "http_get", lambda url: pytest.fail(f"fetched {url} again"))
+    assert europepmc.fetch(url) == item
+
+
+def test_fetch_says_why_an_article_cant_be_a_document(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    url = "https://doi.org/10.3389/fonc.2026.1"
+    assert europepmc.fetch("https://pubmed.ncbi.nlm.nih.gov/1/") == "not a https://doi.org/ URL"
+    serve(
+        monkeypatch, tmp_path / "preprint", [HIT], {"has-preprint": [{"id-type": "doi", "id": "10.1101/1"}]}
+    )
+    assert europepmc.fetch(url) == "preprint in Crossref"
+    serve(monkeypatch, tmp_path / "no-pmc", [{**HIT, "pmcid": ""}], {})
+    assert europepmc.fetch(url) == "no Europe PMC record with a PMC copy"
 
 
 def test_item_of_builds_clean_markdown() -> None:

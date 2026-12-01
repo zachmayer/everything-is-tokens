@@ -5,14 +5,15 @@ Candidates come from the Europe PMC search API, limited to established open-acce
 BMC/SpringerOpen, Frontiers, Wiley's Clinical Case Reports) and to articles Europe PMC links to no
 preprint. Off-domain and multidisciplinary journals (PLOS ONE, whose full text here lacks subject tags,
 and Nature Communications and Scientific Reports, outside the DOI prefixes) are left out.
-Each candidate is then checked again on its own: Crossref must record no preprint, the JATS license
+fetch() takes an article's https://doi.org/ URL, finds its record with a Europe PMC search for the
+DOI, and checks the article again on its own: Crossref must record no preprint, the JATS license
 must be CC BY or CC0, the article must not be retracted, and its back matter must not disclose
 generative-AI writing. Full text comes from NCBI E-utilities (efetch, db=pmc): Europe PMC's own
 fullTextXML endpoint took 30 s an article and then failed with HTTP 500s (2026-11-30).
 
-collect() yields case reports and research articles in a 2:3 mix, at most 2 per journal and 2 per
-author, each list ordered by sha1(url), and yields only items that pass check(). Raw downloads are
-cached under outputs/cache/europepmc/.
+find() lists case reports and research articles in a 2:3 mix, at most 2 per journal and 2 per
+author, each list ordered by sha1(url), and lists only articles whose fetch() passes check(). Raw
+downloads are cached under outputs/cache/europepmc/.
 """
 
 import json
@@ -37,6 +38,7 @@ from everything_is_tokens.collect import (
 )
 
 DOMAINS = ("biomed",)
+DOI_URL = "https://doi.org/"
 SEARCH = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 FULL_TEXT = (
     "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&tool=everything-is-tokens&id={pmc}"
@@ -107,7 +109,7 @@ def kind_of(record: dict) -> str | None:
 
 
 def url_of(record: dict) -> str:
-    return f"https://doi.org/{record['doi'].lower()}"
+    return f"{DOI_URL}{record['doi'].lower()}"
 
 
 def eligible(records: list[dict], month: str) -> dict[str, list[dict]]:
@@ -226,21 +228,30 @@ def item_of(record: dict, xml: bytes) -> Item | str:
     return Item("biomed", "europepmc", url_of(record), published, license_, title, jats.markdown(root))
 
 
-def candidate(record: dict, month: str) -> Item | str:
-    """The record's Item if it passes every check, or why not."""
+def record_of(doi: str) -> dict | None:
+    """Europe PMC's lite record of the article with this DOI and a PMC copy, or None."""
+    params = {"query": f'DOI:"{doi}"', "format": "json", "resultType": "lite"}
+    data = json.loads(cached_get(f"{SEARCH}?{urllib.parse.urlencode(params)}", "europepmc", spacing=SPACING))
+    return next((record for record in data["resultList"]["result"] if record.get("pmcid")), None)
+
+
+def fetch(url: str) -> Item | str:
+    """The article at an https://doi.org/ URL, or why it can't be a document."""
+    if not url.startswith(DOI_URL):
+        return f"not a {DOI_URL} URL"
+    record = record_of(url.removeprefix(DOI_URL))
+    if record is None:
+        return "no Europe PMC record with a PMC copy"
     if crossref_preprint(record["doi"]):
         return "preprint in Crossref"
-    url = FULL_TEXT.format(pmc=record["pmcid"].removeprefix("PMC"))
-    xml = cached_get(url, "europepmc", spacing=SPACING, missing_ok=True)
+    full_text = FULL_TEXT.format(pmc=record["pmcid"].removeprefix("PMC"))
+    xml = cached_get(full_text, "europepmc", spacing=SPACING, missing_ok=True)
     if not xml:
         return "no full text"
-    outcome = item_of(record, xml)
-    if isinstance(outcome, str):
-        return outcome
-    return check(outcome, month) or outcome
+    return item_of(record, xml)
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
+def find(month: str, limit: int) -> Iterator[str]:
     kinds = eligible(search(month), month)
     journals: Counter[str] = Counter()
     authors: Counter[str] = Counter()
@@ -254,11 +265,12 @@ def collect(month: str, limit: int) -> Iterator[Item]:
             authors[name] >= PER_AUTHOR for name in names
         ):
             continue
-        outcome = candidate(record, month)
-        if isinstance(outcome, str):
-            skip(url_of(record), outcome)
+        url = url_of(record)
+        item = fetch(url)
+        if (reason := item if isinstance(item, str) else check(item, month)) is not None:
+            skip(url, reason)
             continue
         journals[record["journalTitle"]] += 1
         authors.update(names)
         yielded[kind] += 1
-        yield outcome
+        yield url
