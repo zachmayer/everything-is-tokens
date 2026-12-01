@@ -99,9 +99,9 @@ def calibrate(  # noqa: PLR0913 -- one parameter per command-line option, as et 
     chat: bool = False,
 ) -> None:
     """et calibrate on Modal: a new model's start token, calibration file and models.toml entry."""
-    spec = inputs.new_spec(hf, revision or None, gpu, trust_remote_code=trust_remote_code)
+    spec, committed = inputs.new_spec(name, hf, revision or None, gpu, trust_remote_code=trust_remote_code)
     download.remote(spec)
     candidates = calibrate_on_gpu.with_options(gpu=gpu).remote(
         spec, inputs.read_document(inputs.CALIBRATION).text
     )
-    print(inputs.save_calibration(name, spec, candidates, base=not chat))
+    print(inputs.save_calibration(name, spec, committed, candidates, base=not chat))

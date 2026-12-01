@@ -16,6 +16,7 @@ DOCUMENTS = Path("inputs/documents")
 MODELS = Path("inputs/models.toml")
 CALIBRATIONS = Path("inputs/calibrations")
 CALIBRATION = CALIBRATIONS / "calibration.md"  # a fixed text for picking start tokens, not a test document
+NAME = r"[A-Za-z0-9._-]+"  # a model's short name: its models.toml table, its file names, its rows
 
 
 @dataclass(frozen=True)
@@ -148,7 +149,7 @@ def parse_models(text: str) -> list[Model]:
         if table and all(isinstance(value, dict) for value in table.values()):
             msg = f'[{name}...] became nested tables: quote a name with dots, as ["qwen3.8-27b"]'
             raise ValueError(msg)
-        if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
+        if not re.fullmatch(NAME, name):
             msg = f"Model name {name!r}: use letters, digits, '.', '_' or '-'"
             raise ValueError(msg)
         if set(table) != set(MODEL_KEYS):
@@ -184,24 +185,31 @@ def load(names: Collection[str] = (), limit: int | None = None) -> tuple[list[Mo
     return chosen, documents[:limit]
 
 
-def new_spec(hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool) -> ModelSpec:
-    """A model to calibrate: its Hugging Face repo at the commit the given revision (a branch, tag or
-    hash; default the main branch) points to now."""
-    return ModelSpec(
-        hf=hf,
-        revision=commit_of(hf, revision or "main"),
-        gpu=gpu,
-        start_token=None,
-        trust_remote_code=trust_remote_code,
-    )
+def new_spec(
+    name: str, hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool
+) -> tuple[ModelSpec, str]:
+    """A model to calibrate, at the commit the given revision (a branch, tag or hash; default the main
+    branch) points to now, and when its weights were committed. Checks the name and GPU, and asks
+    Hugging Face, before any download or GPU time is spent."""
+    if not re.fullmatch(NAME, name):
+        msg = f"Model name {name!r}: use letters, digits, '.', '_' or '-'"
+        raise ValueError(msg)
+    if gpu.rstrip("!") not in GPU_USD_PER_HOUR:
+        msg = f"gpu {gpu!r}: one of {sorted(GPU_USD_PER_HOUR)}, with an optional '!'"
+        raise ValueError(msg)
+    commit = commit_of(hf, revision or "main")
+    spec = ModelSpec(hf=hf, revision=commit, gpu=gpu, start_token=None, trust_remote_code=trust_remote_code)
+    return spec, weights_committed_on_hub(hf, commit)
 
 
-def save_calibration(name: str, spec: ModelSpec, candidates: list[Candidate], *, base: bool) -> str:
+def save_calibration(
+    name: str, spec: ModelSpec, committed: str, candidates: list[Candidate], *, base: bool
+) -> str:
     """Write inputs/calibrations/<name>.json: the best start token, every candidate's loss and when the
     weights were committed. Returns the candidates and the models.toml entry, to print."""
     record = {
         **spec,
-        "weights_committed": weights_committed_on_hub(spec["hf"], spec["revision"]),
+        "weights_committed": committed,
         "start_token": candidates[0]["token"],
         "candidates": candidates,
     }

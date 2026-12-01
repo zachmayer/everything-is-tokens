@@ -41,7 +41,7 @@ In November 2026:
 Ranks 5–6, 8–9, 9–10, 11–12 and 15–16 are statistical ties: resampling the documents 10,000 times, the 95% interval of each pair's score difference includes zero.
 <!-- results:end -->
 
-"(chat)" marks a chat-tuned model, scored because it has no base checkpoint.
+"(chat)" marks a chat-tuned model, scored because it has no base checkpoint. Base checkpoints come first where they exist, since chat tuning pulls a model away from predicting plain text.
 
 ![Each model's score in each domain](outputs/results/domains.svg)
 
@@ -57,7 +57,7 @@ Logloss, cross-entropy and log perplexity are three names for one number. I hear
 
 At every position in a document, starting with its title, I take the model's predicted probabilities for the next token from its softmax layer and compute the [logloss](https://en.wikipedia.org/wiki/Cross-entropy) (−ln of the probability it gave that token) of the token that actually comes next. Each model reads the document with its own tokenizer, so different models break it into different pieces.
 
-I then sum the logloss over the whole document and divide by its length in bytes. Every model sees the same bytes, so this per-byte number compares across models.
+I then sum the logloss over the whole document and divide by its length in bytes. Every model sees the same bytes, so this per-byte number compares across models. A document longer than 4,094 tokens is read in overlapping windows, so every token is still predicted, with at least 2,047 tokens of context after the first window.
 
 Logloss runs from 0 (a perfect model) to infinity, a range I've never found intuitive. So I rescale it against a baseline model that ignores context: it splits the document with one fixed tokenizer (OpenAI's `cl100k_base`) and predicts each token from how often it appears in English Wikipedia (a token Wikipedia never uses gets a very small probability). The baseline is the same for every model, so it sets the scale but can't reorder them. The score is `1 - mean(model logloss per byte) / mean(baseline logloss per byte)`, every document weighted equally, so 0 is no better than the baseline and 1 is a perfect model.
 
@@ -70,10 +70,10 @@ I run every model on [Modal](https://modal.com), in bfloat16 on a single H100 or
 You need [uv](https://docs.astral.sh/uv/) and a clone of this repo. Each step is bigger than the last:
 
 1. **One document, one model, on your own GPU.** No Linux machine with an NVIDIA GPU? Start at step 2.
-   - Needs: a GPU that handles bfloat16 (Ampere or newer), a driver new enough for CUDA 13 (580 or later), and room for 16 GB of weights plus working memory. Tested on an 80 GB H100.
+   - Needs: x86-64 Linux, a GPU that handles bfloat16 (Ampere or newer), a driver new enough for CUDA 13 (580 or later), and room for 16 GB of weights plus working memory. Tested on an 80 GB H100.
    - Run `make one`. It downloads apertus-8b into your Hugging Face cache, scores the first document and prints it beside the committed result, saving no scores.
    - An H100 prints `apertus-8b  biomed_europepmc_000c0f75002a  0.40530 nats per byte; committed 0.40530 (0.000% apart)`. Another GPU may differ in the last digits.
 2. **The same on Modal.** Set up Modal ([modal/README.md](modal/README.md)), then run `make modal-one`, for about 10 cents. It prints the same line.
-3. **Everything.** `make all` scores every (document, model) pair not yet in `outputs/scores/` on Modal, then rebuilds the results. The scores aren't in git (4.8 GB), so on a fresh clone that's every pair: about $20, plus about 1.1 TB of weights stored on Modal.
+3. **Everything.** `make all` scores every (document, model) pair not yet in `outputs/scores/` on Modal, then rebuilds the results. The per-token log-probabilities behind the scores aren't in git (4.8 GB; the documents and every per-document score are), so on a fresh clone that's every pair: about $20, plus about 1.1 TB of weights stored on Modal.
 
 `make` lists every target. [METHOD_DETAILS.md](METHOD_DETAILS.md) has the rest of the method, and [inputs/](inputs/README.md) and [outputs/](outputs/README.md) describe the files.

@@ -3,6 +3,7 @@ scores returned as it finishes, a document longer than one window scored in over
 same code runs on your machine (et score) and on Modal (modal/app.py), with the packages pinned in
 requirements.txt beside this file."""
 
+import gc
 import time
 import uuid
 from collections.abc import Iterator
@@ -50,16 +51,22 @@ def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
     load_seconds = time.monotonic() - started
 
     call_id = uuid.uuid4().hex
-    for index, text in enumerate(texts):  # one document per generate call: its score can't depend on others
-        text_started = time.monotonic()
-        logprobs = document_scores(llm, start, encode(tokenizer, text))
-        yield TextResult(
-            call_id=call_id,
-            load_seconds=load_seconds,
-            index=index,
-            seconds=time.monotonic() - text_started,
-            logprobs=logprobs,
-        )
+    try:
+        for index, text in enumerate(
+            texts
+        ):  # one document per generate call: its score can't depend on others
+            text_started = time.monotonic()
+            logprobs = document_scores(llm, start, encode(tokenizer, text))
+            yield TextResult(
+                call_id=call_id,
+                load_seconds=load_seconds,
+                index=index,
+                seconds=time.monotonic() - text_started,
+                logprobs=logprobs,
+            )
+    finally:  # let the next model on this GPU have its memory
+        del llm
+        gc.collect()
 
 
 def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
@@ -114,14 +121,16 @@ def start_candidates(tokenizer: AutoTokenizer, spec: ModelSpec) -> list[int]:
     ).get_text_config()
     plain = tokenizer("a", add_special_tokens=False)["input_ids"]
     added = tokenizer("a", add_special_tokens=True)["input_ids"]
+    prepended = added[: len(added) - len(plain)] if added[len(added) - len(plain) :] == plain else []
     named = [
-        added[0] if added[1:] == plain else None,  # a token the tokenizer prepends, not text
+        *prepended,  # what the tokenizer puts before text: [gMASK] and <sop> for GLM
         tokenizer.bos_token_id,
         tokenizer.eos_token_id,
         getattr(config, "bos_token_id", None),  # some configs (BailingMoeV3) don't define one
         *(eos if isinstance(eos := getattr(config, "eos_token_id", None), list) else [eos]),
     ]
-    return list(dict.fromkeys(token for token in named if token is not None))
+    special = set(tokenizer.all_special_ids)  # a config's bos_token_id can name plain text ("!" in GLM's)
+    return list(dict.fromkeys(token for token in named if token is not None and token in special))
 
 
 def encode(tokenizer: AutoTokenizer, text: str) -> list[int]:

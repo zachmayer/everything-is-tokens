@@ -91,10 +91,13 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
     """Pick a new model's start token on this machine's GPU, save its calibration to
     inputs/calibrations/NAME.json and print its inputs/models.toml entry."""
     engine = gpu_engine()
-    spec = inputs.new_spec(hf, revision, gpu, trust_remote_code=trust_remote_code)
+    try:
+        spec, committed = inputs.new_spec(name, hf, revision, gpu, trust_remote_code=trust_remote_code)
+    except ValueError as error:  # a bad name or GPU: a message, not a traceback
+        raise click.ClickException(str(error)) from error
     engine.download(spec)
     candidates = engine.calibrate(spec, inputs.read_document(inputs.CALIBRATION).text)
-    click.echo(inputs.save_calibration(name, spec, candidates, base=not chat))
+    click.echo(inputs.save_calibration(name, spec, committed, candidates, base=not chat))
 
 
 @main.command("report")
