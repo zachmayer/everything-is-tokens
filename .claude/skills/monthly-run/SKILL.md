@@ -1,6 +1,6 @@
 ---
 name: monthly-run
-description: Runs Everything is Tokens Bench's monthly update - lists and collects the documents first published in the month just ended, checks them, proposes newly eligible models, scores on Modal, and lands the results. Use when the user says "monthly run", "run December", "update the benchmark", or a month has ended since the documents' month. Do NOT use to change the score or the method (edit the code and METHOD_DETAILS.md by PR), or to add one model between runs (make calibrate, then make all).
+description: Runs Everything is Tokens Benchmark's monthly update - lists and collects the documents first published in the month just ended, checks them, proposes newly eligible models, scores on Modal, and lands the results. Use when the user says "monthly run", "run December", "update the benchmark", or a month has ended since the documents' month. Do NOT use to change the score or the method (edit the code and METHOD_DETAILS.md by PR), or to add one model between runs (make calibrate, then make all).
 ---
 
 # Monthly run

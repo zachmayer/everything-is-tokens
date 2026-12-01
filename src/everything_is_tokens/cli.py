@@ -14,7 +14,7 @@ from everything_is_tokens.score import TRANSFORMERS_VERSION, VLLM_VERSION, cache
 
 @click.group()
 def main() -> None:
-    """Everything is Tokens Bench: how well open-weight LLMs predict text published after their training."""
+    """Everything is Tokens Benchmark: how well open-weight LLMs predict text published after training."""
 
 
 def month(_context: click.Context, _parameter: click.Parameter, value: str) -> str:
@@ -98,7 +98,8 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
         raise click.ClickException(str(error)) from error
     engine.download(spec)
     candidates = engine.calibrate(spec, inputs.read_document(inputs.CALIBRATION).text)
-    click.echo(inputs.save_calibration(name, spec, committed, candidates, base=not chat))
+    gated = inputs.gated_on_hub(hf)
+    click.echo(inputs.save_calibration(name, spec, committed, candidates, base=not chat, gated=gated))
 
 
 @main.command("report")

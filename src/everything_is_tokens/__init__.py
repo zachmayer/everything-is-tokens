@@ -1,1 +1,1 @@
-"""Everything is Tokens Bench: how well open-weight LLMs predict text written after they were trained."""
+"""Everything is Tokens Benchmark: how well open-weight LLMs predict text published after training."""

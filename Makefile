@@ -1,4 +1,4 @@
-# Everything is Tokens Bench. `make` lists the targets; each wraps one command, run through uv.
+# Everything is Tokens Benchmark. `make` lists the targets; each wraps one command, run through uv.
 .DEFAULT_GOAL := help
 .PHONY: help install one modal-one all prune collect report calibrate lint test check
 
