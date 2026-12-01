@@ -4,6 +4,7 @@ published: 2026-11-06T19:45:43+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: AlienSpaceBat
 ---
 
 # I Saw an Angel Eat a Child ("Serpent's &" submission #7)

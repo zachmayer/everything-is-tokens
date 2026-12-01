@@ -4,6 +4,7 @@ published: 2026-11-24T03:51:42+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Anorrack
 ---
 
 # More Pure Than Her Maker

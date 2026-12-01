@@ -1,7 +1,7 @@
-"""Teacher-forced token log-probs with vLLM on one NVIDIA GPU: each model loaded once, each document's
-scores returned as it finishes, a document longer than one window scored in overlapping windows. The
-same code runs on your machine (et score) and on Modal (modal/app.py), with the packages pinned in
-requirements.txt beside this file."""
+"""Teacher-forced token log-probs with vLLM on one GPU: each model loaded once, each document's scores
+returned as it finishes, a document longer than one window scored in overlapping windows. The same code
+runs on Modal (modal/app.py) and on your machine (et score), with the packages pinned in requirements.txt
+beside this file; on a Mac, vLLM runs on Metal (requirements-mac.txt), for et check only."""
 
 import gc
 import time

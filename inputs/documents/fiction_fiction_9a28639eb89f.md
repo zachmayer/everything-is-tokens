@@ -4,6 +4,7 @@ published: 2026-11-14T23:57:14+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: TsukiInkling
 ---
 
 # SCP-9639

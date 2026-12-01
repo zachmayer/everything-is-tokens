@@ -4,6 +4,7 @@ published: 2026-11-14T05:05:23+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: CutTheBirch
 ---
 
 # POI - Man Without A Head (Death And...)

@@ -1,5 +1,6 @@
 import io
 import urllib.error
+from dataclasses import replace
 from datetime import UTC, datetime
 from email.message import Message
 from pathlib import Path
@@ -199,3 +200,44 @@ def test_check_rejects_a_document_that_repeats_itself() -> None:
         f"{unique}\n\n{unique}",
     )
     assert check(doubled, "2026-11") == "over 25% of its text repeats an earlier paragraph verbatim"
+
+
+class FakeSource:
+    """find() lists two URLs; fetch() makes a document of one and refuses the other."""
+
+    @staticmethod
+    def find(_month: str, _limit: int) -> list[str]:
+        return ["https://en.wikipedia.org/wiki/Example", "https://en.wikipedia.org/wiki/Gone"]
+
+    @staticmethod
+    def fetch(url: str) -> Item | str:
+        return item("word " * 1000) if url.endswith("Example") else "gone"
+
+
+def test_find_lists_documents_and_collect_writes_each_one_listed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(collect, "MANIFEST", tmp_path / "documents.csv")
+    monkeypatch.setattr(collect, "DOCUMENTS", tmp_path / "documents")
+    monkeypatch.setattr(collect, "source", lambda _name: FakeSource)
+    collect.write_manifest([collect.Listing("news", "news", "https://example.org/a", "news_news_a.md")])
+
+    collect.find("2026-11", ["wikipedia"], 50)
+    listed = collect.read_manifest()
+    file = f"reference_wikipedia_{collect.url_hash('https://en.wikipedia.org/wiki/Example')[:12]}.md"
+    assert listed == [
+        collect.Listing("news", "news", "https://example.org/a", "news_news_a.md"),  # another source's row
+        collect.Listing("reference", "wikipedia", "https://en.wikipedia.org/wiki/Example", file),
+    ]
+
+    collect.write_manifest([replace(listed[1], domain="multilingual")])  # the list decides the domain
+    collect.fetch("2026-11", ["wikipedia"])
+    written = (tmp_path / "documents" / file).read_text(encoding="utf-8")
+    assert "\ndomain: multilingual\n" in written
+    assert scored_text(written).startswith("# Example\n")
+
+
+def test_render_credits_the_authors_when_the_license_names_them() -> None:
+    credited = replace(item("Body text."), license="CC-BY-SA-3.0", authors=("Ann", "Bo"))
+    assert "license: CC-BY-SA-3.0\nauthors: Ann; Bo\n---" in render(credited)
+    assert "authors:" not in render(item("Body text."))

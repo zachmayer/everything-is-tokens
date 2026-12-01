@@ -4,6 +4,7 @@ published: 2026-11-21T03:03:17+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Sariastuff
 ---
 
 # Level 731 - "Obstructed Egress//Chamber Plant Logs"

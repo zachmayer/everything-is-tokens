@@ -4,6 +4,7 @@ published: 2026-11-09T05:00:27+00:00
 source: news
 domain: news
 license: CC-BY-3.0
+authors: Sangita Swechcha
 ---
 
 # The dreamer who wants the world to read Nepali literature

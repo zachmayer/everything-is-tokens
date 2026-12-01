@@ -4,6 +4,7 @@ published: 2026-11-17T16:17:16+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: fishqueen
 ---
 
 # SCP-L639

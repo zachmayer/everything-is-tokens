@@ -196,6 +196,13 @@ def named_authors(page: str) -> tuple[str, ...]:
     return tuple(name for name in names if name)
 
 
+def translated(page: str) -> bool:
+    """Whether an article page credits a translator ("Translated (English) by"): Global Voices runs
+    English translations of its other editions' posts, which its API doesn't mark."""
+    labels = strings(lxml.html.fromstring(page), '//span[@class="credit-label"]/text()')
+    return any(label.strip().startswith("Translated") for label in labels)
+
+
 def global_voices(url: str) -> Built:
     if slug(url).startswith(("support-global-voices", "global-voices-")):
         return "an announcement by the outlet"
@@ -207,6 +214,8 @@ def global_voices(url: str) -> Built:
         return item
     # The API hides user names, which the license asks us to credit; the article page shows them.
     page = cached_get(url, SOURCE, spacing=REQUEST_PAUSE).decode("utf-8")
+    if translated(page):
+        return "a translation of another Global Voices edition's post"
     if not (authors := named_authors(page)):
         return "no author named on its page"
     keys = [f"globalvoices-author:{post['author']}"]

@@ -4,10 +4,13 @@ from pathlib import Path
 
 import pytest
 
+from everything_is_tokens import collect
 from everything_is_tokens.inputs import (
+    DOCUMENTS,
     Document,
     Model,
     check_fresh,
+    front_matter,
     parse_models,
     read_document,
     read_documents,
@@ -129,3 +132,13 @@ def test_the_gpu_packages_are_the_ones_the_scores_were_made_with() -> None:
     """A changed pin (a Dependabot bump of torch, say) can change every score without changing SCORING:
     bump SCORER_VERSION, which redoes every score, and update REQUIREMENTS_SHA256."""
     assert hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest() == REQUIREMENTS_SHA256
+
+
+def test_every_document_is_listed_with_its_domain_source_and_url() -> None:
+    listed = {listing.file: listing for listing in collect.read_manifest()}
+    paths = sorted(DOCUMENTS.glob("*.md"))
+    assert sorted(listed) == [path.name for path in paths]
+    for path in paths:
+        front = front_matter(path.read_text(encoding="utf-8"))
+        row = listed[path.name]
+        assert (front["domain"], front["source"], front["url"]) == (row.domain, row.source, row.url)

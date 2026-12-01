@@ -4,6 +4,7 @@ published: 2026-11-04T17:47:04+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: aismallard
 ---
 
 # SCP-9837

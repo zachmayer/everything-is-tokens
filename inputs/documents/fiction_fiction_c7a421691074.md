@@ -4,6 +4,7 @@ published: 2026-11-22T19:56:03+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: CrystalMP
 ---
 
 # SCP-9722

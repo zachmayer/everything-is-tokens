@@ -198,6 +198,11 @@ def test_global_voices_credits_the_author_its_page_names(
     unsigned = GLOBAL_VOICES_PAGE.replace('<meta name="author" content="\u00d3scar Calles" />\n', "")
     serve_global_voices(monkeypatch, tmp_path / "unsigned", unsigned)
     assert news.fetch(GLOBAL_VOICES_POST) == "no author named on its page"
+    credit = "<span class='credit-label'>Translated (English) by</span><a href='#'>Laura</a>"
+    serve_global_voices(
+        monkeypatch, tmp_path / "translated", GLOBAL_VOICES_PAGE.replace("<body>", f"<body>{credit}")
+    )
+    assert news.fetch(GLOBAL_VOICES_POST) == "a translation of another Global Voices edition's post"
 
 
 def test_named_authors_collapses_whitespace_and_skips_empty_tags() -> None:

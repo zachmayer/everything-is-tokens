@@ -4,6 +4,7 @@ published: 2026-11-21T00:27:47+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: FritterCritter
 ---
 
 # SCP-9283

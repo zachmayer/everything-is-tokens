@@ -4,6 +4,7 @@ published: 2026-11-05T20:31:05+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: ForkishAG
 ---
 
 # Thursdays

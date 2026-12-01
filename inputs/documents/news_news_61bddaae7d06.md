@@ -4,6 +4,7 @@ published: 2026-11-04T17:38:28+00:00
 source: news
 domain: news
 license: CC-BY-3.0
+authors: Global Voices Brazil
 ---
 
 # The scandals and suspects surrounding Flávio Bolsonaro, according to the Brazilian press

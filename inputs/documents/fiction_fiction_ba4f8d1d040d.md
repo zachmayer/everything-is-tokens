@@ -4,6 +4,7 @@ published: 2026-11-03T17:17:20+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: poltatherian
 ---
 
 # Phenom 173-A

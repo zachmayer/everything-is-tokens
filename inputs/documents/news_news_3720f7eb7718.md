@@ -4,6 +4,7 @@ published: 2026-11-12T07:27:40+00:00
 source: news
 domain: news
 license: CC-BY-3.0
+authors: Sandra Tuombouh
 ---
 
 # Can regenerative school gardens strengthen food security in Cameroon?

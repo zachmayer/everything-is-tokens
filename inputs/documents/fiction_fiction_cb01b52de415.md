@@ -4,6 +4,7 @@ published: 2026-11-16T16:25:12+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: SheNeon
 ---
 
 # SCP-9368

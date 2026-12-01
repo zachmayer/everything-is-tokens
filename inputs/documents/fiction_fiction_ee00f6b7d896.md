@@ -4,6 +4,7 @@ published: 2026-11-17T21:43:59+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: BaguetteTorturer
 ---
 
 # Rockstar's City Detour

@@ -4,6 +4,7 @@ published: 2026-11-23T11:06:57+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Sinnamire
 ---
 
 # Life's Right Choices

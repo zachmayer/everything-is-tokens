@@ -4,6 +4,7 @@ published: 2026-11-09T19:17:31+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: TheOverSoul
 ---
 
 # Level 490 - "Zion"

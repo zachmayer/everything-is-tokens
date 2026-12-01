@@ -4,6 +4,7 @@ published: 2026-11-27T20:07:43+00:00
 source: news
 domain: news
 license: CC-BY-3.0
+authors: Mong Palatino
 ---
 
 # International Court of Justice rules Myanmar committed genocide against the Rohingya people

@@ -4,6 +4,7 @@ published: 2026-11-08T21:58:20+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Moose0
 ---
 
 # Entity 10.1 - "Skin-Giver"

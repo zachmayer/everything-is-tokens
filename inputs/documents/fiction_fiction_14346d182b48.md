@@ -4,6 +4,7 @@ published: 2026-11-19T13:16:19+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Flesh9
 ---
 
 # SCP-9871

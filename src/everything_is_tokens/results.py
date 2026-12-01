@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from everything_is_tokens import analysis, inputs
-from everything_is_tokens.chart import cost_chart, heatmap
+from everything_is_tokens.chart import cost_chart
 from everything_is_tokens.inputs import Document, Model
 from everything_is_tokens.score import cache, gpu_usd_per_hour
 
@@ -21,12 +21,13 @@ PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "second
 
 
 def report() -> None:
-    """Write pairs.csv, models.csv, the cost chart and the domain heat map to outputs/results/, the
-    ranking into README.md, and the sortable domain page to docs/index.html."""
+    """Write pairs.csv, models.csv and the cost chart to outputs/results/, the ranking into README.md,
+    and the sortable domain page to docs/index.html."""
     models, documents = inputs.load()
     month = documents[0].published[:7]  # inputs.load checked that every document shares it
     scored = pairs(models, documents)
     ranked = model_table(scored, models)
+    ranked["rank_low"], ranked["rank_high"] = rank_ranges(scored, list(ranked.index))
     labels = {model.name: model.name if model.base else f"{model.name} (chat)" for model in models}
     domains = domain_table(scored).loc[ranked.index]
 
@@ -34,14 +35,9 @@ def report() -> None:
     scored[PAIR_COLUMNS].to_csv(RESULTS / "pairs.csv", index=False)
     ranked.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
     cost_chart(ranked.rename(index=labels), RESULTS / "cost_vs_score.svg")
-    heatmap(
-        domains.rename(index=labels),
-        f"Score by domain: {len(documents)} documents first published in {month}. Each column runs from its"
-        " lowest score (white) to its highest (blue); its best is bold.",
-        RESULTS / "domains.svg",
+    README.write_text(
+        replace_table(README.read_text(encoding="utf-8"), ranking(ranked, labels)), encoding="utf-8"
     )
-    block = ranking(ranked, labels) + tied(ties(scored, list(ranked.index)))
-    README.write_text(replace_table(README.read_text(encoding="utf-8"), block), encoding="utf-8")
     PAGE.parent.mkdir(exist_ok=True)
     PAGE.write_text(domain_page(domains, models, len(documents), month), encoding="utf-8")
 
@@ -61,7 +57,7 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
             rows.append(
                 {
                     "doc_id": document.doc_id,
-                    "domain": document.doc_id.split("_")[0],
+                    "domain": document.domain,
                     "model": model.name,
                     "score": analysis.score(cross_entropy, baseline),
                     "cross_entropy": cross_entropy,
@@ -81,9 +77,11 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
 
 
 def pooled(pairs: pd.DataFrame, by: str | list[str]) -> pd.Series:
-    """Each group's score: 1 - its mean cross-entropy / its mean baseline, every document weighing the
-    same (McFadden's pseudo-R2, pooled)."""
-    means = pairs.groupby(by)[["cross_entropy", "baseline"]].mean()
+    """Each group's score: 1 - its mean cross-entropy / its mean baseline (McFadden's pseudo-R2, pooled),
+    every domain weighing the same, and within a domain every document."""
+    keys = [by] if isinstance(by, str) else by
+    per_domain = pairs.groupby(list(dict.fromkeys([*keys, "domain"])))[["cross_entropy", "baseline"]].mean()
+    means = per_domain.groupby(level=keys).mean()
     return 1 - means["cross_entropy"] / means["baseline"]  # analysis.score, over the group's means
 
 
@@ -120,7 +118,10 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
     """The README's ranking, best first, as a Markdown table."""
     shown = pd.DataFrame(
         {
-            "Rank": range(1, len(table) + 1),
+            "Rank": [
+                f"{low}" if low == high else f"{low}\u2013{high}"
+                for low, high in zip(table["rank_low"], table["rank_high"], strict=True)
+            ],
             "Model": [labels[name] for name in table.index],
             "Score": table["score"].map("{:.3f}".format).to_numpy(),
             "Cost per 1,000 documents": table["usd_per_1000"].map("${:.2f}".format).to_numpy(),
@@ -129,35 +130,26 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
     return shown.to_markdown(index=False, colalign=("right", "left", "right", "right"), disable_numparse=True)
 
 
-def ties(pairs: pd.DataFrame, order: list[str], resamples: int = 10_000) -> list[int]:
-    """The ranks (counting from 1) whose score difference from the next rank down has a 95% interval
-    that includes 0, by a paired bootstrap that resamples the documents with replacement. It treats
-    documents as independent, though several come from one source."""
-    entropy = pairs.pivot(index="doc_id", columns="model", values="cross_entropy")[order].to_numpy()
-    baseline = pairs.groupby("doc_id")["baseline"].first().to_numpy()
+def rank_ranges(
+    pairs: pd.DataFrame, order: list[str], resamples: int = 10_000
+) -> tuple[list[int], list[int]]:
+    """Each model's rank as the middle 95% of its ranks over bootstrap resamples (documents drawn with
+    replacement within each domain, every model scored on the same draws): (low, high), the same when
+    every resample agrees. It treats documents as independent, though several come from one source."""
+    entropy = pairs.pivot(index="doc_id", columns="model", values="cross_entropy")[order]
+    by_document = pairs.groupby("doc_id")[["baseline", "domain"]].first().loc[entropy.index]
+    domains = by_document["domain"].to_numpy()
     rng = np.random.default_rng(0)
-    scores = np.concatenate(
-        [  # 1,000 resamples at a time keeps the (resamples x documents x models) array small
-            1 - entropy[draws].mean(axis=1) / baseline[draws].mean(axis=1)[:, None]
-            for draws in (
-                rng.integers(len(baseline), size=(1000, len(baseline))) for _ in range(resamples // 1000)
-            )
-        ]
-    )
-    low, high = np.percentile(scores[:, :-1] - scores[:, 1:], [2.5, 97.5], axis=0)
-    return [rank for rank, (lo, hi) in enumerate(zip(low, high, strict=True), start=1) if lo <= 0 <= hi]
-
-
-def tied(ranks: list[int]) -> str:
-    """The README's sentence naming the tied neighbors, if any."""
-    if not ranks:
-        return ""
-    pairs = [f"{rank}\u2013{rank + 1}" for rank in ranks]
-    listed = pairs[0] if len(pairs) == 1 else ", ".join(pairs[:-1]) + f" and {pairs[-1]}"
-    return (
-        f"\n\nFor ranks {listed}, the 95% interval of the score difference includes zero (a bootstrap over"
-        " the documents, 10,000 resamples), so those neighbors may be in either order."
-    )
+    model_loss, baseline_loss = np.zeros((resamples, len(order))), np.zeros(resamples)
+    for domain in sorted(set(domains)):  # each domain weighs the same, as in pooled()
+        rows = np.flatnonzero(domains == domain)
+        draws = rows[rng.integers(len(rows), size=(resamples, len(rows)))]
+        model_loss += entropy.to_numpy()[draws].mean(axis=1)
+        baseline_loss += by_document["baseline"].to_numpy()[draws].mean(axis=1)
+    scores = 1 - model_loss / baseline_loss[:, None]  # the domain counts cancel
+    ranks = (-scores).argsort(axis=1).argsort(axis=1) + 1
+    low, high = np.quantile(ranks, [0.025, 0.975], axis=0, method="inverted_cdf")
+    return low.astype(int).tolist(), high.astype(int).tolist()
 
 
 def replace_table(readme: str, table: str) -> str:

@@ -4,6 +4,7 @@ published: 2026-11-24T23:41:26+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Merehrab
 ---
 
 # The Only World Left Is You

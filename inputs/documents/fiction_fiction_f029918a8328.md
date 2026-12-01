@@ -4,6 +4,7 @@ published: 2026-11-17T15:58:33+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: daveyoufool
 ---
 
 # SCP-9397

@@ -1,10 +1,11 @@
 """Gathering a month's documents. Each module in sources/ finds one kind of document: find(month, limit)
-lists the month's documents as URLs, and fetch(url) turns one URL into a document. find() below writes
-each source's list to inputs/urls/, and fetch() below writes a document to inputs/documents/ for every
-URL listed, so adding a URL to a list adds a document. The rest is shared by the sources: fetching with
-a cache, and turning HTML (pandoc), JATS XML (jats.py) and arXiv's LaTeXML HTML (latexml.py) into
-Markdown."""
+lists the month's documents as URLs, and fetch(url) turns one URL into a document. find() below lists
+them in inputs/documents.csv, one row per document (domain, source, URL, file), and fetch() below
+writes each row's document to inputs/documents/, so adding a row adds a document. The rest is shared by
+the sources: fetching with a cache, and turning HTML (pandoc), JATS XML (jats.py) and arXiv's LaTeXML
+HTML (latexml.py) into Markdown."""
 
+import csv
 import hashlib
 import importlib
 import pkgutil
@@ -14,7 +15,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass, fields, replace
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
@@ -351,48 +352,69 @@ def repeated_share(text: str) -> float:
     return repeated / len(text.encode("utf-8"))
 
 
-def write(item: Item, directory: Path) -> Path:
-    path = directory / f"{doc_id(item)}.md"
-    path.write_text(render(item), encoding="utf-8", newline="\n")
-    return path
-
-
 SOURCES = tuple(module.name for module in pkgutil.iter_modules(sources.__path__))
-URLS = Path("inputs/urls")  # the month's documents: one <source>.txt per source, one URL per line
+MANIFEST = Path("inputs/documents.csv")  # the month's documents, one row each
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A row of inputs/documents.csv: the document at url, fetched by source, is file in domain."""
+
+    domain: str  # one of DOMAINS
+    source: str  # the module in everything_is_tokens.collect.sources that fetches it
+    url: str
+    file: str  # its name in inputs/documents/
+
+
+def read_manifest() -> list[Listing]:
+    with MANIFEST.open(encoding="utf-8", newline="") as file:
+        return [Listing(**row) for row in csv.DictReader(file)]
+
+
+def write_manifest(listings: list[Listing]) -> None:
+    """inputs/documents.csv, sorted by domain, then file."""
+    with MANIFEST.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file, lineterminator="\n")
+        writer.writerow([field.name for field in fields(Listing)])
+        writer.writerows(astuple(row) for row in sorted(listings, key=lambda row: (row.domain, row.file)))
 
 
 def find(month: str, names: Iterable[str], limit: int) -> None:
-    """Write inputs/urls/<source>.txt for each named source: up to limit documents per domain first
-    published in the month, each one that fetch() turns into a document passing check()."""
-    URLS.mkdir(parents=True, exist_ok=True)
+    """List each named source's documents in inputs/documents.csv, in place of its earlier rows: up to
+    limit documents per domain first published in the month, each one fetch() turns into a document
+    passing check()."""
     for name in names:
-        urls = list(source(name).find(month, limit))
-        (URLS / f"{name}.txt").write_text("".join(f"{url}\n" for url in urls), encoding="utf-8")
-        click.echo(f"{name}: {len(urls)} URLs in {URLS / name}.txt")
+        module, found = source(name), []
+        for url in module.find(month, limit):
+            item = module.fetch(url)  # find() has just fetched it, so mostly from the cache
+            if isinstance(item, str):
+                skip(url, item)
+                continue
+            found.append(Listing(item.domain, name, url, f"{doc_id(item)}.md"))
+        kept = [row for row in read_manifest() if row.source != name] if MANIFEST.exists() else []
+        write_manifest(kept + found)
+        click.echo(f"{name}: {len(found)} documents listed in {MANIFEST}")
 
 
 def fetch(month: str, names: Iterable[str]) -> None:
-    """Write a document to inputs/documents/ for every URL in each named source's list, skipping (and
-    saying why) any that can't be one."""
+    """Write every document inputs/documents.csv lists for the named sources to inputs/documents/, under
+    its listed file name and domain, skipping (and saying why) any that can't be one."""
     DOCUMENTS.mkdir(parents=True, exist_ok=True)
+    listings = read_manifest()
     for name in names:
         module, written = source(name), 0
-        for url in listed(name):
-            item = module.fetch(url)
+        for listing in (row for row in listings if row.source == name):
+            item = module.fetch(listing.url)
             if isinstance(item, str):
-                skip(url, item)
-            elif (reason := check(item, month)) is not None:
-                skip(url, reason)
-            else:
-                write(item, DOCUMENTS)
-                written += 1
+                skip(listing.url, item)
+                continue
+            item = replace(item, domain=listing.domain)  # the list decides the domain
+            if (reason := check(item, month)) is not None:
+                skip(listing.url, reason)
+                continue
+            (DOCUMENTS / listing.file).write_text(render(item), encoding="utf-8", newline="\n")
+            written += 1
         click.echo(f"{name}: {written} documents")
-
-
-def listed(name: str) -> list[str]:
-    """The URLs in inputs/urls/<name>.txt; blank lines and lines starting with # don't count."""
-    lines = (URLS / f"{name}.txt").read_text(encoding="utf-8").splitlines()
-    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
 
 
 def source(name: str) -> ModuleType:

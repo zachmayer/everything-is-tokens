@@ -4,6 +4,7 @@ published: 2026-11-15T18:18:38+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: icecreamdevourer
 ---
 
 # The Curious Case Of John Smith

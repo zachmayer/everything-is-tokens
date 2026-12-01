@@ -4,6 +4,7 @@ published: 2026-11-15T20:09:02+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: TheOverSoul
 ---
 
 # POI - Leveret and Cottontail

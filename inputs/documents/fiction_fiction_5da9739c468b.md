@@ -4,6 +4,7 @@ published: 2026-11-05T16:57:10+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Guaire; Uncle Nicolini
 ---
 
 # An Anthropological Approach to Sarkicism - Case Study 07: The Red Arrow Society of Yunnan

@@ -2,6 +2,7 @@
 
 import importlib.metadata
 import importlib.util
+import sys
 from datetime import datetime
 from types import ModuleType
 
@@ -10,13 +11,13 @@ import click
 from everything_is_tokens import collect, inputs, results
 from everything_is_tokens.score import TRANSFORMERS_VERSION, VLLM_VERSION, cache
 
-# How to run the GPU commands (score, check, calibrate) on your own GPU
-GPU_RUN = "uv run --locked --with-requirements src/everything_is_tokens/score/requirements.txt et"
+# The pinned vLLM packages the GPU commands (score, check, calibrate) run with on this machine
+PACKAGES = f"src/everything_is_tokens/score/requirements{'-mac' if sys.platform == 'darwin' else ''}.txt"
 
 
 @click.group()
 def main() -> None:
-    """Everything is Tokens Bench: how well open-weight LLMs predict text written after they were trained."""
+    """Everything is Tokens Bench: how well open-weight LLMs predict text published after their training."""
 
 
 def month(_context: click.Context, _parameter: click.Parameter, value: str) -> str:
@@ -34,8 +35,8 @@ def month(_context: click.Context, _parameter: click.Parameter, value: str) -> s
 @click.option("--month", required=True, callback=month, help="YYYY-MM: documents first published that month.")
 @click.option("--limit", default=50, show_default=True, help="Most documents per domain.")
 def find_command(sources: tuple[str, ...], month: str, limit: int) -> None:
-    """List MONTH's documents as URLs in inputs/urls/<source>.txt: every source, or just SOURCES (module
-    names in src/everything_is_tokens/collect/sources/)."""
+    """List MONTH's documents in inputs/documents.csv, one row each (domain, source, URL, file): every
+    source, or just SOURCES (module names in src/everything_is_tokens/collect/sources/)."""
     collect.find(month, sources or collect.SOURCES, limit)
 
 
@@ -43,8 +44,8 @@ def find_command(sources: tuple[str, ...], month: str, limit: int) -> None:
 @click.argument("sources", nargs=-1, type=click.Choice(collect.SOURCES))
 @click.option("--month", required=True, callback=month, help="YYYY-MM: documents first published that month.")
 def collect_command(sources: tuple[str, ...], month: str) -> None:
-    """Write a document to inputs/documents/ for every URL in inputs/urls/: every source, or just SOURCES.
-    Start from an empty inputs/documents/."""
+    """Write a document to inputs/documents/ for every row of inputs/documents.csv: every source, or just
+    SOURCES. Start from an empty inputs/documents/."""
     collect.fetch(month, sources or collect.SOURCES)
 
 
@@ -54,7 +55,7 @@ def collect_command(sources: tuple[str, ...], month: str) -> None:
 def score_command(names: tuple[str, ...], limit: int | None) -> None:
     """Score every (document, model) pair not yet in outputs/scores/ on this machine's NVIDIA GPU, printing
     each beside the committed result. modal/app.py does the same on Modal."""
-    engine = gpu_engine()
+    engine = gpu_engine(saves=True)
     models, documents = load(names, limit)
     todo = cache.missing(models, documents)
     if not todo:
@@ -71,10 +72,10 @@ def score_command(names: tuple[str, ...], limit: int | None) -> None:
 @click.option("--model", "name", required=True, help="The model, by its short name in inputs/models.toml.")
 @click.option("--limit", default=1, show_default=True, help="Only the first LIMIT documents.")
 def check_command(name: str, limit: int) -> None:
-    """Score MODEL on the first LIMIT documents with this machine's NVIDIA GPU and print each beside the
+    """Score MODEL on the first LIMIT documents with this machine's GPU and print each beside the
     committed result, saving no scores: the quick way to confirm your setup reproduces the published
     numbers. The weights stay in your Hugging Face cache."""
-    engine = gpu_engine()
+    engine = gpu_engine(saves=False)
     (model,), documents = load((name,), limit)
     engine.download(model.spec)
     for line in cache.check(model, documents, engine.score):
@@ -93,7 +94,7 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
 ) -> None:
     """Pick a new model's start token on this machine's GPU, save its calibration to
     inputs/calibrations/NAME.json and print its inputs/models.toml entry."""
-    engine = gpu_engine()
+    engine = gpu_engine(saves=True)
     try:
         spec, committed = inputs.new_spec(name, hf, revision, gpu, trust_remote_code=trust_remote_code)
     except ValueError as error:  # a bad name or GPU: a message, not a traceback
@@ -119,20 +120,25 @@ def load(names: tuple[str, ...], limit: int | None) -> tuple[list[inputs.Model],
         raise click.ClickException(str(error)) from error
 
 
-def gpu_engine() -> ModuleType:
-    """score/engine.py, imported only by the commands that run it: it needs vLLM, which installs only
-    on Linux, so importing it at the top would stop every other command on a Mac."""
-    run_it = f"Run it with the pinned GPU packages, as `make one` does: {GPU_RUN} <command>"
-    if importlib.util.find_spec("vllm") is None:
-        msg = f"This command runs vLLM on an NVIDIA GPU under Linux. {run_it}. No such GPU: modal/README.md."
+def gpu_engine(*, saves: bool) -> ModuleType:
+    """score/engine.py, imported only by the commands that run it: it needs vLLM, which the project's own
+    environment doesn't install. A command that saves runs only on Linux, so every saved score and
+    calibration comes from an NVIDIA GPU; a Mac (vLLM on Metal) can check a score but not save one."""
+    run_it = f"Run it as `make one` does: uv run --locked --with-requirements {PACKAGES} et <command>"
+    if saves and sys.platform != "linux":
+        msg = "Saved scores all come from NVIDIA GPUs: run this on Linux or Modal. On a Mac, make one checks."
         raise click.ClickException(msg)
-    installed = {name: importlib.metadata.version(name) for name in ("vllm", "transformers")}
+    if importlib.util.find_spec("vllm") is None:
+        msg = f"This command runs vLLM. {run_it}. No GPU: modal/README.md."
+        raise click.ClickException(msg)
+    # vLLM's macOS build is versioned like 0.34.0+cpu
+    installed = {name: importlib.metadata.version(name).split("+")[0] for name in ("vllm", "transformers")}
     if installed != {"vllm": VLLM_VERSION, "transformers": TRANSFORMERS_VERSION}:
         msg = (
             f"Installed {installed}, but the scores are made with vllm {VLLM_VERSION} and transformers "
             f"{TRANSFORMERS_VERSION}. {run_it}."
         )
         raise click.ClickException(msg)
-    from everything_is_tokens.score import engine  # noqa: PLC0415 -- vLLM installs only on Linux, see above
+    from everything_is_tokens.score import engine  # noqa: PLC0415 -- needs vLLM, which only make one adds
 
     return engine

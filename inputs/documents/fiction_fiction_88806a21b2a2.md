@@ -4,6 +4,7 @@ published: 2026-11-19T05:19:13+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: fishqueen
 ---
 
 # 50 U.S.C. § 545 - Interstellar Secrecy Act of 1947

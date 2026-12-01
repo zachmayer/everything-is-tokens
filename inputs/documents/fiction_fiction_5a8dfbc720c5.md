@@ -4,6 +4,7 @@ published: 2026-11-15T19:33:44+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Mr-Ghid
 ---
 
 # Operation Crassus: Ascension

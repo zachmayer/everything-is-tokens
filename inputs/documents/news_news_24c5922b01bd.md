@@ -4,6 +4,7 @@ published: 2026-11-06T06:00:36+00:00
 source: news
 domain: news
 license: CC-BY-3.0
+authors: Óscar Calles
 ---
 
 # Venezuela welcomes opposition leader María Corina Machado home

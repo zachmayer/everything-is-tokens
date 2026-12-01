@@ -4,6 +4,7 @@ published: 2026-11-09T01:02:09+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: 0847
 ---
 
 # SCP-9847

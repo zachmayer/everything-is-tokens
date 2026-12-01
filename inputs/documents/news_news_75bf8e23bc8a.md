@@ -4,6 +4,7 @@ published: 2026-11-21T06:12:59+00:00
 source: news
 domain: news
 license: CC-BY-3.0
+authors: Sanjib Chaudhary
 ---
 
 # Reclaiming Indigenous culinary histories in Nepal

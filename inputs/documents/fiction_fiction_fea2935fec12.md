@@ -4,6 +4,7 @@ published: 2026-11-26T17:25:21+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Azerzia
 ---
 
 # SCP-9528

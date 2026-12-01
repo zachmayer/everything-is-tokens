@@ -4,6 +4,7 @@ published: 2026-11-08T17:40:59+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: vilsolad
 ---
 
 # SCP-L674

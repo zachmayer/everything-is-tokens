@@ -1,7 +1,9 @@
 [project]
 name = "everything-is-tokens"
 version = "0.1.0"
-description = "How well open-weight LLMs predict text written after they were trained."
+description = "How well open-weight LLMs predict text published after they were trained."
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "adjusttext==1.4.0",

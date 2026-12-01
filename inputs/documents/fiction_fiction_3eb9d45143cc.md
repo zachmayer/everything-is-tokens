@@ -4,6 +4,7 @@ published: 2026-11-19T13:13:41+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: halo3rodent
 ---
 
 # Level 5.5 - "The Ruined Monasteries"

@@ -4,6 +4,7 @@ published: 2026-11-24T15:16:31+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: CrystalMP
 ---
 
 # Evidence Bundle 17, Tucker v. Department of Anomalous Items Processing

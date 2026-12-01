@@ -4,6 +4,7 @@ published: 2026-11-16T19:12:44+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: AlienSpaceBat
 ---
 
 # Welcome To EMPATh! - EMPATh Blog, 02 February 2070

@@ -4,6 +4,7 @@ published: 2026-11-19T14:11:45+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Yesserning
 ---
 
 # Thunderclouds

@@ -4,6 +4,7 @@ published: 2026-11-12T20:48:07+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Uncle Nicolini
 ---
 
 # As If Smote By God Himself

@@ -24,6 +24,7 @@ class Document:
     doc_id: str
     text: str
     published: str = ""  # the front matter's first-publication timestamp
+    domain: str = ""  # the front matter's domain
 
     @property
     def sha256(self) -> str:
@@ -93,7 +94,8 @@ def read_document(path: Path) -> Document:
     if not title.startswith("# ") or not body.strip():
         msg = f"{path}: a document is a '# Title' line, then a body"
         raise ValueError(msg)
-    return Document(path.stem, text, front_matter(markdown).get("published", ""))
+    front = front_matter(markdown)
+    return Document(path.stem, text, front.get("published", ""), front.get("domain", ""))
 
 
 def read_documents(directory: Path) -> list[Document]:

@@ -4,6 +4,7 @@ published: 2026-11-21T02:07:27+00:00
 source: fiction
 domain: fiction
 license: CC-BY-SA-3.0
+authors: Goldenviper1st
 ---
 
 # When Life Comes Knocking

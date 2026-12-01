@@ -1,7 +1,7 @@
-"""Scoring: engine.py runs a model over each document on one NVIDIA GPU, and cache.py keeps the results in
+"""Scoring: engine.py runs a model over each document on one GPU, and cache.py keeps the results in
 outputs/scores/. This module holds what decides a score besides the text and the model, and the shapes
 passed between the two. It imports only the standard library, so every machine can import it: the engine
-can't, since vLLM installs only on Linux."""
+needs vLLM, which only the pinned GPU packages bring."""
 
 from pathlib import Path
 from typing import TypedDict

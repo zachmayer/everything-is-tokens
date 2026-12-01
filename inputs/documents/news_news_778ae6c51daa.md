@@ -4,6 +4,7 @@ published: 2026-11-21T18:02:14+00:00
 source: news
 domain: news
 license: CC-BY-3.0
+authors: Cynthia Ebot Takang
 ---
 
 # Growing up displaced in Cameroon after ten years of conflict
