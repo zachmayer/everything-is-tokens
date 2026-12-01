@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from everything_is_tokens.collect import latexml
+from everything_is_tokens.collect import Item, latexml
 from everything_is_tokens.collect.sources import arxiv
 
 OAI_PAGE = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -26,6 +26,19 @@ OAI_PAGE = b"""<?xml version="1.0" encoding="UTF-8"?>
 <record><header status="deleted"><identifier>oai:arXiv.org:2611.00003</identifier></header></record>
 <resumptionToken>verb%3DListRecords%26skip%3D3</resumptionToken>
 </ListRecords></OAI-PMH>"""
+
+GET_RECORD = b"""<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><GetRecord><record>
+<header><identifier>oai:arXiv.org:2611.00001</identifier><datestamp>2026-11-03</datestamp></header>
+<metadata><arXiv xmlns="http://arxiv.org/OAI/arXiv/"><id>2611.00001</id><created>2026-11-01</created>
+<authors><author><keyname>Noether</keyname><forenames>Emmy</forenames></author></authors>
+<title>Rings
+  and  ideals</title><categories>math.RA math.AC</categories>
+<license>http://creativecommons.org/licenses/by/4.0/</license></arXiv></metadata></record>
+</GetRecord></OAI-PMH>"""
+GET_RECORD_URL = (
+    "https://oaipmh.arxiv.org/oai?verb=GetRecord&metadataPrefix=arXiv&identifier=oai%3AarXiv.org%3A2611.00001"
+)
 
 FEED = b"""<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -143,7 +156,35 @@ def test_clean_keeps_text_math_and_tables() -> None:
         assert gone not in body
 
 
-def test_collect_domain_caps_authors_and_categories(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fetch_reads_the_papers_own_records(monkeypatch: pytest.MonkeyPatch) -> None:
+    responses = {
+        GET_RECORD_URL: GET_RECORD,
+        "https://export.arxiv.org/api/query?id_list=2611.00001&max_results=1": FEED,
+        "https://arxiv.org/html/2611.00001v1": ARTICLE,
+    }
+    monkeypatch.setattr(arxiv, "cached_get", lambda url, *_, **__: responses[url])
+    paper = Item(
+        domain="math",
+        source="arxiv",
+        url="https://arxiv.org/abs/2611.00001v1",
+        published=datetime(2026, 11, 1, 18, 0, 1, tzinfo=UTC),
+        license="CC-BY-4.0",
+        title="Rings and ideals",
+        body=latexml.clean(ARTICLE)[0],
+    )
+    assert arxiv.fetch("https://arxiv.org/abs/2611.00001v1") == paper
+    assert arxiv.fetch("https://arxiv.org/abs/2611.00001") == paper  # as copied from arxiv.org
+    assert (
+        arxiv.fetch("https://arxiv.org/abs/2611.00001v2")
+        == "not an arXiv abstract URL, https://arxiv.org/abs/<id>v1"
+    )
+    responses["https://arxiv.org/html/2611.00001v1"] = b""  # a 404
+    assert arxiv.fetch(paper.url) == "no HTML"
+    responses[GET_RECORD_URL] = GET_RECORD.replace(b"/by/", b"/by-nc/")
+    assert arxiv.fetch(paper.url) == "no CC BY, CC BY-SA or CC0 license"
+
+
+def test_find_domain_caps_authors_and_categories(monkeypatch: pytest.MonkeyPatch) -> None:
     papers = [
         arxiv.Paper(id=f"2611.0000{n}", title=f"T{n}", category=category, license="CC0-1.0", authors=authors)
         for n, (category, authors) in enumerate(
@@ -164,11 +205,11 @@ def test_collect_domain_caps_authors_and_categories(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(arxiv, "select", in_order)
     monkeypatch.setattr(arxiv, "first_published", lambda ids: dict.fromkeys(ids, november))
+    monkeypatch.setattr(arxiv, "lookup", {paper.url: paper for paper in papers}.get)
     long_article = ARTICLE.replace(b"a claim.", b"a claim. " * 800)
     monkeypatch.setattr(arxiv, "cached_get", lambda *_, **__: long_article)
-    items = list(arxiv.collect_domain(papers, "math", "2026-11", 20))
-    assert sorted(item.title for item in items) == ["T0", "T1", "T4"]
-    assert {item.published for item in items} == {november}
+    urls = list(arxiv.find_domain(papers, "math", "2026-11", 20))
+    assert urls == [papers[n].url for n in (0, 1, 4)]
 
 
 @pytest.mark.parametrize(

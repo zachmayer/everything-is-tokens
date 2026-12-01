@@ -5,7 +5,7 @@ in the month under CC BY, CC BY-SA or CC0, from structured full text (never PDF)
   PLOS ONE articles that the PLOS search API files mostly under Social sciences or Humanities; their
   discipline is the PLOS subject most of those terms fall under.
 - arXiv HTML (LaTeXML) for papers whose primary category is econ.*, listed by OAI-PMH; v1 must be
-  dated in the month and no journal reference recorded. The listing gives the title.
+  dated in the month and no journal reference recorded. The OAI-PMH record gives the title.
 - Humanities and Social Sciences Communications (HSSC) pages on nature.com, listed by Crossref; the
   page's subject tags give the discipline. Accelerated Article Previews (PDF only) are skipped.
 
@@ -16,9 +16,13 @@ HSSC pages keep the same parts: title, abstract, body sections, appendices, ackn
 figure captions as text, and footnotes as a final "Notes" section. Dropped: authors, references,
 and the funding, ethics, data and contribution statements.
 
-Candidates are ordered by sha1(url) and yielded under caps: 10 per discipline, 10 per journal (the
-megajournals here publish one issue per month or year, so the journal stands in for the issue), and
-2 per author. Raw downloads are cached under outputs/cache/social/; listings are always refetched.
+find() lists the month's candidates from those services, orders them by sha1(url) and takes them under
+caps: 10 per discipline, 10 per journal (the megajournals here publish one issue per month or year, so
+the journal stands in for the issue), and 2 per author. fetch(url) takes the URL find() lists (the DOI,
+https://europepmc.org/article/PMC/<pmcid> for an article without one, or https://arxiv.org/abs/<id>v1)
+and reads that article's own record from the same service; find() takes each candidate through the
+same path, so a listed URL makes the document find() checked. Raw downloads and single-article records
+are cached under outputs/cache/social/; listings are always refetched.
 """
 
 import html
@@ -61,9 +65,13 @@ DOMAIN = "social"
 DOMAINS = (DOMAIN,)
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 PLOS = "https://api.plos.org/search"
+PLOS_SPACING = 7.0  # PLOS allows 10 requests a minute
+PLOS_ONE_DOI = "10.1371/journal.pone."
 CROSSREF = "https://api.crossref.org/journals"
 HSSC_ISSN = "2662-9992"
+HSSC_DOI = "10.1057/s41599-"
 HSSC = "Humanit Soc Sci Commun"
+HSSC_FIELDS = "DOI,title,license,published-online,author"
 ARXIV_OAI = "https://oaipmh.arxiv.org/oai"
 ARXIV_SPACING = 3.0  # seconds between arXiv requests, as arXiv asks
 ARXIV_NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "a": "http://arxiv.org/OAI/arXivRaw/"}
@@ -133,6 +141,7 @@ HSSC_DROPPED_CLASSES = {
     "c-article-section__figure-link",
     "c-article-equation__number",
     "c-article-table-footer",
+    "u-hide-print",  # the "Full size table" link under a linked table's caption
 }
 
 type Element = lxml.etree._Element
@@ -152,21 +161,23 @@ class Candidate:
     license: str = ""  # "" when the full text says
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
+def find(month: str, limit: int) -> Iterator[str]:
+    """Up to limit article URLs: the month's candidates in sha1(url) order under the caps, each one whose
+    document passes check()."""
     candidates = sorted(
         epmc_candidates(month) + hssc_candidates(month) + arxiv_candidates(month),
         key=lambda c: url_hash(c.url),
     )
     disciplines, journals, authors = Counter(), Counter(), Counter()
-    yielded = 0
+    found = 0
     for candidate in candidates:
-        if yielded == limit:
+        if found == limit:
             return
         if journals[candidate.journal] >= PER_JOURNAL or disciplines[candidate.discipline] >= PER_DISCIPLINE:
             continue
         if any(authors[author] >= PER_AUTHOR for author in candidate.authors):
             continue
-        parsed = parse(candidate)
+        parsed = document(candidate.url)
         if isinstance(parsed, str):
             skip(candidate.url, parsed)
             continue
@@ -176,9 +187,34 @@ def collect(month: str, limit: int) -> Iterator[Item]:
         disciplines[discipline] += 1
         journals[candidate.journal] += 1
         authors.update(candidate.authors)
-        yielded += 1
+        found += 1
         click.echo(f"take {discipline} | {candidate.journal} | {item.title}", err=True)
-        yield item
+        yield item.url
+
+
+def fetch(url: str) -> Item | str:
+    """The document at an article URL, or why it can't be one."""
+    parsed = document(url)
+    return parsed if isinstance(parsed, str) else parsed[0]
+
+
+def document(url: str) -> tuple[Item, str] | str:
+    """The document at an article URL and its discipline, or why it can't be one."""
+    candidate = lookup(url)
+    return candidate if isinstance(candidate, str) else parse(candidate)
+
+
+def lookup(url: str) -> Candidate | str:
+    """The candidate at an article URL, from its own record in the service that lists it, or why there
+    is none."""
+    if match := re.fullmatch(r"https://arxiv\.org/abs/(\d{4}\.\d{4,5})(?:v1)?", url):
+        return arxiv_lookup(match[1])
+    if match := re.fullmatch(r"https://doi\.org/(10\..+)", url):
+        doi = match[1]
+        return hssc_lookup(doi) if doi.lower().startswith(HSSC_DOI) else epmc_lookup(f'DOI:"{doi}"')
+    if match := re.fullmatch(r"https://europepmc\.org/article/PMC/(PMC\d+)", url):
+        return epmc_lookup(f"PMCID:{match[1]}")
+    return "not a DOI, Europe PMC article or arXiv abstract URL"
 
 
 def parse(candidate: Candidate) -> tuple[Item, str] | str:
@@ -215,42 +251,61 @@ def declares_ai(statements: str) -> bool:
 # Europe PMC and PLOS
 
 
-def epmc_candidates(month: str) -> list[Candidate]:
-    first, last = month_days(month)
+def epmc_query(scope: str) -> str:
+    """Europe PMC's query for open, CC-licensed full text in JOURNALS with no preprint linked, within
+    scope: the month's dates, or one article's DOI or PMCID."""
     journals = " OR ".join(f'JOURNAL:"{name}"' for name in JOURNALS)
-    query = (
-        f"FIRST_PDATE:[{first} TO {last}] AND OPEN_ACCESS:y AND HAS_FT:y AND "
+    return (
+        f"{scope} AND OPEN_ACCESS:y AND HAS_FT:y AND "
         f'(LICENSE:"cc by" OR LICENSE:"cc by-sa" OR LICENSE:"cc0") AND ({journals}) NOT HAS_PREPRINT:y'
     )
+
+
+def epmc_candidates(month: str) -> list[Candidate]:
+    first, last = month_days(month)
     plos = plos_disciplines(month)
-    candidates = []
-    for record in epmc_search(query):
-        journal = record.get("journalInfo", {}).get("journal", {}).get("medlineAbbreviation", "")
-        discipline = JOURNALS.get(journal) or plos.get(record.get("doi", "").lower(), "")
-        types = set(record.get("pubTypeList", {}).get("pubType", []))
-        if journal not in JOURNALS or not discipline or not types & RESEARCH_TYPES or "pmcid" not in record:
-            continue
-        authors = record.get("authorList", {}).get("author", [])
-        doi = record.get("doi")
-        candidates.append(
-            Candidate(
-                url=f"https://doi.org/{doi}"
-                if doi
-                else f"https://europepmc.org/article/PMC/{record['pmcid']}",
-                fetch_url=f"{EPMC}/{record['pmcid']}/fullTextXML",
-                kind="jats",
-                published=day(record["firstPublicationDate"]),
-                title=record.get("title", "").rstrip("."),
-                journal=journal,
-                discipline=discipline,
-                authors=tuple(
-                    author_key(a["lastName"], a.get("firstName") or a.get("initials", ""))
-                    for a in authors
-                    if a.get("lastName")
-                ),
-            )
-        )
-    return candidates
+    records = epmc_search(epmc_query(f"FIRST_PDATE:[{first} TO {last}]"))
+    return [c for record in records if isinstance(c := epmc_candidate(record, plos), Candidate)]
+
+
+def epmc_lookup(scope: str) -> Candidate | str:
+    """The candidate for one article (scope: its DOI or PMCID), from its Europe PMC record."""
+    params = {"query": epmc_query(scope), "format": "json", "resultType": "core"}
+    records = json.loads(cached_get(f"{EPMC}/search?{urllib.parse.urlencode(params)}", SOURCE))
+    if not (results := records["resultList"]["result"]):
+        return "Europe PMC has no open, CC-licensed full text of it in JOURNALS without a preprint"
+    doi = results[0].get("doi", "")
+    return epmc_candidate(results[0], plos_lookup(doi) if doi.lower().startswith(PLOS_ONE_DOI) else {})
+
+
+def epmc_candidate(record: dict, plos: dict[str, str]) -> Candidate | str:
+    """The candidate a Europe PMC record makes, or why it makes none. plos maps lowercased PLOS ONE DOIs
+    to their discipline."""
+    journal = record.get("journalInfo", {}).get("journal", {}).get("medlineAbbreviation", "")
+    discipline = JOURNALS.get(journal) or plos.get(record.get("doi", "").lower(), "")
+    types = set(record.get("pubTypeList", {}).get("pubType", []))
+    if journal not in JOURNALS:
+        return f"journal {journal!r} is not in JOURNALS"
+    if not discipline:
+        return "PLOS ONE files it mostly outside Social sciences and Humanities"
+    if not types & RESEARCH_TYPES or "pmcid" not in record:
+        return f"not a research article with PMC full text: {sorted(types)}"
+    authors = record.get("authorList", {}).get("author", [])
+    doi = record.get("doi")
+    return Candidate(
+        url=f"https://doi.org/{doi}" if doi else f"https://europepmc.org/article/PMC/{record['pmcid']}",
+        fetch_url=f"{EPMC}/{record['pmcid']}/fullTextXML",
+        kind="jats",
+        published=day(record["firstPublicationDate"]),
+        title=record.get("title", "").rstrip("."),
+        journal=journal,
+        discipline=discipline,
+        authors=tuple(
+            author_key(a["lastName"], a.get("firstName") or a.get("initials", ""))
+            for a in authors
+            if a.get("lastName")
+        ),
+    )
 
 
 def epmc_search(query: str) -> Iterator[dict]:
@@ -266,25 +321,42 @@ def epmc_search(query: str) -> Iterator[dict]:
         cursor = page["nextCursorMark"]
 
 
-def plos_disciplines(month: str) -> dict[str, str]:
-    """Lowercased DOI: discipline, for PLOS ONE research articles filed mostly under social sciences."""
-    start, end = month_bounds(month)
-    query = (
-        f"publication_date:[{start:%Y-%m-%dT%H:%M:%SZ} TO {end:%Y-%m-%dT%H:%M:%SZ}}} "
+def plos_query(scope: str) -> str:
+    """The PLOS search query for PLOS ONE research articles under Social sciences or Humanities, within
+    scope: the month's publication dates, or one article's DOI."""
+    return (
+        f"{scope} "
         'AND journal_key:PLoSONE AND doc_type:full AND article_type:"Research Article" '
         'AND (subject_level_1:"Social sciences" OR subject_level_1:"Humanities")'
     )
+
+
+def plos_disciplines(month: str) -> dict[str, str]:
+    """Lowercased DOI: discipline, for PLOS ONE research articles filed mostly under social sciences."""
+    start, end = month_bounds(month)
+    query = plos_query(f"publication_date:[{start:%Y-%m-%dT%H:%M:%SZ} TO {end:%Y-%m-%dT%H:%M:%SZ}}}")
     disciplines, offset = {}, 0
     while True:
         params = {"q": query, "fl": "id,subject", "rows": 1000, "start": offset, "wt": "json"}
         response = json.loads(http_get(f"{PLOS}?{urllib.parse.urlencode(params)}"))["response"]
-        for doc in response["docs"]:
-            if discipline := plos_discipline(doc.get("subject", [])):
-                disciplines[doc["id"].lower()] = discipline
+        disciplines |= plos_docs_disciplines(response["docs"])
         offset += 1000
         if offset >= response["numFound"]:
             return disciplines
-        time.sleep(7)  # PLOS allows 10 requests a minute
+        time.sleep(PLOS_SPACING)
+
+
+def plos_lookup(doi: str) -> dict[str, str]:
+    """plos_disciplines for one PLOS ONE article: its lowercased DOI and discipline, or nothing."""
+    params = {"q": plos_query(f'id:"{doi}"'), "fl": "id,subject", "wt": "json"}
+    raw = cached_get(f"{PLOS}?{urllib.parse.urlencode(params)}", SOURCE, spacing=PLOS_SPACING)
+    return plos_docs_disciplines(json.loads(raw)["response"]["docs"])
+
+
+def plos_docs_disciplines(docs: list[dict]) -> dict[str, str]:
+    """Lowercased DOI: discipline, for the PLOS search results that have one."""
+    disciplines = {doc["id"].lower(): plos_discipline(doc.get("subject", [])) for doc in docs}
+    return {doi: discipline for doi, discipline in disciplines.items() if discipline}
 
 
 def plos_discipline(subjects: list[str]) -> str:
@@ -325,40 +397,53 @@ def sec_title(section: Element) -> str:
 
 
 def hssc_candidates(month: str) -> list[Candidate]:
+    """The month's HSSC candidates. Whether Europe PMC links one to a preprint is left to hssc_lookup,
+    which find() calls for each."""
     first, last = month_days(month)
     params = {
         "filter": f"from-online-pub-date:{first},until-online-pub-date:{last},type:journal-article",
         "rows": 1000,
-        "select": "DOI,title,license,published-online,author",
+        "select": HSSC_FIELDS,
     }
     works = json.loads(http_get(f"{CROSSREF}/{HSSC_ISSN}/works?{urllib.parse.urlencode(params)}"))
-    items = [w for w in works["message"]["items"] if any(cc_license(x["URL"]) for x in w.get("license", []))]
-    preprinted = epmc_preprinted([w["DOI"] for w in items])
-    return [
-        Candidate(
-            url=f"https://doi.org/{work['DOI']}",
-            fetch_url=f"https://www.nature.com/articles/{work['DOI'].split('/', 1)[1]}",
-            kind="hssc",
-            published=day("-".join(f"{n:02d}" for n in work["published-online"]["date-parts"][0])),
-            title=work["title"][0],
-            journal=HSSC,
-            discipline="",
-            authors=tuple(
-                author_key(a["family"], a.get("given", "")) for a in work.get("author", []) if a.get("family")
-            ),
-        )
-        for work in items
-        if work["DOI"].lower() not in preprinted
-    ]
+    return [c for work in works["message"]["items"] if isinstance(c := hssc_candidate(work), Candidate)]
 
 
-def epmc_preprinted(dois: list[str]) -> set[str]:
-    """The lowercased DOIs among dois that Europe PMC links to a preprint."""
-    found = set()
-    for start in range(0, len(dois), 50):
-        batch = " OR ".join(f'DOI:"{doi}"' for doi in dois[start : start + 50])
-        found |= {r["doi"].lower() for r in epmc_search(f"({batch}) AND HAS_PREPRINT:y") if "doi" in r}
-    return found
+def hssc_lookup(doi: str) -> Candidate | str:
+    """The candidate for one HSSC article, from its Crossref record, or why there is none."""
+    params = {"filter": f"doi:{doi},type:journal-article", "select": HSSC_FIELDS}
+    works = json.loads(cached_get(f"{CROSSREF}/{HSSC_ISSN}/works?{urllib.parse.urlencode(params)}", SOURCE))
+    if not (items := works["message"]["items"]):
+        return "not an HSSC journal article in Crossref"
+    candidate = hssc_candidate(items[0])
+    if isinstance(candidate, Candidate) and epmc_preprinted(items[0]["DOI"]):
+        return "Europe PMC links it to a preprint"
+    return candidate
+
+
+def hssc_candidate(work: dict) -> Candidate | str:
+    """The candidate a Crossref HSSC record makes, or why it makes none."""
+    if not any(cc_license(x["URL"]) for x in work.get("license", [])):
+        return "no CC BY, CC BY-SA or CC0 license in Crossref"
+    return Candidate(
+        url=f"https://doi.org/{work['DOI']}",
+        fetch_url=f"https://www.nature.com/articles/{work['DOI'].split('/', 1)[1]}",
+        kind="hssc",
+        published=day("-".join(f"{n:02d}" for n in work["published-online"]["date-parts"][0])),
+        title=work["title"][0],
+        journal=HSSC,
+        discipline="",
+        authors=tuple(
+            author_key(a["family"], a.get("given", "")) for a in work.get("author", []) if a.get("family")
+        ),
+    )
+
+
+def epmc_preprinted(doi: str) -> bool:
+    """Whether Europe PMC links the article with this DOI to a preprint."""
+    params = {"query": f'(DOI:"{doi}") AND HAS_PREPRINT:y', "format": "json", "resultType": "core"}
+    records = json.loads(cached_get(f"{EPMC}/search?{urllib.parse.urlencode(params)}", SOURCE))
+    return any(r.get("doi", "").lower() == doi.lower() for r in records["resultList"]["result"])
 
 
 def parse_hssc(raw: bytes) -> tuple[tuple[str, str, str] | str, str]:
@@ -410,8 +495,8 @@ def inner_html(element: HtmlElement) -> str:
 
 
 def clean_hssc(content: HtmlElement) -> None:
-    """Footnote markers, figure links and equation numbers out; figures and linked tables become
-    their caption as a paragraph; MathJax TeX becomes $math$."""
+    """Footnote markers, figure and table links and equation numbers out; figures and linked tables
+    become their caption as a paragraph; MathJax TeX becomes $math$."""
     for anchor in [a for a in content.iter("a") if a.get("data-track-action") == "footnote anchor"]:
         parent = anchor.getparent()
         alone = parent is not None and parent.tag == "sup" and text_of(parent) == text_of(anchor)
@@ -458,40 +543,51 @@ def arxiv_candidates(month: str) -> list[Candidate]:
 
 
 def arxiv_records(root: Element, month: str) -> list[Candidate]:
-    """Candidates among OAI-PMH arXivRaw records: econ primary, open license, v1 in the month, and
-    no journal reference."""
-    candidates = []
-    for record in root.iterfind(".//a:arXivRaw", ARXIV_NS):
-        paper = record.findtext("a:id", "", ARXIV_NS)
-        license_ = cc_license(record.findtext("a:license", "", ARXIV_NS))
-        primary = (record.findtext("a:categories", "", ARXIV_NS).split() or [""])[0]
-        v1 = record.findtext("a:version[@version='v1']/a:date", "", ARXIV_NS)
-        journal_ref = record.findtext("a:journal-ref", None, ARXIV_NS)
-        if not (license_ and primary.startswith("econ.") and v1) or journal_ref:
-            continue
-        published = parsedate_to_datetime(v1).astimezone(UTC)
-        if not in_month(published, month):
-            continue
-        names = re.split(r",\s*|\s+and\s+", " ".join(record.findtext("a:authors", "", ARXIV_NS).split()))
-        candidates.append(
-            Candidate(
-                url=f"https://arxiv.org/abs/{paper}v1",
-                fetch_url=f"https://arxiv.org/html/{paper}v1",
-                kind="arxiv",
-                published=published,
-                title=" ".join(record.findtext("a:title", "", ARXIV_NS).split()),
-                journal=f"arXiv {primary}",
-                discipline="economics",
-                authors=tuple(author_key(n.split()[-1], n) for n in names if n.split()),
-                license=license_,
-            )
-        )
-    return candidates
+    """The month's candidates among OAI-PMH arXivRaw records: v1 in the month, and arxiv_candidate's rules."""
+    candidates = [arxiv_candidate(record) for record in root.iterfind(".//a:arXivRaw", ARXIV_NS)]
+    return [c for c in candidates if isinstance(c, Candidate) and in_month(c.published, month)]
+
+
+def arxiv_lookup(paper: str) -> Candidate | str:
+    """The candidate for one arXiv paper, from its OAI-PMH arXivRaw record."""
+    params = {"verb": "GetRecord", "metadataPrefix": "arXivRaw", "identifier": f"oai:arXiv.org:{paper}"}
+    xml = cached_get(f"{ARXIV_OAI}?{urllib.parse.urlencode(params)}", SOURCE, spacing=ARXIV_SPACING)
+    record = lxml.etree.fromstring(xml).find(".//a:arXivRaw", ARXIV_NS)
+    return "no arXiv record" if record is None else arxiv_candidate(record)
+
+
+def arxiv_candidate(record: Element) -> Candidate | str:
+    """The candidate an arXivRaw record makes: econ primary, open license, a v1 date and no journal
+    reference; or why it makes none."""
+    paper = record.findtext("a:id", "", ARXIV_NS)
+    license_ = cc_license(record.findtext("a:license", "", ARXIV_NS))
+    primary = (record.findtext("a:categories", "", ARXIV_NS).split() or [""])[0]
+    v1 = record.findtext("a:version[@version='v1']/a:date", "", ARXIV_NS)
+    if not primary.startswith("econ."):
+        return f"primary category {primary!r} is not econ"
+    if not license_:
+        return "no CC BY, CC BY-SA or CC0 license"
+    if not v1:
+        return "no v1 date"
+    if record.findtext("a:journal-ref", None, ARXIV_NS):
+        return "journal reference: published before"
+    names = re.split(r",\s*|\s+and\s+", " ".join(record.findtext("a:authors", "", ARXIV_NS).split()))
+    return Candidate(
+        url=f"https://arxiv.org/abs/{paper}v1",
+        fetch_url=f"https://arxiv.org/html/{paper}v1",
+        kind="arxiv",
+        published=parsedate_to_datetime(v1).astimezone(UTC),
+        title=" ".join(record.findtext("a:title", "", ARXIV_NS).split()),
+        journal=f"arXiv {primary}",
+        discipline="economics",
+        authors=tuple(author_key(n.split()[-1], n) for n in names if n.split()),
+        license=license_,
+    )
 
 
 def parse_arxiv(raw: bytes, license_: str) -> tuple[str, str, str] | str:
     """("", Markdown body, license) of a LaTeXML arXiv page, or why it is skipped. The title is left
-    to the listing's, whose TeX reads better than the page's rendered heading."""
+    to the OAI-PMH record's, whose TeX reads better than the page's rendered heading."""
     page = lxml.html.document_fromstring(raw.decode("utf-8"))
     acknowledgements = [text_of(e) for e in page.iter() if "ltx_acknowledgements" in classes(e)]
     if declares_ai(" ".join(acknowledgements)):

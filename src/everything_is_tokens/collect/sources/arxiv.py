@@ -2,13 +2,15 @@
 LaTeXML HTML of version 1.
 
 Two domains: math (primary category math.* or stat.*) and science (physics archives, astro-ph,
-cond-mat, quant-ph, eess, q-bio, cs). collect() yields up to `limit` documents per domain,
-alternating domains, and yields only items that pass check().
+cond-mat, quant-ph, eess, q-bio, cs). find() lists up to `limit` papers per domain, alternating
+domains, each one fetch() makes a document passing check().
 
-Metadata, titles and licenses come from OAI-PMH, exact v1 timestamps from the export API, full text
-from arxiv.org/html/<id>v1, converted by latexml.py. Skipped: papers without HTML or with
-LaTeXML errors, papers that disclose AI help, and bodies still showing an author's full name or an
-email address after cleaning.
+fetch(url) takes an abstract URL, https://arxiv.org/abs/<id>v1. Metadata, titles and licenses come
+from OAI-PMH (find() harvests the month's records, fetch() reads the paper's own), exact v1
+timestamps from the export API, full text from arxiv.org/html/<id>v1, converted by latexml.py.
+Skipped: papers with a journal reference (published before), papers without HTML or with LaTeXML
+errors, papers that disclose AI help, and bodies still showing an author's full name or an email
+address after cleaning.
 Raw downloads are cached under outputs/cache/arxiv/; requests are spaced 3 s apart.
 """
 
@@ -47,6 +49,7 @@ SCIENCE_ARCHIVES = (
     "math-ph", "nlin", "nucl-ex", "nucl-th", "eess", "q-bio", "cs",
 )  # fmt: skip
 ML_CATEGORIES = {"cs.AI", "cs.CL", "cs.LG"}
+ABSTRACT_URL = re.compile(r"https://arxiv\.org/abs/(\d{4}\.\d{4,5})(?:v1)?")
 PER_AUTHOR = 2
 SPACING = 3.0  # seconds between requests to arXiv
 OAI_NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "a": "http://arxiv.org/OAI/arXiv/"}
@@ -104,27 +107,41 @@ def group_of(category: str) -> str:
     return "hep" if archive.startswith("hep-") else archive
 
 
+def parse_paper(meta: lxml.etree._Element) -> Paper | str:
+    """The paper in one OAI-PMH arXiv record, or why it can't be a document."""
+    license_ = cc_license(meta.findtext("a:license", "", OAI_NS))
+    if not license_:
+        return "no CC BY, CC BY-SA or CC0 license"
+    if meta.findtext("a:journal-ref", "", OAI_NS).strip():  # published before: older text
+        return "journal reference: published before"
+    authors = tuple(
+        " ".join(f"{a.findtext('a:forenames', '', OAI_NS)} {a.findtext('a:keyname', '', OAI_NS)}".split())
+        for a in meta.iterfind("a:authors/a:author", OAI_NS)
+    )
+    title = " ".join(meta.findtext("a:title", "", OAI_NS).split())
+    category = meta.findtext("a:categories", "", OAI_NS).split()[0]
+    return Paper(meta.findtext("a:id", "", OAI_NS), title, category, license_, authors)
+
+
 def parse_records(xml: bytes, month: str) -> tuple[list[Paper], str | None]:
     """The month's new CC-licensed papers in one ListRecords page, and its resumption token."""
     root = lxml.etree.fromstring(xml)
     prefix = month_bounds(month)[0].strftime("%y%m.")
-    papers = []
-    for meta in root.iterfind(".//oai:metadata/a:arXiv", OAI_NS):
-        paper_id = meta.findtext("a:id", "", OAI_NS)
-        license_ = cc_license(meta.findtext("a:license", "", OAI_NS))
-        if not paper_id.startswith(prefix) or not license_:
-            continue
-        if meta.findtext("a:journal-ref", "", OAI_NS).strip():  # published before: older text
-            continue
-        authors = tuple(
-            " ".join(f"{a.findtext('a:forenames', '', OAI_NS)} {a.findtext('a:keyname', '', OAI_NS)}".split())
-            for a in meta.iterfind("a:authors/a:author", OAI_NS)
-        )
-        title = " ".join(meta.findtext("a:title", "", OAI_NS).split())
-        category = meta.findtext("a:categories", "", OAI_NS).split()[0]
-        papers.append(Paper(paper_id, title, category, license_, authors))
+    records = root.iterfind(".//oai:metadata/a:arXiv", OAI_NS)
+    papers = [parse_paper(meta) for meta in records if meta.findtext("a:id", "", OAI_NS).startswith(prefix)]
     token = root.findtext(".//oai:resumptionToken", None, OAI_NS)
-    return papers, token or None
+    return [paper for paper in papers if isinstance(paper, Paper)], token or None
+
+
+def lookup(url: str) -> Paper | str:
+    """The paper an abstract URL names, from its OAI-PMH record, or why it can't be a document."""
+    match = ABSTRACT_URL.fullmatch(url)
+    if match is None:
+        return "not an arXiv abstract URL, https://arxiv.org/abs/<id>v1"
+    query = {"verb": "GetRecord", "metadataPrefix": "arXiv", "identifier": f"oai:arXiv.org:{match[1]}"}
+    xml = cached_get(f"{OAI}?{urllib.parse.urlencode(query)}", "arxiv", spacing=SPACING)
+    meta = lxml.etree.fromstring(xml).find(".//oai:metadata/a:arXiv", OAI_NS)
+    return "no OAI-PMH record" if meta is None else parse_paper(meta)
 
 
 def harvest(month: str) -> list[Paper]:
@@ -202,50 +219,72 @@ def _body_problem(paper: Paper, body: str, errors: int) -> str | None:
     return None
 
 
-def _document(paper: Paper, domain: str, month: str, published: dict[str, datetime]) -> Item | str:
-    """The paper's item, or why it can't be one."""
-    when = published.get(paper.id)
-    if when is None or not in_month(when, month):
-        return f"v1 not in month: {when}"
+def fetch(url: str) -> Item | str:
+    """The document at an abstract URL, https://arxiv.org/abs/<id>v1, or why it can't be one."""
+    paper = lookup(url)
+    if isinstance(paper, str):
+        return paper
+    domain = domain_of(paper.category)
+    if domain is None:
+        return f"primary category {paper.category}: neither math nor science"
+    when = first_published([paper.id]).get(paper.id)
+    if when is None:
+        return "no v1 date from the export API"
+    return _item(paper, domain, when)
+
+
+def _item(paper: Paper, domain: str, when: datetime) -> Item | str:
+    """The paper's document from its v1 HTML, or why it can't be one."""
     html = cached_get(f"https://arxiv.org/html/{paper.id}v1", "arxiv", spacing=SPACING, missing_ok=True)
     if not html:
         return "no HTML"
     body, errors = latexml.clean(html)
     if (problem := _body_problem(paper, body, errors)) is not None:
         return problem
-    item = Item(domain, "arxiv", paper.url, when, paper.license, paper.title, body)
+    return Item(domain, "arxiv", paper.url, when, paper.license, paper.title, body)
+
+
+def _document(paper: Paper, month: str, published: dict[str, datetime]) -> Item | str:
+    """The paper's document if it is one of the month's, or why not. The listing's v1 timestamps rule
+    out other months' papers before anything else is downloaded."""
+    when = published.get(paper.id)
+    if when is None or not in_month(when, month):
+        return f"v1 not in month: {when}"
+    item = fetch(paper.url)
+    if isinstance(item, str):
+        return item
     if (reason := check(item, month)) is not None:
         return f"check: {reason}"
     return item
 
 
-def collect_domain(papers: list[Paper], domain: str, month: str, limit: int) -> Iterator[Item]:
-    """Up to limit items of the domain, spread by _full's caps."""
+def find_domain(papers: list[Paper], domain: str, month: str, limit: int) -> Iterator[str]:
+    """Up to limit URLs of the domain's papers, spread by _full's caps."""
     taken: Counter[str] = Counter()
     rejected: Counter[str] = Counter()
-    yielded = 0
+    found = 0
     for batch in itertools.batched(select(papers, domain), 100):
         published = first_published([paper.id for paper in batch])
         for paper in batch:
-            if yielded == limit:
+            if found == limit:
                 break
-            result = _full(paper, domain, limit, taken) or _document(paper, domain, month, published)
+            result = _full(paper, domain, limit, taken) or _document(paper, month, published)
             if isinstance(result, str):
                 rejected[result.split(":", maxsplit=1)[0]] += 1
                 skip(paper.url, f"{paper.category}: {result}")
                 continue
             taken.update([paper.category, f"group:{group_of(paper.category)}"])
             taken.update(f"author:{author}" for author in paper.authors)
-            yielded += 1
-            yield result
-        if yielded == limit:
+            found += 1
+            yield result.url
+        if found == limit:
             break
-    click.echo(f"arxiv: {domain}: {yielded} items; skipped {dict(rejected)}", err=True)
+    click.echo(f"arxiv: {domain}: {found} papers; skipped {dict(rejected)}", err=True)
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
-    """Up to limit items per domain, math and science alternating."""
+def find(month: str, limit: int) -> Iterator[str]:
+    """Up to limit papers' URLs per domain, math and science alternating."""
     papers = harvest(month)
-    streams = [collect_domain(papers, domain, month, limit) for domain in ("math", "science")]
+    streams = [find_domain(papers, domain, month, limit) for domain in DOMAINS]
     for pair in itertools.zip_longest(*streams):
-        yield from (item for item in pair if item is not None)
+        yield from (url for url in pair if url is not None)

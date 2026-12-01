@@ -1,6 +1,14 @@
+import json
+from datetime import UTC, datetime
+
+import pytest
+
 from everything_is_tokens.collect import cc_license
+from everything_is_tokens.collect.sources import social
 from everything_is_tokens.collect.sources.social import (
     declares_ai,
+    document,
+    fetch,
     parse_arxiv,
     parse_hssc,
     parse_jats,
@@ -98,6 +106,20 @@ def test_parse_hssc() -> None:
         assert dropped not in body
 
 
+def test_parse_hssc_drops_the_link_under_a_linked_table() -> None:
+    table = (
+        '<div class="c-article-table" data-test="inline-table"><figure><figcaption><b>Table 1 Revenge by era.'
+        '</b></figcaption><div class="u-hide-print"><a data-test="table-link" href="/articles/x/tables/1">'
+        "<span>Full size table</span></a></div></figure></div>"
+    )
+    page = HSSC.replace("</figure></div></section>", f"</figure>{table}</div></section>")
+    parsed, _ = parse_hssc(page.encode())
+    assert not isinstance(parsed, str)
+    _, body, _ = parsed
+    assert "\n\nTable 1 Revenge by era.\n\n" in body
+    assert "Full size table" not in body
+
+
 def test_parse_hssc_skips_previews() -> None:
     preview = HSSC.replace('"articleInPress":"false"', '"articleInPress":"AcceleratedArticlePreview"')
     assert parse_hssc(preview.encode()) == ("Accelerated Article Preview: PDF only", "")
@@ -161,7 +183,7 @@ def test_parse_arxiv() -> None:
     parsed = parse_arxiv(ARXIV.encode(), "CC-BY-4.0")
     assert not isinstance(parsed, str)
     title, body, license_ = parsed
-    assert (title, license_) == ("", "CC-BY-4.0")  # the listing's title stands
+    assert (title, license_) == ("", "CC-BY-4.0")  # the record's title stands
     assert body.startswith("## Abstract\n\nHeat cuts pay.\n\n## 1 Model")
     assert "Pay is $w_{t}$." in body
     assert "$$w=a+bT$$" in body
@@ -183,5 +205,111 @@ def test_parse_arxiv_drops_the_thanks_note() -> None:
     )
     assert not isinstance(parsed, str)
     title, body, _ = parsed
-    assert title == ""  # the listing's title stands
+    assert title == ""  # the record's title stands
     assert "Bo Lee" not in body
+
+
+# Single-article records, trimmed from the services' responses
+EPMC_RECORD = json.dumps(
+    {
+        "resultList": {
+            "result": [
+                {
+                    "pmcid": "PMC13778013",
+                    "doi": "10.3389/fsoc.2026.1813455",
+                    "title": "Trust in local courts.",
+                    "authorList": {"author": [{"firstName": "Jane", "lastName": "Doe", "initials": "J"}]},
+                    "journalInfo": {"journal": {"medlineAbbreviation": "Front Sociol"}},
+                    "pubTypeList": {"pubType": ["research-article", "Journal Article"]},
+                    "firstPublicationDate": "2026-11-04",
+                }
+            ]
+        }
+    }
+).encode()
+PLOS_ONE_RECORD = EPMC_RECORD.replace(b"Front Sociol", b"PLoS One").replace(
+    b"10.3389/fsoc.2026.1813455", b"10.1371/journal.pone.0360919"
+)
+PLOS_SUBJECTS = b"""{"response": {"numFound": 1, "docs": [{"id": "10.1371/journal.pone.0360919",
+"subject": ["/Social sciences/Economics/Labor economics", "/Biology and life sciences/Psychology"]}]}}"""
+NO_RECORDS = b'{"hitCount": 0, "resultList": {"result": []}}'
+CROSSREF_WORK = json.dumps(
+    {
+        "message": {
+            "items": [
+                {
+                    "DOI": "10.1057/s41599-026-09687-3",
+                    "title": ["Retribution and revenge"],
+                    "license": [{"URL": "https://creativecommons.org/licenses/by/4.0"}],
+                    "published-online": {"date-parts": [[2026, 11, 26]]},
+                    "author": [{"given": "Li", "family": "Yao"}],
+                }
+            ]
+        }
+    }
+).encode()
+ARXIV_RECORD = b"""<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><GetRecord><record><metadata>
+<arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/"><id>2611.05342</id><submitter>Ann Smith</submitter>
+<version version="v1"><date>Tue, 03 Nov 2026 18:42:14 GMT</date><size>361kb</size></version>
+<title>Wages and
+  weather</title><authors>Ann Smith</authors><categories>econ.GN q-fin.EC</categories>
+<license>http://creativecommons.org/licenses/by/4.0/</license></arXivRaw></metadata></record>
+</GetRecord></OAI-PMH>"""
+
+
+def serve(monkeypatch: pytest.MonkeyPatch, responses: dict[str, bytes]) -> None:
+    """cached_get answers with the first response whose key is part of the URL."""
+
+    def cached_get(url: str, *_: object, **__: object) -> bytes:
+        return next(body for key, body in responses.items() if key in url)
+
+    monkeypatch.setattr(social, "cached_get", cached_get)
+
+
+@pytest.mark.parametrize(
+    ("url", "responses", "expected"),
+    [
+        (
+            "https://doi.org/10.3389/fsoc.2026.1813455",
+            {"/fullTextXML": JATS.encode(), "/search?": EPMC_RECORD},
+            ("Trust in local courts", datetime(2026, 11, 4, tzinfo=UTC), "sociology"),
+        ),
+        (
+            "https://doi.org/10.1371/journal.pone.0360919",
+            {"/fullTextXML": JATS.encode(), "api.plos.org": PLOS_SUBJECTS, "/search?": PLOS_ONE_RECORD},
+            ("Trust in local courts", datetime(2026, 11, 4, tzinfo=UTC), "economics"),
+        ),
+        (
+            "https://doi.org/10.1057/s41599-026-09687-3",
+            {"api.crossref.org": CROSSREF_WORK, "/search?": NO_RECORDS, "www.nature.com": HSSC.encode()},
+            ("Retribution and revenge", datetime(2026, 11, 26, tzinfo=UTC), "philosophy"),
+        ),
+        (
+            "https://arxiv.org/abs/2611.05342v1",
+            {"oaipmh.arxiv.org": ARXIV_RECORD, "arxiv.org/html/": ARXIV.encode()},
+            ("Wages and weather", datetime(2026, 11, 3, 18, 42, 14, tzinfo=UTC), "economics"),
+        ),
+    ],
+)
+def test_fetch_reads_the_articles_own_records(
+    monkeypatch: pytest.MonkeyPatch, url: str, responses: dict[str, bytes], expected: tuple
+) -> None:
+    serve(monkeypatch, responses)
+    parsed = document(url)
+    assert not isinstance(parsed, str)
+    item, discipline = parsed
+    assert (item.title, item.published, discipline) == expected
+    assert (item.url, item.license, item.domain, item.source) == (url, "CC-BY-4.0", "social", "social")
+    assert fetch(url) == item
+
+
+def test_fetch_says_why_not(monkeypatch: pytest.MonkeyPatch) -> None:
+    preprinted = b'{"resultList": {"result": [{"doi": "10.1057/s41599-026-09687-3"}]}}'
+    serve(monkeypatch, {"api.crossref.org": CROSSREF_WORK, "/search?": preprinted})
+    assert fetch("https://doi.org/10.1057/s41599-026-09687-3") == "Europe PMC links it to a preprint"
+    serve(monkeypatch, {"/search?": NO_RECORDS})
+    assert fetch("https://doi.org/10.1038/s41586-026-00001-x") == (
+        "Europe PMC has no open, CC-licensed full text of it in JOURNALS without a preprint"
+    )
+    assert fetch("https://example.org/article") == "not a DOI, Europe PMC article or arXiv abstract URL"
