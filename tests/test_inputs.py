@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from everything_is_tokens.score import REQUIREMENTS, TRANSFORMERS_VERSION, VLLM_
 GEMMA = """
 [gemma]  # the short name
 hf = "google/gemma-4-31B"
-revision = "abc123"
+revision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 gpu = "H100!"
 start_token = "<bos>"
 trust_remote_code = false
@@ -25,7 +26,13 @@ base = true
 
 def model(start_token: str = "<bos>") -> Model:
     return Model(
-        "gemma", "google/gemma-4-31B", "abc123", "H100!", start_token, trust_remote_code=False, base=True
+        "gemma",
+        "google/gemma-4-31B",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "H100!",
+        start_token,
+        trust_remote_code=False,
+        base=True,
     )
 
 
@@ -74,8 +81,12 @@ def test_check_fresh_wants_one_month_and_weights_from_before_it(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "inputs" / "calibrations").mkdir(parents=True)
     calibrations = tmp_path / "inputs" / "calibrations"
-    record = (
-        '{"hf": "google/gemma-4-31B", "revision": "abc123", "weights_committed": "2026-10-31T23:00:00.000Z"}'
+    record = json.dumps(
+        {
+            "hf": "google/gemma-4-31B",
+            "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "weights_committed": "2026-10-31T23:00:00.000Z",
+        }
     )
     (calibrations / "gemma.json").write_text(record)
     november = [Document("a", "# A\nx", "2026-11-02T00:00:00+00:00"), Document("b", "# B\ny", "2026-11-30")]
@@ -84,7 +95,9 @@ def test_check_fresh_wants_one_month_and_weights_from_before_it(
         check_fresh([*november, Document("c", "# C\nz", "2026-10-30")], [model("<bos>")])
     with pytest.raises(ValueError, match="not eligible"):
         check_fresh([Document("a", "# A\nx", "2026-10-15")], [model("<bos>")])
-    (calibrations / "gemma.json").write_text(record.replace("abc123", "older"))
+    (calibrations / "gemma.json").write_text(
+        record.replace("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+    )
     with pytest.raises(ValueError, match="recalibrate"):
         check_fresh(november, [model("<bos>")])
 
@@ -104,3 +117,8 @@ def test_the_modal_lock_pins_the_versions_in_the_cache_key() -> None:
         f"vllm=={VLLM_VERSION}",
         f"transformers=={TRANSFORMERS_VERSION}",
     } <= pins
+
+
+def test_parse_models_wants_a_full_commit_hash() -> None:
+    with pytest.raises(ValueError, match="full commit hash"):
+        parse_models(GEMMA.replace("a" * 40, "main"))

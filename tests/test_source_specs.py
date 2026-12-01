@@ -197,8 +197,20 @@ PULL_LISTS = {
         {"filename": "EIPS/eip-9999.md", "status": "added"},
     ],
     "repos/ethereum/EIPs/pulls/9999/commits": [
-        {"sha": "a1", "commit": {"committer": {"date": "2026-11-12T00:10:00Z"}}},
-        {"sha": "b2", "commit": {"committer": {"date": "2026-12-03T09:00:00Z"}}},  # after the month: unread
+        {
+            "sha": "a1",
+            "commit": {
+                "author": {"date": "2026-11-12T00:10:00Z"},
+                "committer": {"date": "2026-11-12T00:10:00Z"},
+            },
+        },
+        {
+            "sha": "b2",
+            "commit": {
+                "author": {"date": "2026-12-03T09:00:00Z"},
+                "committer": {"date": "2026-12-03T09:00:00Z"},
+            },
+        },  # after the month: unread
     ],
 }
 
@@ -266,3 +278,15 @@ def test_find_gives_proposals_their_share_and_drafts_the_rest(monkeypatch: pytes
     assert [url[0] for url in specs.find("2026-11", 50)] == ["p"] * 20 + ["d"] * 30
     monkeypatch.setattr(specs, "proposal_urls", lambda _month, _used: iter(["p0"]))
     assert list(specs.find("2026-11", 3)) == ["p0", "d0", "d1"]
+
+
+def test_a_commit_from_before_the_month_means_an_earlier_draft(monkeypatch: pytest.MonkeyPatch) -> None:
+    pr = {"state": "open", "merged_at": None, "created_at": "2026-11-22T17:04:33Z"}
+    dates = iter([["2026-11-22T10:00:00Z"], ["2026-10-27T09:00:00Z", "2026-11-22T10:00:00Z"]])
+
+    def commits(_path: str, **_params: str) -> str:
+        return json.dumps([{"commit": {"author": {"date": date}}} for date in next(dates)])
+
+    monkeypatch.setattr(specs, "pull_request", commits)
+    assert specs.pr_problem(pr, "bitcoin/bips", 2360) is None
+    assert specs.pr_problem(pr, "bitcoin/bips", 2360) == "a commit from before the month: an earlier draft"

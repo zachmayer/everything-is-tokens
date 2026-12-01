@@ -28,13 +28,10 @@ https://datatracker.ietf.org/doc/draft-zhao-nmop-nma-nti-yang/00/
 https://datatracker.ietf.org/doc/draft-zhao-opsawg-resilience-validation/00/
 https://datatracker.ietf.org/doc/draft-zhu-idr-bgp-ha/00/
 https://datatracker.ietf.org/doc/draft-zl-srv6ops-srv6-vxlan-gateway/00/
-https://github.com/bitcoin/bips/pull/2360
-https://github.com/bitcoin/bips/pull/2361
 https://github.com/cilium/design-cfps/pull/113
 https://github.com/cilium/design-cfps/pull/114
 https://github.com/ethereum/EIPs/pull/12658
 https://github.com/ethereum/EIPs/pull/12774
-https://github.com/kubernetes/enhancements/pull/6511
 https://github.com/kubernetes/enhancements/pull/6524
 https://github.com/matrix-org/matrix-spec-proposals/pull/4578
 https://github.com/matrix-org/matrix-spec-proposals/pull/4590
@@ -43,7 +40,6 @@ https://github.com/prometheus/proposals/pull/117
 https://github.com/python/peps/pull/5217
 https://github.com/rust-lang/rfcs/pull/4029
 https://github.com/swiftlang/swift-evolution/pull/3595
-https://github.com/swiftlang/swift-evolution/pull/3616
 https://github.com/tektoncd/community/pull/1310
 https://github.com/tektoncd/community/pull/1313
 https://github.com/w3c/event-timing/pull/175

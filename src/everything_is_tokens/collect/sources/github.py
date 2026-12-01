@@ -40,7 +40,6 @@ from everything_is_tokens.collect import USER_AGENT, Item, check, in_month, mont
 CACHE = CACHE_ROOT / "github"
 GRAPHQL = "https://api.github.com/graphql"
 CODE_SEARCH = "https://api.github.com/search/code"  # 10 requests a minute
-DOMAINS = ("code",)
 REPOS = (
     # Python
     "pandas-dev/pandas", "scikit-learn/scikit-learn", "scipy/scipy", "home-assistant/core",

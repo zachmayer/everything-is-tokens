@@ -64,7 +64,6 @@ from everything_is_tokens.collect.sources.arxiv import ai_disclosure, first_vers
 
 SOURCE = "social"
 DOMAIN = "social"
-DOMAINS = (DOMAIN,)
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 PLOS = "https://api.plos.org/search"
 PLOS_SPACING = 7.0  # PLOS allows 10 requests a minute

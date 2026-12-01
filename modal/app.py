@@ -79,13 +79,13 @@ def score_on_modal(model: inputs.Model, documents: list[inputs.Document]) -> Non
 
 
 @app.local_entrypoint()
-def check(model: str = "", limit: int = 1) -> None:
-    """et check on Modal: score a few pairs and print each beside the committed result, saving nothing."""
-    models, documents = inputs.load([model] if model else [], limit)
-    for chosen in models:
-        download.remote(chosen.spec)
-        for line in cache.check(chosen, documents, score_texts.with_options(gpu=chosen.gpu).remote_gen):
-            print(line)
+def check(model: str, limit: int = 1) -> None:
+    """et check on Modal: score one model on the first documents and print each beside the committed
+    result, saving no scores."""
+    (chosen,), documents = inputs.load([model], limit)
+    download.remote(chosen.spec)
+    for line in cache.check(chosen, documents, score_texts.with_options(gpu=chosen.gpu).remote_gen):
+        print(line)
 
 
 @app.local_entrypoint()

@@ -39,8 +39,6 @@ from everything_is_tokens.collect import (
     url_hash,
 )
 
-DOMAINS = ("dialogue",)
-
 SOURCE = "dialogue"
 DOMAIN = "dialogue"
 OPEN_PARLIAMENT = "https://www.parliament.uk/site-information/copyright-parliament/open-parliament-licence/"

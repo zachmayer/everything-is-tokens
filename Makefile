@@ -21,7 +21,7 @@ all: ## Score every missing (document, model) pair on Modal, then rebuild the re
 	uv run --locked et report
 
 ##@ The monthly update (.claude/skills/monthly-run/SKILL.md walks through it)
-collect: ## MONTH's documents: lists them in inputs/urls/, then writes them to an empty inputs/documents/: make collect MONTH=YYYY-MM
+collect: ## MONTH's documents: lists them in inputs/urls/, then writes them to an empty inputs/documents/ (needs gh auth login and pdftotext): make collect MONTH=YYYY-MM
 	uv run --locked et find --month $(MONTH)
 	uv run --locked et collect --month $(MONTH)
 

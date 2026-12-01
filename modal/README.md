@@ -11,7 +11,7 @@
 ## Run
 
 - `make modal-one`: one document, one model (`MODEL=apertus-8b` by default), for about 10 cents. It prints the document's cross-entropy per byte beside the committed result.
-- `make all`: every (document, model) pair not yet in `outputs/scores/`, then `et report`. About $20 for a new month: 628 documents and 18 models in November 2026.
+- `make all`: every (document, model) pair not yet in `outputs/scores/`, then `et report`. About $20 for a new month: 624 documents and 18 models in November 2026.
 - `make calibrate NAME=short-name HF=org/repo`: a new model's start token and `inputs/models.toml` entry.
 
 A run stops with Ctrl-C; the pairs it finished stay cached.
@@ -19,7 +19,7 @@ A run stops with Ctrl-C; the pairs it finished stay cached.
 ## What it makes on your account
 
 - **An image** with the pinned GPU packages in [`src/everything_is_tokens/score/requirements.txt`](../src/everything_is_tokens/score/requirements.txt). The first run builds it, which takes a few minutes; later runs reuse it.
-- **A Volume named `hf-cache`** with each model's weights: 16 GB for apertus-8b, about 1.1 TB for all 18 models. Each download runs once, on a CPU-only container, so no GPU waits for it. Every model is public on Hugging Face, so no Hugging Face token is needed. `uv run modal volume delete hf-cache` removes it.
+- **A Volume named `hf-cache`** with each model's weights: 16 GB for apertus-8b, about 1.1 TB for all 18 models. It's a plain Hugging Face cache, so if your workspace already has a Volume of that name, the app shares it. Each download runs once, on a CPU-only container, so no GPU waits for it. Every model is public on Hugging Face, so no Hugging Face token is needed.
 - **One GPU container per model**: an H100 or H200, as `inputs/models.toml` says. The models run all at once.
 
 ## Costs

@@ -37,7 +37,6 @@ from everything_is_tokens.collect import (
     url_hash,
 )
 
-DOMAINS = ("biomed",)
 DOI_URL = "https://doi.org/"
 SEARCH = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 FULL_TEXT = (

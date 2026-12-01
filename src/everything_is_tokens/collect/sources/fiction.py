@@ -32,8 +32,6 @@ from everything_is_tokens.collect import (
     url_hash,
 )
 
-DOMAINS = ("fiction",)
-
 CROM = "https://api.crom.avn.sh/graphql"
 SCP = "http://scp-wiki.wikidot.com/"
 LIBRARY = "http://wanderers-library.wikidot.com/"

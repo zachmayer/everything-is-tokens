@@ -43,8 +43,6 @@ from everything_is_tokens.collect import (
     url_hash,
 )
 
-DOMAINS = ("law",)
-
 SOURCE = "law"
 DOMAIN = "law"
 LICENSE = "public-domain"

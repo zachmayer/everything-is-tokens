@@ -51,8 +51,6 @@ from everything_is_tokens.collect import (
     url_hash,
 )
 
-DOMAINS = ("specs",)
-
 DOMAIN = "specs"
 SOURCE = "specs"
 PROPOSAL_SHARE = 0.4
@@ -510,8 +508,8 @@ def proposal_item(url: str, project: Project, repo: str, number: int) -> Item | 
     if (filename := proposal_file(repo, number, project)) is None:
         return "adds no proposal file"
     pr = json.loads(pull_request(f"repos/{repo}/pulls/{number}"))
-    if pr["state"] == "closed" and not pr["merged_at"]:
-        return "closed without merging"
+    if (problem := pr_problem(pr, repo, number)) is not None:
+        return problem
     posted = datetime.fromisoformat(pr["created_at"])
     if (text := text_in_month(repo, number, filename, f"{posted:%Y-%m}")) is None:
         return "no commit of the file before the month ended"
@@ -521,6 +519,19 @@ def proposal_item(url: str, project: Project, repo: str, number: int) -> Item | 
     if (problem := text_problem(body)) is not None:
         return problem
     return Item(DOMAIN, SOURCE, url, posted, project.license or own_license, title, body)
+
+
+def pr_problem(pr: dict, repo: str, number: int) -> str | None:
+    """Why the pull request can't carry a document of the month it was opened in, or None. A commit
+    written before that month means the proposal existed before it was posted, as the code source
+    also asks."""
+    if pr["state"] == "closed" and not pr["merged_at"]:
+        return "closed without merging"
+    start = month_bounds(f"{datetime.fromisoformat(pr['created_at']):%Y-%m}")[0]
+    commits = json.loads(pull_request(f"repos/{repo}/pulls/{number}/commits", per_page="100"))
+    if any(datetime.fromisoformat(c["commit"]["author"]["date"]) < start for c in commits):
+        return "a commit from before the month: an earlier draft"
+    return None
 
 
 def text_in_month(repo: str, number: int, filename: str, month: str) -> str | None:
@@ -543,7 +554,9 @@ def proposal_markdown(filename: str, text: str, pr_title: str) -> tuple[str, str
         header, _, text = text.partition("\n\n")
         fields = header_fields(header)
         text = rst_roles(text)
-        html = pypandoc.convert_text(text, "html", format="rst")
+        html = pypandoc.convert_text(
+            text, "html", format="rst", sandbox=True
+        )  # no RST include of local files
     else:
         if front := re.match(r"---\n(.*?)\n---\n", text, re.DOTALL):
             fields = header_fields(front.group(1))
@@ -552,7 +565,7 @@ def proposal_markdown(filename: str, text: str, pr_title: str) -> tuple[str, str
         if preamble := re.match(r"\s*(```|<pre>)\n(.*?)\n(```|</pre>)\n", text, re.DOTALL):
             fields = header_fields(preamble.group(2))
             text = text[preamble.end() :]
-        html = pypandoc.convert_text(text, "html", format="gfm")
+        html = pypandoc.convert_text(text, "html", format="gfm", sandbox=True)
     body = to_markdown(html)
     title = fields.get("title", "")
     heading = re.match(r"\s*#{1,6} (.+)\n", body)

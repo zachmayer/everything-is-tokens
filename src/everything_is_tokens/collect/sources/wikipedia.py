@@ -38,7 +38,6 @@ from everything_is_tokens.collect import (
     url_hash,
 )
 
-DOMAINS = ("reference", "multilingual")
 INTERVAL = 6.5  # seconds between requests: Wikimedia's 10 a minute for unidentified clients
 MIN_WIKITEXT = 8_000  # current wikitext bytes; shorter pages rarely clean to 4,000 bytes of body
 MIN_PROSE_SHARE = 0.5  # body bytes outside tables and lists

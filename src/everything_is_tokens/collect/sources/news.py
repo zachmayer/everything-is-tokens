@@ -3,7 +3,7 @@
 - Global Voices (CC BY 3.0): the WordPress API's posts for the month.
 - The Conversation (CC BY-ND 4.0: we reproduce the text unmodified, minus links and images): the
   English editions' sitemaps, then each article page.
-- ProPublica (CC BY-NC-ND 3.0: allowed for this private research set): the WordPress API.
+- ProPublica (CC BY-NC-ND 3.0): the WordPress API.
 - 360info (CC BY 4.0): the WordPress API.
 
 A WordPress outlet's post is read from its API by the URL's slug.
@@ -39,8 +39,6 @@ from everything_is_tokens.collect import (
     skip,
     url_hash,
 )
-
-DOMAINS = ("news",)
 
 SOURCE = "news"
 DOMAIN = "news"

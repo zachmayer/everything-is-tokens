@@ -41,9 +41,9 @@ def report() -> None:
         RESULTS / "domains.svg",
     )
     block = ranking(ranked, labels) + tied(ties(scored, list(ranked.index)))
-    README.write_text(replace_table(README.read_text(), block))
+    README.write_text(replace_table(README.read_text(encoding="utf-8"), block), encoding="utf-8")
     PAGE.parent.mkdir(exist_ok=True)
-    PAGE.write_text(domain_page(domains, models, len(documents), month))
+    PAGE.write_text(domain_page(domains, models, len(documents), month), encoding="utf-8")
 
 
 def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
@@ -127,15 +127,21 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
     return shown.to_markdown(index=False, colalign=("right", "left", "right", "right"), disable_numparse=True)
 
 
-def ties(pairs: pd.DataFrame, order: list[str], resamples: int = 1000) -> list[int]:
-    """The ranks (counting from 1) that a paired bootstrap over documents can't separate from the next
-    rank down at 95%: resampling the documents with replacement, the middle 95% of the two scores'
-    difference reaches 0. Documents from one source aren't independent, so this errs toward
-    separating."""
+def ties(pairs: pd.DataFrame, order: list[str], resamples: int = 10_000) -> list[int]:
+    """The ranks (counting from 1) whose score difference from the next rank down has a 95% interval
+    that includes 0, by a paired bootstrap that resamples the documents with replacement. It treats
+    documents as independent, though several come from one source."""
     entropy = pairs.pivot(index="doc_id", columns="model", values="cross_entropy")[order].to_numpy()
     baseline = pairs.groupby("doc_id")["baseline"].first().to_numpy()
-    draws = np.random.default_rng(0).integers(len(baseline), size=(resamples, len(baseline)))
-    scores = 1 - entropy[draws].mean(axis=1) / baseline[draws].mean(axis=1)[:, None]
+    rng = np.random.default_rng(0)
+    scores = np.concatenate(
+        [  # 1,000 resamples at a time keeps the (resamples x documents x models) array small
+            1 - entropy[draws].mean(axis=1) / baseline[draws].mean(axis=1)[:, None]
+            for draws in (
+                rng.integers(len(baseline), size=(1000, len(baseline))) for _ in range(resamples // 1000)
+            )
+        ]
+    )
     low, high = np.percentile(scores[:, :-1] - scores[:, 1:], [2.5, 97.5], axis=0)
     return [rank for rank, (lo, hi) in enumerate(zip(low, high, strict=True), start=1) if lo <= 0 <= hi]
 
@@ -148,8 +154,8 @@ def tied(ranks: list[int]) -> str:
     listed = pairs[0] if len(pairs) == 1 else ", ".join(pairs[:-1]) + f" and {pairs[-1]}"
     ties = "a statistical tie" if len(pairs) == 1 else "statistical ties"
     return (
-        f"\n\nRanks {listed} are {ties}: a paired bootstrap over documents can't tell those neighbors apart"
-        " at 95%. Every other pair of neighbors is apart."
+        f"\n\nRanks {listed} are {ties}: resampling the documents 10,000 times, the 95% interval of each"
+        " pair's score difference includes zero."
     )
 
 
@@ -172,4 +178,4 @@ def domain_page(domains: pd.DataFrame, models: list[Model], documents: int, mont
             for name, row in zip(domains.index, domains.to_numpy().tolist(), strict=True)
         ],
     }
-    return PAGE_TEMPLATE.read_text().replace("/*DATA*/null", json.dumps(data))
+    return PAGE_TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", json.dumps(data))

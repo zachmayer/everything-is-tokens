@@ -4,12 +4,12 @@ How the documents are gathered and the models scored. [inputs/](inputs/README.md
 
 ## Documents
 
-Up to 50 full-length documents per domain, first published in the month and openly licensed where possible. November 2026 has 628: 41 code, 44 social, 47 math, and 49–50 in each other domain. Collection runs once the month is over, in two steps:
+Up to 50 full-length documents per domain, first published in the month and openly licensed where possible. November 2026 has 624: 41 code, 44 social, 46 specs, 47 math, and 49–50 in each other domain. Collection runs once the month is over, in two steps:
 
-1. `et find --month YYYY-MM` runs every module in `src/everything_is_tokens/collect/sources/` and writes each one's chosen documents, as URLs, to `inputs/urls/<source>.txt`. Each module says what it keeps and skips: translations, reposts, revisions of older text, and disclosed AI writing, among others. The AI screens look for an AI assistant named as used, in a declaration, the acknowledgements or the text; wording they don't know gets through.
+1. `et find --month YYYY-MM` runs every module in `src/everything_is_tokens/collect/sources/` and writes each one's chosen documents, as URLs, to `inputs/urls/<source>.txt`. Each module says what it keeps and skips: translations, reposts, revisions of older text, and disclosed AI writing, among others. The AI screens look for an AI assistant named as used, in a declaration, the acknowledgements or the text; wording they don't know gets through, and news has no such screen. A code file or proposal whose commits begin before the month counts as an earlier draft and is skipped.
 2. `et collect --month YYYY-MM` fetches every listed URL and writes it to `inputs/documents/`. Adding a URL to a list adds that document.
 
-Listings and pages keep changing, so the committed `inputs/documents/` is the reproducible input, not a later rerun. First published after a model's weights were committed means the document is new; a passage in it can still be older, as a quotation, a reused paragraph or a preprint the collectors didn't catch.
+Collection needs a logged-in GitHub CLI (`gh auth login`, for the code and specs sources) and Poppler's `pdftotext` on your `PATH` (for court opinions). Listings and pages keep changing, so the committed `inputs/documents/` is the reproducible input, not a later rerun. First published after a model's weights were committed means the document is new; a passage in it can still be older, as a quotation, a reused paragraph or a preprint the collectors didn't catch.
 
 | Domain | Source module | Sources |
 | --- | --- | --- |
@@ -17,11 +17,11 @@ Listings and pages keep changing, so the committed `inputs/documents/` is the re
 | math, science | `arxiv` | arXiv papers (v1 that month, CC licensed), from arXiv's HTML |
 | biomed | `europepmc` | Open-access case reports and research articles (CC BY or CC0), JATS full text |
 | social | `social` | Humanities and social-science articles (Europe PMC, arXiv econ, Nature's Humanities and Social Sciences Communications) |
-| law | `law` | US courts of appeals opinions; Federal Register rules and proposed rules |
+| law | `law` | US courts of appeals opinions; Federal Register rules and proposed rules (summary and discussion, not the regulatory text) |
 | finance | `econ` | Federal Reserve speeches, notes and FOMC minutes; Congressional Research Service reports; Monthly Labor Review |
 | reference, multilingual | `wikipedia` | New Wikipedia articles: English; French, German, Spanish, Japanese, Chinese |
 | news | `news` | Global Voices, The Conversation, ProPublica, 360info |
-| dialogue | `dialogue` | UK committee evidence and Hansard; US Congressional Record |
+| dialogue | `dialogue` | UK committee evidence and Hansard; US Congressional Record (dated by its arrival in GovInfo) |
 | fiction | `fiction` | SCP Wiki, Backrooms wiki, Wanderers' Library |
 | specs | `specs` | IETF -00 Internet-Drafts; design proposals from 16 open-source projects (PEPs, Rust RFCs, KEPs, EIPs, BIPs and others) |
 
@@ -68,10 +68,10 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 - **Baseline:** an order-zero Markov chain. The document is split with OpenAI's `cl100k_base` tokenizer (used by none of the models here), and each token costs −ln of its frequency in WikiText-103 (120M tokens of English Wikipedia; `inputs/baseline/cl100k_wikitext103.json`), with add-one smoothing so a token WikiText never uses costs a little more than its rarest one. Its cross-entropy per byte is the document's baseline: about 2 for prose (1.8 for news and dialogue, 2.2 for biomed and fiction), and 3 to 4.5 for LaTeX, code and non-English text.
 - **Per model:** 1 − (model cross-entropy ÷ baseline cross-entropy), each the mean over documents, so every document weighs the same: McFadden's pseudo-R², pooled. 0 means no better than English token frequencies, 1 means perfect, and a model worse than the baseline scores below 0. Models rank exactly by mean cross-entropy; the baseline sets only the scale, so it can't reorder them. Per domain, the same over the domain's documents.
 - **Within a domain, not across:** the baseline predicts code, LaTeX and non-English text badly, so every model scores higher on them. A domain's scores rank models; they don't rank domains.
-- **Ties:** `et report` resamples the documents with replacement 1,000 times and calls two neighbors in the ranking tied when the middle 95% of their score difference reaches 0. Documents from one source aren't independent, so this errs toward separating models.
+- **Ties:** `et report` resamples the documents with replacement 10,000 times and calls two neighbors in the ranking tied when the 95% interval of their score difference includes zero. The bootstrap treats documents as independent, though several share a source, which can widen or narrow the true intervals.
 - **Per document:** the same ratio for one document, in `outputs/results/pairs.csv`.
 - **Across months:** the baseline is fixed, so scores compare as long as the document mix holds.
 
 ## Cost
 
-Cost per 1,000 documents: the GPU time to load each model once and score every document, at Modal list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`), scaled to 1,000 documents. Container startup isn't counted. This is the cost of this harness, which scores one document at a time without CUDA graphs; a server batching documents would cost less, by an amount not measured here. A model's first download is extra but costs no GPU time.
+Cost per 1,000 documents: the GPU time to load each model once and score every document, at Modal list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`), scaled to 1,000 documents. Container startup isn't counted. The timings are the ones saved with each score: run `et score` on your own GPU and the report prices your GPU's seconds at the model's Modal rate. This is the cost of this harness, which scores one document at a time without CUDA graphs; a server batching documents would cost less, by an amount not measured here. A model's first download is extra but costs no GPU time.

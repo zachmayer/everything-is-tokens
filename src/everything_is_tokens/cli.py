@@ -1,7 +1,9 @@
 """et, the benchmark's commands. Each one runs on this machine; modal/app.py runs the GPU work on Modal."""
 
+import importlib
 import importlib.util
 from datetime import datetime
+from types import ModuleType
 
 import click
 
@@ -49,13 +51,13 @@ def collect_command(sources: tuple[str, ...], month: str) -> None:
 def score_command(names: tuple[str, ...], limit: int | None) -> None:
     """Score every (document, model) pair not yet in outputs/scores/ on this machine's NVIDIA GPU, printing
     each beside the committed result. modal/app.py does the same on Modal."""
-    require_vllm()
-    from everything_is_tokens.score import engine  # noqa: PLC0415 -- vLLM installs only on Linux: see require_vllm
-
+    engine = gpu_engine()
     models, documents = load(names, limit)
     todo = cache.missing(models, documents)
     if not todo:
-        click.echo("Every pair is already scored, in outputs/scores/. To check one again: et check.")
+        click.echo(
+            "Every pair is already scored, in outputs/scores/. To check one again, saving nothing: make one."
+        )
     for model, missing in todo.items():
         engine.download(model.spec)
         for line in cache.score(model, missing, engine.score):
@@ -63,19 +65,17 @@ def score_command(names: tuple[str, ...], limit: int | None) -> None:
 
 
 @main.command("check")
-@click.option("--model", "names", multiple=True, help="Only this model (repeatable).")
+@click.option("--model", "name", required=True, help="The model, by its short name in inputs/models.toml.")
 @click.option("--limit", default=1, show_default=True, help="Only the first LIMIT documents.")
-def check_command(names: tuple[str, ...], limit: int) -> None:
-    """Score a few pairs on this machine's NVIDIA GPU and print each beside the committed result, saving
-    nothing: the quick way to confirm your setup reproduces the published numbers."""
-    require_vllm()
-    from everything_is_tokens.score import engine  # noqa: PLC0415 -- vLLM installs only on Linux: see require_vllm
-
-    models, documents = load(names, limit)
-    for model in models:
-        engine.download(model.spec)
-        for line in cache.check(model, documents, engine.score):
-            click.echo(line)
+def check_command(name: str, limit: int) -> None:
+    """Score MODEL on the first LIMIT documents with this machine's NVIDIA GPU and print each beside the
+    committed result, saving no scores: the quick way to confirm your setup reproduces the published
+    numbers. The weights stay in your Hugging Face cache."""
+    engine = gpu_engine()
+    (model,), documents = load((name,), limit)
+    engine.download(model.spec)
+    for line in cache.check(model, documents, engine.score):
+        click.echo(line)
 
 
 @main.command("calibrate")
@@ -90,9 +90,7 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
 ) -> None:
     """Pick a new model's start token on this machine's GPU, save its calibration to
     inputs/calibrations/NAME.json and print its inputs/models.toml entry."""
-    require_vllm()
-    from everything_is_tokens.score import engine  # noqa: PLC0415 -- vLLM installs only on Linux: see require_vllm
-
+    engine = gpu_engine()
     spec = inputs.new_spec(hf, revision, gpu, trust_remote_code=trust_remote_code)
     engine.download(spec)
     candidates = engine.calibrate(spec, inputs.read_document(inputs.CALIBRATION).text)
@@ -115,9 +113,9 @@ def load(names: tuple[str, ...], limit: int | None) -> tuple[list[inputs.Model],
         raise click.ClickException(str(error)) from error
 
 
-def require_vllm() -> None:
-    """Scoring imports vLLM only when it runs: vLLM installs only on Linux, so importing it at the top
-    would stop every other command on a Mac."""
+def gpu_engine() -> ModuleType:
+    """score/engine.py, imported only by the commands that run it: it needs vLLM, which installs only
+    on Linux, so importing it at the top would stop every other command on a Mac."""
     if importlib.util.find_spec("vllm") is None:
         msg = (
             "This command runs vLLM on this machine's NVIDIA GPU (Linux), with the packages in "
@@ -125,3 +123,4 @@ def require_vllm() -> None:
             "Without one, run it on Modal: modal/README.md."
         )
         raise click.ClickException(msg)
+    return importlib.import_module("everything_is_tokens.score.engine")

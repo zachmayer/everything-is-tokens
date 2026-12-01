@@ -1,9 +1,9 @@
-"""Gathering a month's documents. Each module in sources/ finds one kind of document: DOMAINS are the
-domains it serves, find(month, limit) lists the month's documents as URLs, and fetch(url) turns one URL
-into a document. find() below writes each source's list to inputs/urls/, and fetch() below writes a
-document to inputs/documents/ for every URL listed, so adding a URL to a list adds a document. The rest
-is shared by the sources: fetching with a cache, and turning HTML (pandoc), JATS XML (jats.py) and
-arXiv's LaTeXML HTML (latexml.py) into Markdown."""
+"""Gathering a month's documents. Each module in sources/ finds one kind of document: find(month, limit)
+lists the month's documents as URLs, and fetch(url) turns one URL into a document. find() below writes
+each source's list to inputs/urls/, and fetch() below writes a document to inputs/documents/ for every
+URL listed, so adding a URL to a list adds a document. The rest is shared by the sources: fetching with
+a cache, and turning HTML (pandoc), JATS XML (jats.py) and arXiv's LaTeXML HTML (latexml.py) into
+Markdown."""
 
 import hashlib
 import importlib
@@ -164,7 +164,10 @@ def pandoc(text: str, source_format: str, *args: str) -> str:
     """text as MARKDOWN, prose read as written (unescape), without pandoc's spacers: the empty HTML
     comment it puts between math and a digit ($\\leq$`<!-- -->`{=html}50% reads $\\leq$50%), and the
     &nbsp; paragraph it puts between two lists."""
-    markdown = pypandoc.convert_text(text, MARKDOWN, format=source_format, extra_args=[*PANDOC_ARGS, *args])
+    # sandbox: pandoc reads no file a document names (an RST include, an HTML image), only what it's given
+    markdown = pypandoc.convert_text(
+        text, MARKDOWN, format=source_format, extra_args=[*PANDOC_ARGS, *args], sandbox=True
+    )
     markdown = re.sub(r"^&nbsp;$", "", markdown, flags=re.MULTILINE)  # its spacer between two lists
     return unescape(markdown.replace("`<!-- -->`{=html}", ""))
 
@@ -292,7 +295,7 @@ def check(item: Item, month: str) -> str | None:
 
 def write(item: Item, directory: Path) -> Path:
     path = directory / f"{doc_id(item)}.md"
-    path.write_text(render(item))
+    path.write_text(render(item), encoding="utf-8")
     return path
 
 
@@ -306,7 +309,7 @@ def find(month: str, names: Iterable[str], limit: int) -> None:
     URLS.mkdir(parents=True, exist_ok=True)
     for name in names:
         urls = list(source(name).find(month, limit))
-        (URLS / f"{name}.txt").write_text("".join(f"{url}\n" for url in urls))
+        (URLS / f"{name}.txt").write_text("".join(f"{url}\n" for url in urls), encoding="utf-8")
         click.echo(f"{name}: {len(urls)} URLs in {URLS / name}.txt")
 
 
@@ -330,12 +333,12 @@ def fetch(month: str, names: Iterable[str]) -> None:
 
 def listed(name: str) -> list[str]:
     """The URLs in inputs/urls/<name>.txt; blank lines and lines starting with # don't count."""
-    lines = (URLS / f"{name}.txt").read_text().splitlines()
+    lines = (URLS / f"{name}.txt").read_text(encoding="utf-8").splitlines()
     return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
 
 
 def source(name: str) -> ModuleType:
-    """A module in sources/. Each has DOMAINS, the domains it serves; find(month, limit), which yields
-    the URLs of up to limit documents per domain first published in the month; and fetch(url), which
-    returns the document at a URL as an Item, or why it can't be one."""
+    """A module in sources/. Each has find(month, limit), which yields the URLs of up to limit documents
+    per domain first published in the month, and fetch(url), which returns the document at a URL as an
+    Item, or why it can't be one."""
     return importlib.import_module(f"everything_is_tokens.collect.sources.{name}")

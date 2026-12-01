@@ -86,7 +86,7 @@ def scored_text(markdown: str) -> str:
 
 def read_document(path: Path) -> Document:
     """A "# Title" line, then a body."""
-    markdown = path.read_text()
+    markdown = path.read_text(encoding="utf-8")
     text = scored_text(markdown)
     title, _, body = text.partition("\n")
     if not title.startswith("# ") or not body.strip():
@@ -158,6 +158,9 @@ def parse_models(text: str) -> list[Model]:
             if not isinstance(table[key], kind):
                 msg = f"[{name}] {key} should be a {kind.__name__}"
                 raise ValueError(msg)  # noqa: TRY004 -- a bad input file, reported like the others
+        if not re.fullmatch(r"[0-9a-f]{40}", table["revision"]):
+            msg = f"[{name}] revision {table['revision']!r}: a full commit hash, so the weights can't move"
+            raise ValueError(msg)
         if table["gpu"].rstrip("!") not in GPU_USD_PER_HOUR:
             msg = f"[{name}] gpu {table['gpu']!r}: one of {sorted(GPU_USD_PER_HOUR)}, with an optional '!'"
             raise ValueError(msg)
@@ -182,10 +185,11 @@ def load(names: Collection[str] = (), limit: int | None = None) -> tuple[list[Mo
 
 
 def new_spec(hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool) -> ModelSpec:
-    """A model to calibrate: its Hugging Face repo at the given revision, or at its latest."""
+    """A model to calibrate: its Hugging Face repo at the commit the given revision (a branch, tag or
+    hash; default the main branch) points to now."""
     return ModelSpec(
         hf=hf,
-        revision=revision or latest_revision(hf),
+        revision=commit_of(hf, revision or "main"),
         gpu=gpu,
         start_token=None,
         trust_remote_code=trust_remote_code,
@@ -209,8 +213,9 @@ def save_calibration(name: str, spec: ModelSpec, candidates: list[Candidate], *,
     return "\n".join(lines)
 
 
-def latest_revision(hf: str) -> str:
-    url = f"https://huggingface.co/api/models/{hf}"
+def commit_of(hf: str, revision: str) -> str:
+    """The full commit hash a branch, tag or hash of the Hugging Face repo points to."""
+    url = f"https://huggingface.co/api/models/{hf}/revision/{revision}"
     with urllib.request.urlopen(url, timeout=30) as response:
         return json.load(response)["sha"]
 
