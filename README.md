@@ -4,7 +4,7 @@ LLMs are fundamentally next-token predictors. This is their core capability, and
 
 That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each token, and score its predicted probabilities against the actual tokens with cross-entropy.
 
-The easiest way to get out-of-sample tokens is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a collection of models from October 2026 or before on documents first published in November 2026.
+The easiest way to get out-of-sample tokens is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a set of models from October 2026 or before on documents first published in November 2026. Most of these models could be run on a laptop with 96 GB of memory.
 
 <!-- results:start -->
 |   Rank | Model                               |   Score |   Cost per 1,000 documents |
@@ -51,7 +51,7 @@ Cross-entropy ranges from 0 (a perfect model) to infinity, and I've never found 
 
 ## Compute
 
-I run the experiments on [Modal](https://modal.com), limiting them to models that fit on a single H100 or H200 (most would also run on my Mac laptop). Cost is the GPU time to load a model and score 1,000 documents, at Modal's list prices.
+I run the experiments on [Modal](https://modal.com), limiting them to models that fit on a single H100 or H200. Cost is the GPU time to load a model and score 1,000 documents, at Modal's list prices.
 
 ## Run it yourself
 
