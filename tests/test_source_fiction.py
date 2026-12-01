@@ -1,7 +1,16 @@
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from everything_is_tokens import collect
+from everything_is_tokens.collect import Item
+from everything_is_tokens.collect.sources import fiction
 from everything_is_tokens.collect.sources.fiction import (
     NOT_ORIGINAL_NOTE,
     authors,
     clean,
+    fetch,
     is_credit,
     kind,
     ordered,
@@ -140,3 +149,51 @@ def test_not_original_note() -> None:
     assert NOT_ORIGINAL_NOTE.search("Rewritten by XRaggiX")
     assert NOT_ORIGINAL_NOTE.search("French-to-English checked by a friend")
     assert not NOT_ORIGINAL_NOTE.search("The contract is rewritten nightly.")
+
+
+# Crom's answer for one page, as served.
+CROM_PAGE = (
+    '{"data":{"page":{"url":"http://scp-wiki.wikidot.com/a-tale","wikidotInfo":{"title":"A Tale",'
+    '"category":"_default","rating":22,"tags":["tale"],"createdAt":"2026-11-03T04:05:06.000Z",'
+    '"createdBy":{"name":"Someone"}},"attributions":[{"type":"AUTHOR","user":{"name":"Someone"}}],'
+    '"translationOf":null}}}'
+)
+CROM_UNKNOWN = (
+    '{"data":{"page":{"url":"http://scp-wiki.wikidot.com/a-tale","wikidotInfo":null,"attributions":[],'
+    '"translationOf":null}}}'
+)
+
+
+def saved_answers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, crom: str, html: str) -> list[str]:
+    """Serve Crom's answer and the Wikidot page from saved copies, into an empty cache; returns the
+    pages requested."""
+    requested: list[str] = []
+
+    def wikidot(url: str) -> bytes:
+        requested.append(url)
+        return html.encode()
+
+    monkeypatch.setattr(fiction, "http_get", lambda _url, _headers: crom.encode())
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "pace", lambda *_: None)
+    monkeypatch.setattr(collect, "http_get", wikidot)
+    return requested
+
+
+def test_fetch_builds_the_page_crom_describes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    story = HTML.replace(" Original page by Elder.", "")
+    requested = saved_answers(monkeypatch, tmp_path, CROM_PAGE, story)
+    url = "https://scp-wiki.wikidot.com/a-tale"
+    published = datetime(2026, 11, 3, 4, 5, 6, tzinfo=UTC)
+    body = clean(story, ["Someone"])[0]
+    assert fetch(url) == Item("fiction", "fiction", url, published, "CC-BY-SA-3.0", "A Tale", body)
+    assert fetch("http://scp-wiki.wikidot.com/a-tale") == fetch(url)
+    assert requested == [url]  # the page is fetched once, then read from the cache
+
+
+def test_fetch_says_why_a_url_is_not_a_document(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    saved_answers(monkeypatch, tmp_path, CROM_PAGE, HTML)
+    assert fetch("https://scp-wiki.wikidot.com/a-tale") == "credits name a rewrite or translation"
+    assert "not a page on" in str(fetch("https://scp-jp.wikidot.com/a-tale"))
+    saved_answers(monkeypatch, tmp_path, CROM_UNKNOWN, HTML)
+    assert fetch("https://scp-wiki.wikidot.com/a-tale") == "a page Crom doesn't know"

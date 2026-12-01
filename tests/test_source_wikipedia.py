@@ -1,8 +1,11 @@
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
+from everything_is_tokens import collect
 from everything_is_tokens.collect import Item
 from everything_is_tokens.collect.sources import wikipedia
 
@@ -126,14 +129,56 @@ def test_article_url() -> None:
     )
 
 
-def test_collect_interleaves_domains(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake(lang: str, domain: str, month: str, quota: int) -> Iterator[Item]:
-        for n in range(quota if lang == "en" else min(quota, 1)):
-            yield Item(domain, "wikipedia", f"{lang}{n}", datetime(2026, 11, 2, tzinfo=UTC), "x", month, "")
+def test_find_interleaves_wikis(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake(lang: str, _month: str, quota: int) -> Iterator[str]:
+        yield from (f"{lang}{n}" for n in range(quota if lang == "en" else min(quota, 1)))
 
     monkeypatch.setattr(wikipedia, "articles", fake)
-    urls = [item.url for item in wikipedia.collect("2026-11", 5)]
+    urls = list(wikipedia.find("2026-11", 5))
     assert urls == ["en0", "fr0", "en1", "de0", "en2", "es0", "en3", "ja0", "en4", "zh0"]
+
+
+# The Action API's answer for a page's first revision (rvdir=newer), as saved in the cache.
+FIRST_REVISION = (
+    '{"batchcomplete":true,"query":{"pages":[{"pageid":42,"ns":0,"title":"Widget","revisions":[{"revid":1001,'
+    '"parentid":0,"timestamp":"2026-11-17T10:56:27Z","comment":"Creation of Page","tags":["wikieditor"]}]}]}}'
+)
+
+
+def saved_answers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, categories: list[dict]) -> list[str]:
+    """Serve the Action API from saved answers (a parse of ARTICLE in the given categories, and
+    FIRST_REVISION) into an empty cache; returns the URLs requested."""
+    parse = {"title": "Widget", "pageid": 42, "revid": 1002, "text": ARTICLE, "categories": categories}
+    requested: list[str] = []
+
+    def saved(url: str) -> bytes:
+        requested.append(url)
+        if "action=parse" in url:
+            return json.dumps({"parse": {**parse, "templates": []}}).encode()
+        return FIRST_REVISION.encode()
+
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "pace", lambda *_: None)
+    monkeypatch.setattr(collect, "http_get", saved)
+    return requested
+
+
+def test_fetch_reads_a_permanent_link(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    requested = saved_answers(monkeypatch, tmp_path, [])
+    url = "https://en.wikipedia.org/w/index.php?title=Widget&oldid=1002"
+    published = datetime(2026, 11, 17, 10, 56, 27, tzinfo=UTC)
+    item = Item("reference", "wikipedia", url, published, "CC-BY-SA-4.0", "Widget", wikipedia.clean(ARTICLE))
+    assert wikipedia.fetch(url) == item
+    assert wikipedia.fetch("https://en.wikipedia.org/w/index.php?oldid=1002") == item
+    assert ["action=parse" in request for request in requested] == [True, False]  # each fetched once
+
+
+def test_fetch_says_why_a_url_is_not_a_document(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    saved_answers(monkeypatch, tmp_path, [{"category": "Articles_containing_suspected_AI-generated_texts"}])
+    flagged = wikipedia.fetch("https://de.wikipedia.org/w/index.php?title=Widget&oldid=1002")
+    assert "AI-generated" in str(flagged)
+    assert "permanent link" in str(wikipedia.fetch("https://en.wikipedia.org/wiki/Widget"))
+    assert "permanent link" in str(wikipedia.fetch("https://it.wikipedia.org/w/index.php?oldid=1002"))
 
 
 def test_drop_empty_headings() -> None:

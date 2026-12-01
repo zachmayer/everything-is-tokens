@@ -1,11 +1,12 @@
 """Articles created in the month on Wikipedia: `reference` from the English Wikipedia and
 `multilingual` from the French, German, Spanish, Japanese and Chinese Wikipedias.
 
-Yields up to `limit` English articles and `limit // 5` from each other wiki, interleaved
-(en, fr, en, de, en, es, en, ja, en, zh, ...), so `et collect wikipedia --limit N` writes N of each
+find() lists up to `limit` English articles and `limit // 5` from each other wiki, interleaved
+(en, fr, en, de, en, es, en, ja, en, zh, ...), so `et find wikipedia --limit N` lists N of each
 domain. Candidates are the month's non-bot page creations in the main namespace, in sha1 order of
-their curid URL. Each is the revision current at the end of the month (or now, if sooner), rendered
-by the Action API's parse and cleaned to Markdown.
+their curid URL. Each is the revision current at the end of the month (or now, if sooner), listed by
+its permanent link (/w/index.php?title=...&oldid=...). fetch() renders the revision a permanent link
+names with the Action API's parse and cleans it to Markdown.
 
 Wikimedia allows 10 requests a minute to a User-Agent without contact details, so every request
 waits for its turn; parses and first revisions are cached under outputs/cache/wikipedia/.
@@ -44,6 +45,8 @@ MIN_PROSE_SHARE = 0.5  # body bytes outside tables and lists
 MAX_PER_CREATOR = 2
 LICENSE = "CC-BY-SA-4.0"
 FOREIGN = ("fr", "de", "es", "ja", "zh")
+WIKIS = {"en": "reference"} | dict.fromkeys(FOREIGN, "multilingual")  # each wiki's domain
+PERMANENT_LINK = re.compile(r"https://(\w+)\.wikipedia\.org/w/index\.php\?(?:.*&)?oldid=(\d+)(?:&.*)?")
 
 TRANSLATION_TEMPLATES = {
     "en": "Template:Translated page",
@@ -351,6 +354,31 @@ def article_url(lang: str, title: str, revid: int) -> str:
     )
 
 
+def fetch(url: str) -> Item | str:
+    """The article revision a permanent link names, or why it can't be a document."""
+    link = PERMANENT_LINK.fullmatch(url)
+    if link is None or link[1] not in WIKIS:
+        return f"not a permanent link (/w/index.php?title=...&oldid=...) on the {'/'.join(WIKIS)} Wikipedias"
+    return article(link[1], int(link[2]))
+
+
+def article(lang: str, revid: int) -> Item | str:
+    """One revision of an article, first published with its page's first revision, or why it can't be a
+    document: tagged as AI-generated or for deletion, begun as borrowed text, or mostly tables and lists."""
+    parsed = parse(lang, revid)
+    body = clean(parsed["text"])
+    first = revision(lang, parsed["pageid"], rvprop="ids|timestamp|comment|tags", rvdir="newer")
+    url = article_url(lang, parsed["title"], revid)
+    published = datetime.fromisoformat(first["timestamp"])
+    share = prose_share(body)
+    reason = (
+        flagged(parsed)
+        or borrowed(first)
+        or (f"prose is {share:.0%} of the body" if share < MIN_PROSE_SHARE else None)
+    )
+    return reason or Item(WIKIS[lang], "wikipedia", url, published, LICENSE, parsed["title"], body)
+
+
 def screened(lang: str, month: str) -> list[dict]:
     """The month's creations that their creation record doesn't rule out, in sha1 order of curid URL."""
     keep = []
@@ -391,8 +419,9 @@ def candidates(lang: str, month: str) -> Iterator[tuple[dict, dict]]:
                 yield created, page
 
 
-def articles(lang: str, domain: str, month: str, quota: int) -> Iterator[Item]:
-    """Up to `quota` checked articles from one wiki, at most MAX_PER_CREATOR per creator."""
+def articles(lang: str, month: str, quota: int) -> Iterator[str]:
+    """Permanent links to up to `quota` checked articles from one wiki, at most MAX_PER_CREATOR per
+    creator."""
     _, end = month_bounds(month)
     per_creator: Counter[str] = Counter()
     accepted = 0
@@ -407,37 +436,27 @@ def articles(lang: str, domain: str, month: str, quota: int) -> Iterator[Item]:
             latest = revision(
                 lang, page["pageid"], rvprop="ids", rvdir="older", rvstart=f"{end:%Y-%m-%dT%H:%M:%SZ}"
             )
-        parsed = parse(lang, latest["revid"])
-        body = clean(parsed["text"])
-        first = revision(lang, page["pageid"], rvprop="ids|timestamp|comment|tags", rvdir="newer")
-        url = article_url(lang, parsed["title"], latest["revid"])
-        published = datetime.fromisoformat(first["timestamp"])
-        item = Item(domain, "wikipedia", url, published, LICENSE, parsed["title"], body)
-        share = prose_share(body)
-        reason = (
-            flagged(parsed)
-            or borrowed(first)
-            or (f"prose is {share:.0%} of the body" if share < MIN_PROSE_SHARE else None)
-            or check(item, month)
-        )
-        if reason:
+        item = article(lang, latest["revid"])
+        if isinstance(item, str):
+            skip(created["url"], item)
+        elif (reason := check(item, month)) is not None:
             skip(item.url, reason)
-            continue
-        per_creator[created["user"]] += 1
-        accepted += 1
-        yield item
+        else:
+            per_creator[created["user"]] += 1
+            accepted += 1
+            yield item.url
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
-    streams = {"en": articles("en", "reference", month, limit)} | {
-        lang: articles(lang, "multilingual", month, limit // len(FOREIGN)) for lang in FOREIGN
+def find(month: str, limit: int) -> Iterator[str]:
+    streams = {"en": articles("en", month, limit)} | {
+        lang: articles(lang, month, limit // len(FOREIGN)) for lang in FOREIGN
     }
     order = [lang for foreign in FOREIGN for lang in ("en", foreign)]
     while streams:
         for lang in order:
             if lang in streams:
-                item = next(streams[lang], None)
-                if item is None:
+                url = next(streams[lang], None)
+                if url is None:
                     del streams[lang]
                 else:
-                    yield item
+                    yield url
