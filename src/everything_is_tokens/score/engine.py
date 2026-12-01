@@ -24,16 +24,20 @@ from everything_is_tokens.score import (
     windows,
 )
 
-# Copies of the weights vLLM doesn't load: the original checkpoint (gpt-oss), Apple Metal weights,
-# and Mistral's own format beside the Hugging Face one.
-DUPLICATE_WEIGHTS = ["original/*", "metal/*", "consolidated*"]
+# Copies of the weights vLLM doesn't load: the original checkpoint (gpt-oss) and Apple Metal weights.
+DUPLICATE_WEIGHTS = ["original/*", "metal/*"]
+# Repos vLLM loads only in Mistral's own format (params.json, consolidated*.safetensors), as their Hugging
+# Face config names no text model vLLM knows. Every other repo loads in Hugging Face format, and its
+# Mistral-format copy, if any, isn't downloaded. Delete an entry once vLLM reads its Hugging Face config.
+MISTRAL_FORMAT = {"mistralai/Mistral-Small-4-119B-2603"}
 
 
 def download(spec: ModelSpec) -> None:
     """Put a model's weights in the Hugging Face cache. Every file is checked against the pinned revision,
     so an interrupted download is finished rather than mistaken for a complete one."""
+    other_format = "model-*" if spec["hf"] in MISTRAL_FORMAT else "consolidated*"
     retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)(snapshot_download)(
-        spec["hf"], revision=spec["revision"], ignore_patterns=DUPLICATE_WEIGHTS
+        spec["hf"], revision=spec["revision"], ignore_patterns=[*DUPLICATE_WEIGHTS, other_format]
     )
 
 
@@ -86,10 +90,16 @@ def load(spec: ModelSpec) -> tuple[PreTrainedTokenizerBase, LLM]:
         # plain text; their tokenizer.json has the same vocabulary. A no-op for every other repo.
         mistral_format=False,
     )
+    mistral = spec["hf"] in MISTRAL_FORMAT
     llm = LLM(
         model=spec["hf"],
         revision=spec["revision"],
         trust_remote_code=spec["trust_remote_code"],
+        # "hf", not "auto": online, vLLM would load a Mistral repo in Mistral's format whenever the Hub lists
+        # its consolidated files, while Modal's GPUs, offline with only the Hugging Face files, never do.
+        config_format="mistral" if mistral else "hf",
+        load_format="mistral" if mistral else "auto",
+        tokenizer_mode="mistral" if mistral else "auto",
         dtype="bfloat16",
         max_model_len=MAX_MODEL_LEN,
         max_num_batched_tokens=BATCHED_TOKENS,

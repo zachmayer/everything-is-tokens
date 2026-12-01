@@ -50,7 +50,7 @@ November 2026's documents predate some converter fixes: their arXiv papers lack 
 
 ## Models
 
-- **One GPU each:** every model fits on one H100 or H200 in bfloat16. Marin's float32 weights are rounded to bfloat16; gpt-oss-120b keeps its 4-bit MXFP4 experts. The biggest, joyai-llm-flash-base, has 99 GB of weights and needs an H200.
+- **One GPU each:** every model fits on one H100 or H200, in bfloat16 or in the lower precision its lab released: gpt-oss-120b keeps its 4-bit MXFP4 experts, and mistral-small-4-119b its FP8 weights, which at 121 GB are the biggest. Marin's float32 weights are rounded to bfloat16.
 - **Base models first:** a model's pretrained base checkpoint is used when there is one. A chat-tuned model gets in only when there's no base, and the results mark it "(chat)".
 - **Fresh:** a model's weights must have been committed to Hugging Face before the month began. `make calibrate` records that date in `inputs/calibrations/`, and scoring refuses a model committed later.
 - **Model code:** a model with `trust_remote_code = true` runs Python from its Hugging Face repo, at the pinned commit. On Modal, its GPU container sees the weights read-only and has no network.

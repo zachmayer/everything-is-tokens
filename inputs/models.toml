@@ -275,3 +275,12 @@ start_token = "<seed:eos>"
 trust_remote_code = false
 base = true
 gated = false
+
+["mistral-small-4-119b"]
+hf = "mistralai/Mistral-Small-4-119B-2603"
+revision = "7ecb947bde3885a67436a956c76681660eb32456"
+gpu = "H200"
+start_token = "<s>"
+trust_remote_code = false
+base = false
+gated = false

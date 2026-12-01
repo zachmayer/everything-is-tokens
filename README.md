@@ -22,21 +22,22 @@ Scores range 0-1. Higher = more intelligent, across many domains.
 |  11–13 | mistral-nemo-12b-base               |   0.861 |                      $0.97 |
 |  14–15 | nemotron-3.5-lightning-30b-a3b-base |   0.861 |                      $1.00 |
 |  14–16 | nemotron-3-nano-30b-a3b-base        |   0.861 |                      $0.94 |
-|  14–17 | kimi-linear-48b-a3b-base            |   0.861 |                      $1.02 |
-|  16–17 | k2-horizon-32b-base                 |   0.860 |                      $2.58 |
-|     18 | gemma-3-12b                         |   0.860 |                      $1.34 |
-|  19–21 | qwen2.5-14b                         |   0.858 |                      $1.21 |
-|  19–21 | granite-4.1-30b-base                |   0.858 |                      $2.02 |
-|  20–22 | qwen3-30b-a3b-base                  |   0.858 |                      $1.02 |
-|  21–22 | marin-32b-base                      |   0.858 |                      $2.24 |
-|     23 | olmo-3-32b                          |   0.857 |                      $2.34 |
-|     24 | qwen3.5-9b-base                     |   0.854 |                      $0.79 |
-|     25 | qwen3-14b-base                      |   0.852 |                      $1.17 |
-|     26 | apertus-8b                          |   0.847 |                      $1.00 |
-|  27–28 | lfm2.5-24b-a2b-base                 |   0.845 |                      $0.75 |
-|  27–28 | gpt-oss-120b (chat)                 |   0.845 |                      $1.24 |
-|     29 | ling-3.0-tiny-base                  |   0.843 |                      $1.06 |
-|     30 | glm-4.7-flash (chat)                |   0.840 |                      $1.14 |
+|  14–18 | kimi-linear-48b-a3b-base            |   0.861 |                      $1.02 |
+|  16–18 | k2-horizon-32b-base                 |   0.860 |                      $2.58 |
+|  16–19 | mistral-small-4-119b (chat)         |   0.860 |                      $1.22 |
+|  18–19 | gemma-3-12b                         |   0.860 |                      $1.34 |
+|  20–22 | qwen2.5-14b                         |   0.858 |                      $1.21 |
+|  20–22 | granite-4.1-30b-base                |   0.858 |                      $2.02 |
+|  21–23 | qwen3-30b-a3b-base                  |   0.858 |                      $1.02 |
+|  22–23 | marin-32b-base                      |   0.858 |                      $2.24 |
+|     24 | olmo-3-32b                          |   0.857 |                      $2.34 |
+|     25 | qwen3.5-9b-base                     |   0.854 |                      $0.79 |
+|     26 | qwen3-14b-base                      |   0.852 |                      $1.17 |
+|     27 | apertus-8b                          |   0.847 |                      $1.00 |
+|  28–29 | lfm2.5-24b-a2b-base                 |   0.845 |                      $0.75 |
+|  28–29 | gpt-oss-120b (chat)                 |   0.845 |                      $1.24 |
+|     30 | ling-3.0-tiny-base                  |   0.843 |                      $1.06 |
+|     31 | glm-4.7-flash (chat)                |   0.840 |                      $1.14 |
 <!-- results:end -->
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](docs/charts/all.svg)

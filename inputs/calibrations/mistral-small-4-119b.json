@@ -1,0 +1,18 @@
+{
+  "hf": "mistralai/Mistral-Small-4-119B-2603",
+  "revision": "7ecb947bde3885a67436a956c76681660eb32456",
+  "gpu": "H200",
+  "start_token": "<s>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-03-16T20:33:00.000Z",
+  "candidates": [
+    {
+      "token": "<s>",
+      "nats": 744.5366252328174
+    },
+    {
+      "token": "</s>",
+      "nats": 766.5786879242794
+    }
+  ]
+}
