@@ -48,7 +48,7 @@ def report() -> None:
     short = {model.name: labels[model.name].replace("-base", "", 1) for model in models}
     for key, table in tables.items():
         cost_chart(table.rename(index=short), CHARTS / f"{key}.svg")
-    PAGE.write_text(domain_page(tables, models, month), encoding="utf-8")
+    PAGE.write_text(domain_page(tables, scored, models, month), encoding="utf-8")
 
 
 def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
@@ -175,9 +175,37 @@ def replace_table(readme: str, table: str) -> str:
     return f"{before}{START}\n{table}\n{END}{after}"
 
 
-def domain_page(tables: dict[str, pd.DataFrame], models: list[Model], month: str) -> str:
-    """The domain page: the template with each view's ranking filled in."""
+def domain_page(tables: dict[str, pd.DataFrame], pairs: pd.DataFrame, models: list[Model], month: str) -> str:
+    """The domain page: the template with each view's ranking filled in, and for its Custom view each
+    domain's means, from which the page recomputes the All table's numbers under any domain weights."""
     base = {model.name: model.base for model in models}
+    documents = pairs.drop_duplicates("doc_id").groupby("domain")
+    means = pairs.groupby(["model", "domain"])[["cross_entropy", "seconds"]].mean()
+    domains = [str(domain) for domain in documents.groups]
+    custom = {
+        "domains": [
+            {
+                "key": domain,
+                "label": domain.capitalize(),
+                "documents": int(documents.size()[domain]),
+                "baseline": round(float(documents["baseline"].mean()[domain]), 6),
+            }
+            for domain in domains
+        ],
+        "models": [
+            {
+                "model": model.name,
+                "chat": not model.base,
+                "load_seconds": round(float(tables["all"].loc[model.name, "load_seconds"]), 3),
+                "usd_per_hour": gpu_usd_per_hour(model.gpu),
+                "cross_entropy": {
+                    d: round(float(means.loc[(model.name, d), "cross_entropy"]), 6) for d in domains
+                },
+                "seconds": {d: round(float(means.loc[(model.name, d), "seconds"]), 4) for d in domains},
+            }
+            for model in models
+        ],
+    }
     data = {
         "month": month,
         "views": [
@@ -191,13 +219,15 @@ def domain_page(tables: dict[str, pd.DataFrame], models: list[Model], month: str
                         "model": str(name),
                         "chat": not base[str(name)],
                         "score": round(float(score), 4),
+                        "cross_entropy": round(float(cross_entropy), 4),
                         "usd": round(float(usd), 2),
                     }
-                    for name, low, high, score, usd in zip(
+                    for name, low, high, score, cross_entropy, usd in zip(
                         table.index,
                         table["rank_low"],
                         table["rank_high"],
                         table["score"],
+                        table["cross_entropy"],
                         table["usd_per_1000"],
                         strict=True,
                     )
@@ -205,5 +235,6 @@ def domain_page(tables: dict[str, pd.DataFrame], models: list[Model], month: str
             }
             for key, table in tables.items()
         ],
+        "custom": custom,
     }
     return PAGE_TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", json.dumps(data))
