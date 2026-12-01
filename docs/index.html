@@ -4,162 +4,102 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scores by domain · Everything is Tokens Bench</title>
-<meta name="description" content="How well open-weight LLMs predict text first published after they were trained, by domain.">
+<meta name="description" content="How well open-weight LLMs predict text first published after they were trained, overall and in each domain.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#101317);--ink:light-dark(#191919,#e9ecef);--muted:light-dark(#5c6066,#a3aab3);--rule:light-dark(#dfe2e6,#2a3038);--hot:light-dark(#1b5cb3,#2f7be0);--tag:light-dark(#eef1f4,#1d2229)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px}
 .kicker{margin:0 0 6px;color:var(--muted);font-size:14px}
 .kicker a{color:inherit}
-h1{margin:0;font-size:clamp(28px,4vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:650;max-width:24ch}
-.key{margin:12px 0 0;color:var(--muted);max-width:70ch}
-.sort{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px}
-select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;min-height:44px}
-select:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+h1{margin:0;font-size:clamp(28px,4vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:650}
+.key{margin:12px 0 0;color:var(--muted);max-width:75ch}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.views button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer}
+.views button:hover{border-color:var(--muted)}
+.views button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.views button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
 main.band{padding-top:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .scroll{overflow-x:auto;border-top:2px solid var(--ink)}
-table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-th,td{padding:8px;text-align:right;white-space:nowrap}
-thead th{vertical-align:bottom;font-weight:500;color:var(--muted);border-bottom:1px solid var(--rule)}
-th button{all:unset;cursor:pointer;display:inline-flex;align-items:flex-end;min-height:44px}
-th button:focus-visible{outline:2px solid var(--hot);outline-offset:2px;border-radius:2px}
-th button:hover{color:var(--ink)}
-th.on{color:var(--ink);font-weight:650}
-th.on button::after{content:" \25BE"}
-th.on.asc button::after{content:" \25B4"}
-.model{text-align:left;position:sticky;left:0;z-index:1;background:var(--bg);white-space:normal;max-width:16em}
-td.model{border-bottom:1px solid var(--rule)}
-.rank{display:inline-block;width:2.2ch;margin-right:10px;color:var(--muted);text-align:right}
-.tag{margin-left:8px;padding:1px 6px;border-radius:4px;background:var(--tag);color:var(--muted);font-size:13px}
-td.v{box-shadow:inset 2px 0 var(--bg),inset 0 -2px var(--bg)}
-td.best{font-weight:650}
-tfoot td{color:var(--muted);padding-top:12px}
-tfoot td.model{border-bottom:0}
-.note{margin:14px 0 0;color:var(--muted);font-size:14px;max-width:80ch}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}
+thead th{vertical-align:bottom;font-weight:500;color:var(--muted)}
+.model{text-align:left}
+.tag{margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--tag);color:var(--muted);font-size:12px}
+figure{margin:0;background:#ffffff;border:1px solid var(--rule);border-radius:8px;padding:8px}
+figure img{display:block;width:100%;height:auto}
+.note{margin:16px 0 0;color:var(--muted);font-size:14px;max-width:80ch}
 .note a{color:inherit}
-@media(max-width:600px){th,td{padding:6px}.model{min-width:9.5em;max-width:11em}.rank{margin-right:6px}}
 </style>
 </head>
 <body>
 <header class="band">
-  <div class="wrap head">
-    <div>
-      <p class="kicker"><a href="https://github.com/zachmayer/everything-is-tokens">Everything is Tokens Bench</a></p>
-      <h1 id="headline">Scores by domain</h1>
-      <p class="key" id="key"></p>
-    </div>
-    <label class="sort" for="sort">Sort by <select id="sort"></select></label>
+  <div class="wrap">
+    <p class="kicker"><a href="https://github.com/zachmayer/everything-is-tokens">Everything is Tokens Bench</a></p>
+    <h1 id="headline">Scores by domain</h1>
+    <p class="key" id="key"></p>
+    <nav class="views" id="views" aria-label="Domain"></nav>
   </div>
 </header>
 <main class="band">
   <div class="wrap">
-    <div class="scroll"><table id="matrix"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-    <p class="note">Click a column to sort by it; click again to reverse. <span class="tag">chat</span> marks a chat-tuned model, scored because it has no base checkpoint. Spread is each column's best minus its worst. <a href="https://github.com/zachmayer/everything-is-tokens/blob/main/METHOD_DETAILS.md">How the scores are made</a>.</p>
+    <div class="grid">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Rank</th><th class="model">Model</th><th>Score</th><th>Cost per 1,000 documents</th></tr></thead>
+          <tbody id="ranking"></tbody>
+        </table>
+      </div>
+      <figure><img id="chart" alt="" width="800" height="550"></figure>
+    </div>
+    <p class="note">Score: 0 = English token frequencies, 1 = perfect. A rank like 4–5 is the middle 95% of the model's ranks over 10,000 bootstrap resamples of the documents. <span class="tag">chat</span> marks a chat-tuned model, scored because it has no base checkpoint. <a href="https://github.com/zachmayer/everything-is-tokens/blob/main/METHOD_DETAILS.md">Method details</a>.</p>
   </div>
 </main>
 <script>
 {
-const DATA = {"month": "2026-11", "documents": 557, "columns": ["Overall", "Biomed", "Code", "Dialogue", "Fiction", "Finance", "Law", "Math", "Multilingual", "News", "Reference", "Science", "Social", "Specs"], "models": [{"name": "gemma-4-31b", "base": true, "scores": [0.8722413157288796, 0.8655740937278916, 0.9530969707186416, 0.7872245860841534, 0.7726274455496962, 0.8455109838078971, 0.8667483331601368, 0.9348145536721875, 0.9134305273032726, 0.7741242892354765, 0.830714367189012, 0.8837362279195454, 0.8369294692414027, 0.8461909293087044]}, {"name": "muse-glimmer-30b", "base": false, "scores": [0.8691851020906605, 0.865345454926435, 0.951206055049212, 0.7779094903748609, 0.7623294881024749, 0.8414429914878676, 0.8557236412345702, 0.9364858353245817, 0.9099064134656099, 0.7709380487330062, 0.8238486156414344, 0.8868800030036447, 0.8375250095455298, 0.8447030546436262]}, {"name": "gemma-4-26b-a4b", "base": true, "scores": [0.8664877227046723, 0.8597235634556443, 0.9502329299218549, 0.7804339008196786, 0.7641435805308099, 0.8396533095692769, 0.8604510818938261, 0.9312754480700581, 0.9090646434367893, 0.7662127006784806, 0.8234195554754182, 0.8773847767292635, 0.8295537183545261, 0.8346906561631987]}, {"name": "falcon-h1-34b-base", "base": true, "scores": [0.865183613544205, 0.8603499480797971, 0.9481304437900587, 0.772939042968975, 0.7649799172700144, 0.8365557362131497, 0.8419144764210968, 0.9374157234233221, 0.9055948372022596, 0.7637906491961165, 0.8180628403060185, 0.8826094664057075, 0.8327353213338752, 0.8368364679070079]}, {"name": "qwen3.5-35b-a3b-base", "base": true, "scores": [0.8640684505427394, 0.8619232871359028, 0.9490933651377829, 0.7664651999900509, 0.7578944620617987, 0.8354117127679771, 0.8441602828044844, 0.9370593605130975, 0.9050256611437066, 0.7617957995315203, 0.8127418109293274, 0.8828008305592214, 0.8334964595595503, 0.837555868004358]}, {"name": "qwen3.8-27b", "base": false, "scores": [0.8635095698866662, 0.8587312225964603, 0.9548493748956144, 0.7618220060252102, 0.7556799727426595, 0.8337610682011303, 0.8387081743072332, 0.9370915747073465, 0.9036189218229225, 0.7610584815166517, 0.8073560118760611, 0.8851644128921173, 0.832904170078631, 0.8545720539543236]}, {"name": "ministral-3-14b-base", "base": true, "scores": [0.8633680670654851, 0.8615224036699467, 0.946633164047181, 0.7712719704851002, 0.7584188473702923, 0.8359666054378491, 0.8422732421869173, 0.9348081695862287, 0.9055962119014387, 0.7586699450070611, 0.8137952782931702, 0.8812828136567152, 0.8300104330463031, 0.8337898638934429]}, {"name": "seed-oss-36b-base", "base": true, "scores": [0.8622800969812549, 0.8580984986593599, 0.9513313665808425, 0.7719889586578372, 0.7632111795849243, 0.8363328723863998, 0.8407595622460413, 0.9348897950201369, 0.8946338863295213, 0.7595351560590656, 0.8166294142991244, 0.8781177578246404, 0.8280074594129521, 0.8410330818035888]}, {"name": "nemotron-3.5-lightning-30b-a3b-base", "base": true, "scores": [0.8620559828529564, 0.8569770769601206, 0.9454490034537844, 0.7709291612176064, 0.75899071428877, 0.8352770375138203, 0.8428782112965527, 0.9324330795910003, 0.9017259478867214, 0.764778518617568, 0.8195871220164592, 0.8777045395590294, 0.828145885960042, 0.830414897888528]}, {"name": "kimi-linear-48b-a3b-base", "base": true, "scores": [0.861576614165406, 0.8568608844918681, 0.948149849527735, 0.7719614231563423, 0.7629213069901715, 0.8352546430293278, 0.8405511176650016, 0.9342830026611014, 0.8960434442826682, 0.7614366717348452, 0.8175575599876034, 0.8765772257689946, 0.8276055401835888, 0.8310768829046388]}, {"name": "granite-4.1-30b-base", "base": true, "scores": [0.8592442894077159, 0.8549034040427346, 0.9457288795533214, 0.7668010301858263, 0.7607501535365366, 0.831605936002058, 0.8353002548678643, 0.9318270334625706, 0.8978208645846799, 0.7566058316049435, 0.8093128416605682, 0.8756967347865591, 0.8254153518818567, 0.8352666649333071]}, {"name": "marin-32b-base", "base": true, "scores": [0.8586593373651856, 0.8576218733285522, 0.9382845292987823, 0.7785208564293831, 0.7657152035697294, 0.8359555617460931, 0.8471516547996021, 0.9286746462270198, 0.8792248041342935, 0.7647758811237225, 0.8220311608224016, 0.8749301874188207, 0.8263975674755492, 0.8284535422375733]}, {"name": "olmo-3-32b", "base": true, "scores": [0.8575935469444025, 0.8565787471622821, 0.9378160325826325, 0.7716447611363121, 0.7646265760142849, 0.8345837739749712, 0.8429277305503964, 0.9311199749132519, 0.8802228212281267, 0.7602008904649794, 0.8117226126922613, 0.8762085440389578, 0.8288598586976229, 0.8289858994850658]}, {"name": "apertus-8b", "base": true, "scores": [0.8482676053982111, 0.8387737500921177, 0.9370002366070289, 0.7607893566693706, 0.7497281118455039, 0.8221585677467086, 0.8255756363416925, 0.9125375689173431, 0.900459196322706, 0.7475910030598762, 0.8027770921904674, 0.8537379136555082, 0.81086939689917, 0.8157439898597456]}, {"name": "lfm2.5-24b-a2b-base", "base": true, "scores": [0.8465098327727056, 0.8414414250728393, 0.9244492639601904, 0.747821599489627, 0.73352291896548, 0.8199514187300685, 0.820280614330668, 0.9229717370902264, 0.8971890799281067, 0.7447380779829001, 0.8040871395046589, 0.8626595369192676, 0.8138609096539655, 0.8037832269960243]}, {"name": "gpt-oss-120b", "base": false, "scores": [0.8454564083808473, 0.8544575396471454, 0.9472507270165812, 0.7219608487093914, 0.6949238882460123, 0.8168902364902875, 0.8071924705737064, 0.933116229084241, 0.8862282226000789, 0.7336080421997315, 0.7996793326820739, 0.8763992625899962, 0.815834135394639, 0.8268698334843029]}, {"name": "ling-3.0-tiny-base", "base": true, "scores": [0.8438379472018468, 0.8415240059600142, 0.9397137608523517, 0.7385608556072604, 0.7328462759377279, 0.8131929375096144, 0.8080307191450677, 0.9231990046216574, 0.8870046405235357, 0.7386662356711279, 0.8004809965994433, 0.8604246323599339, 0.80744292140787, 0.8110774449595783]}, {"name": "glm-4.7-flash", "base": false, "scores": [0.8406694340217341, 0.8284872262663046, 0.9391615791337469, 0.7415594413312665, 0.7375999728142328, 0.8052515077768854, 0.807994729911042, 0.9172338704105791, 0.8920687430918932, 0.7307961834934027, 0.7906249121946781, 0.8532706150987235, 0.7969397828370013, 0.8181455031693383]}]};
-const fmt = (v) => v.toFixed(3);
-const cols = DATA.columns.map((label, i) => ({label, get: (m) => m.scores[i]}));
-const NAME = -1;
-const range = cols.map((c) => {
-  const v = DATA.models.map(c.get);
-  return [Math.min(...v), Math.max(...v)];
-});
-let sortBy = 0;
-let desc = true;
-
+const DATA = {"month": "2026-11", "views": [{"key": "all", "label": "All", "documents": 557, "rows": [{"rank": "1", "model": "gemma-4-31b", "chat": false, "score": 0.8722, "usd": 2.38}, {"rank": "2", "model": "muse-glimmer-30b", "chat": true, "score": 0.8692, "usd": 2.16}, {"rank": "3", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.8665, "usd": 0.86}, {"rank": "4", "model": "falcon-h1-34b-base", "chat": false, "score": 0.8652, "usd": 3.34}, {"rank": "5", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.8641, "usd": 1.19}, {"rank": "6\u20137", "model": "qwen3.8-27b", "chat": true, "score": 0.8635, "usd": 2.03}, {"rank": "6\u20137", "model": "ministral-3-14b-base", "chat": false, "score": 0.8634, "usd": 1.09}, {"rank": "8\u20139", "model": "seed-oss-36b-base", "chat": false, "score": 0.8623, "usd": 3.1}, {"rank": "8\u20139", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.8621, "usd": 1.01}, {"rank": "10", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.8616, "usd": 1.02}, {"rank": "11", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8592, "usd": 2.07}, {"rank": "12", "model": "marin-32b-base", "chat": false, "score": 0.8587, "usd": 2.27}, {"rank": "13", "model": "olmo-3-32b", "chat": false, "score": 0.8576, "usd": 2.35}, {"rank": "14", "model": "apertus-8b", "chat": false, "score": 0.8483, "usd": 1.02}, {"rank": "15\u201316", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.8465, "usd": 0.75}, {"rank": "15\u201316", "model": "gpt-oss-120b", "chat": true, "score": 0.8455, "usd": 1.21}, {"rank": "17", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.8438, "usd": 1.06}, {"rank": "18", "model": "glm-4.7-flash", "chat": true, "score": 0.8407, "usd": 1.13}]}, {"key": "biomed", "label": "Biomed", "documents": 49, "rows": [{"rank": "1\u20132", "model": "gemma-4-31b", "chat": false, "score": 0.8656, "usd": 2.26}, {"rank": "1\u20132", "model": "muse-glimmer-30b", "chat": true, "score": 0.8653, "usd": 1.88}, {"rank": "3\u20134", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.8619, "usd": 1.17}, {"rank": "3\u20134", "model": "ministral-3-14b-base", "chat": false, "score": 0.8615, "usd": 0.97}, {"rank": "5\u20136", "model": "falcon-h1-34b-base", "chat": false, "score": 0.8603, "usd": 2.92}, {"rank": "6\u20137", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.8597, "usd": 1.06}, {"rank": "5\u201312", "model": "qwen3.8-27b", "chat": true, "score": 0.8587, "usd": 1.79}, {"rank": "7\u20139", "model": "seed-oss-36b-base", "chat": false, "score": 0.8581, "usd": 2.62}, {"rank": "8\u20139", "model": "marin-32b-base", "chat": false, "score": 0.8576, "usd": 1.93}, {"rank": "9\u201311", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.857, "usd": 0.99}, {"rank": "9\u201312", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.8569, "usd": 1.0}, {"rank": "10\u201312", "model": "olmo-3-32b", "chat": false, "score": 0.8566, "usd": 2.0}, {"rank": "13\u201314", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8549, "usd": 1.7}, {"rank": "13\u201314", "model": "gpt-oss-120b", "chat": true, "score": 0.8545, "usd": 1.91}, {"rank": "15\u201316", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.8415, "usd": 1.22}, {"rank": "15\u201316", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.8414, "usd": 0.81}, {"rank": "17", "model": "apertus-8b", "chat": false, "score": 0.8388, "usd": 0.91}, {"rank": "18", "model": "glm-4.7-flash", "chat": true, "score": 0.8285, "usd": 1.15}]}, {"key": "code", "label": "Code", "documents": 41, "rows": [{"rank": "1", "model": "qwen3.8-27b", "chat": true, "score": 0.9548, "usd": 0.5}, {"rank": "2", "model": "gemma-4-31b", "chat": false, "score": 0.9531, "usd": 0.61}, {"rank": "3\u20134", "model": "seed-oss-36b-base", "chat": false, "score": 0.9513, "usd": 0.68}, {"rank": "3\u20134", "model": "muse-glimmer-30b", "chat": true, "score": 0.9512, "usd": 0.46}, {"rank": "5", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.9502, "usd": 0.38}, {"rank": "6\u20137", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.9491, "usd": 0.4}, {"rank": "7\u20139", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.9481, "usd": 0.42}, {"rank": "7\u20139", "model": "falcon-h1-34b-base", "chat": false, "score": 0.9481, "usd": 0.92}, {"rank": "7\u201312", "model": "gpt-oss-120b", "chat": true, "score": 0.9473, "usd": 0.81}, {"rank": "9\u201310", "model": "ministral-3-14b-base", "chat": false, "score": 0.9466, "usd": 0.27}, {"rank": "10\u201312", "model": "granite-4.1-30b-base", "chat": false, "score": 0.9457, "usd": 0.43}, {"rank": "10\u201312", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.9454, "usd": 0.41}, {"rank": "13\u201314", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.9397, "usd": 0.48}, {"rank": "13\u201317", "model": "glm-4.7-flash", "chat": true, "score": 0.9392, "usd": 0.4}, {"rank": "14\u201316", "model": "marin-32b-base", "chat": false, "score": 0.9383, "usd": 0.53}, {"rank": "14\u201317", "model": "olmo-3-32b", "chat": false, "score": 0.9378, "usd": 0.48}, {"rank": "16\u201317", "model": "apertus-8b", "chat": false, "score": 0.937, "usd": 0.29}, {"rank": "18", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.9244, "usd": 0.33}]}, {"key": "dialogue", "label": "Dialogue", "documents": 49, "rows": [{"rank": "1", "model": "gemma-4-31b", "chat": false, "score": 0.7872, "usd": 2.46}, {"rank": "2", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.7804, "usd": 0.89}, {"rank": "3\u20134", "model": "marin-32b-base", "chat": false, "score": 0.7785, "usd": 2.36}, {"rank": "3\u20134", "model": "muse-glimmer-30b", "chat": true, "score": 0.7779, "usd": 2.38}, {"rank": "5\u20137", "model": "falcon-h1-34b-base", "chat": false, "score": 0.7729, "usd": 3.38}, {"rank": "5\u20138", "model": "seed-oss-36b-base", "chat": false, "score": 0.772, "usd": 3.22}, {"rank": "5\u20138", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.772, "usd": 1.07}, {"rank": "6\u201310", "model": "olmo-3-32b", "chat": false, "score": 0.7716, "usd": 2.44}, {"rank": "8\u201310", "model": "ministral-3-14b-base", "chat": false, "score": 0.7713, "usd": 1.15}, {"rank": "8\u201310", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.7709, "usd": 1.04}, {"rank": "11\u201312", "model": "granite-4.1-30b-base", "chat": false, "score": 0.7668, "usd": 2.09}, {"rank": "11\u201312", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.7665, "usd": 1.21}, {"rank": "13", "model": "qwen3.8-27b", "chat": true, "score": 0.7618, "usd": 2.06}, {"rank": "14", "model": "apertus-8b", "chat": false, "score": 0.7608, "usd": 1.13}, {"rank": "15", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.7478, "usd": 0.89}, {"rank": "16\u201317", "model": "glm-4.7-flash", "chat": true, "score": 0.7416, "usd": 1.35}, {"rank": "16\u201317", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.7386, "usd": 1.16}, {"rank": "18", "model": "gpt-oss-120b", "chat": true, "score": 0.722, "usd": 1.32}]}, {"key": "fiction", "label": "Fiction", "documents": 49, "rows": [{"rank": "1", "model": "gemma-4-31b", "chat": false, "score": 0.7726, "usd": 1.18}, {"rank": "2", "model": "marin-32b-base", "chat": false, "score": 0.7657, "usd": 1.14}, {"rank": "3\u20134", "model": "falcon-h1-34b-base", "chat": false, "score": 0.765, "usd": 1.67}, {"rank": "3\u20135", "model": "olmo-3-32b", "chat": false, "score": 0.7646, "usd": 1.12}, {"rank": "4\u20135", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.7641, "usd": 0.49}, {"rank": "6\u20137", "model": "seed-oss-36b-base", "chat": false, "score": 0.7632, "usd": 1.48}, {"rank": "6\u20138", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.7629, "usd": 0.64}, {"rank": "7\u20138", "model": "muse-glimmer-30b", "chat": true, "score": 0.7623, "usd": 1.1}, {"rank": "9", "model": "granite-4.1-30b-base", "chat": false, "score": 0.7608, "usd": 0.97}, {"rank": "10\u201311", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.759, "usd": 0.65}, {"rank": "10\u201312", "model": "ministral-3-14b-base", "chat": false, "score": 0.7584, "usd": 0.58}, {"rank": "11\u201312", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.7579, "usd": 0.68}, {"rank": "13", "model": "qwen3.8-27b", "chat": true, "score": 0.7557, "usd": 1.03}, {"rank": "14", "model": "apertus-8b", "chat": false, "score": 0.7497, "usd": 0.55}, {"rank": "15", "model": "glm-4.7-flash", "chat": true, "score": 0.7376, "usd": 0.65}, {"rank": "16\u201317", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.7335, "usd": 0.48}, {"rank": "16\u201317", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.7328, "usd": 0.67}, {"rank": "18", "model": "gpt-oss-120b", "chat": true, "score": 0.6949, "usd": 0.8}]}, {"key": "finance", "label": "Finance", "documents": 49, "rows": [{"rank": "1", "model": "gemma-4-31b", "chat": false, "score": 0.8455, "usd": 2.86}, {"rank": "2", "model": "muse-glimmer-30b", "chat": true, "score": 0.8414, "usd": 2.33}, {"rank": "3", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.8397, "usd": 0.97}, {"rank": "4\u20136", "model": "falcon-h1-34b-base", "chat": false, "score": 0.8366, "usd": 4.18}, {"rank": "4\u20137", "model": "seed-oss-36b-base", "chat": false, "score": 0.8363, "usd": 3.72}, {"rank": "4\u20138", "model": "ministral-3-14b-base", "chat": false, "score": 0.836, "usd": 1.29}, {"rank": "4\u201310", "model": "marin-32b-base", "chat": false, "score": 0.836, "usd": 2.32}, {"rank": "6\u201311", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.8354, "usd": 1.32}, {"rank": "7\u201311", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.8353, "usd": 1.12}, {"rank": "8\u201311", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.8353, "usd": 1.06}, {"rank": "9\u201312", "model": "olmo-3-32b", "chat": false, "score": 0.8346, "usd": 2.4}, {"rank": "10\u201312", "model": "qwen3.8-27b", "chat": true, "score": 0.8338, "usd": 2.37}, {"rank": "13", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8316, "usd": 2.05}, {"rank": "14", "model": "apertus-8b", "chat": false, "score": 0.8222, "usd": 1.24}, {"rank": "15", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.82, "usd": 0.76}, {"rank": "16", "model": "gpt-oss-120b", "chat": true, "score": 0.8169, "usd": 1.09}, {"rank": "17", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.8132, "usd": 1.13}, {"rank": "18", "model": "glm-4.7-flash", "chat": true, "score": 0.8053, "usd": 1.25}]}, {"key": "law", "label": "Law", "documents": 48, "rows": [{"rank": "1", "model": "gemma-4-31b", "chat": false, "score": 0.8667, "usd": 2.57}, {"rank": "2", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.8605, "usd": 0.88}, {"rank": "3", "model": "muse-glimmer-30b", "chat": true, "score": 0.8557, "usd": 2.4}, {"rank": "4", "model": "marin-32b-base", "chat": false, "score": 0.8472, "usd": 2.37}, {"rank": "5\u20136", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.8442, "usd": 1.27}, {"rank": "6\u20139", "model": "olmo-3-32b", "chat": false, "score": 0.8429, "usd": 2.45}, {"rank": "5\u20138", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.8429, "usd": 1.13}, {"rank": "6\u20139", "model": "ministral-3-14b-base", "chat": false, "score": 0.8423, "usd": 1.2}, {"rank": "7\u201310", "model": "falcon-h1-34b-base", "chat": false, "score": 0.8419, "usd": 3.72}, {"rank": "10\u201311", "model": "seed-oss-36b-base", "chat": false, "score": 0.8408, "usd": 3.35}, {"rank": "9\u201311", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.8406, "usd": 1.11}, {"rank": "12", "model": "qwen3.8-27b", "chat": true, "score": 0.8387, "usd": 2.16}, {"rank": "13", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8353, "usd": 2.11}, {"rank": "14", "model": "apertus-8b", "chat": false, "score": 0.8256, "usd": 1.15}, {"rank": "15", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.8203, "usd": 0.83}, {"rank": "16\u201318", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.808, "usd": 1.19}, {"rank": "16\u201318", "model": "glm-4.7-flash", "chat": true, "score": 0.808, "usd": 1.2}, {"rank": "16\u201318", "model": "gpt-oss-120b", "chat": true, "score": 0.8072, "usd": 1.15}]}, {"key": "math", "label": "Math", "documents": 45, "rows": [{"rank": "1\u20133", "model": "falcon-h1-34b-base", "chat": false, "score": 0.9374, "usd": 9.92}, {"rank": "1\u20134", "model": "qwen3.8-27b", "chat": true, "score": 0.9371, "usd": 6.28}, {"rank": "2\u20133", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.9371, "usd": 3.21}, {"rank": "3\u20134", "model": "muse-glimmer-30b", "chat": true, "score": 0.9365, "usd": 6.51}, {"rank": "5\u20137", "model": "seed-oss-36b-base", "chat": false, "score": 0.9349, "usd": 9.33}, {"rank": "5\u20137", "model": "gemma-4-31b", "chat": false, "score": 0.9348, "usd": 7.04}, {"rank": "5\u20137", "model": "ministral-3-14b-base", "chat": false, "score": 0.9348, "usd": 3.03}, {"rank": "8", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.9343, "usd": 2.63}, {"rank": "9", "model": "gpt-oss-120b", "chat": true, "score": 0.9331, "usd": 2.98}, {"rank": "10", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.9324, "usd": 2.33}, {"rank": "11", "model": "granite-4.1-30b-base", "chat": false, "score": 0.9318, "usd": 6.66}, {"rank": "12\u201313", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.9313, "usd": 2.13}, {"rank": "12\u201313", "model": "olmo-3-32b", "chat": false, "score": 0.9311, "usd": 7.73}, {"rank": "14", "model": "marin-32b-base", "chat": false, "score": 0.9287, "usd": 7.31}, {"rank": "15\u201316", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.9232, "usd": 2.51}, {"rank": "15\u201316", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.923, "usd": 1.84}, {"rank": "17", "model": "glm-4.7-flash", "chat": true, "score": 0.9172, "usd": 3.28}, {"rank": "18", "model": "apertus-8b", "chat": false, "score": 0.9125, "usd": 2.86}]}, {"key": "multilingual", "label": "Multilingual", "documents": 49, "rows": [{"rank": "1", "model": "gemma-4-31b", "chat": false, "score": 0.9134, "usd": 0.52}, {"rank": "2\u20133", "model": "muse-glimmer-30b", "chat": true, "score": 0.9099, "usd": 0.47}, {"rank": "2\u20133", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.9091, "usd": 0.29}, {"rank": "4\u20136", "model": "ministral-3-14b-base", "chat": false, "score": 0.9056, "usd": 0.3}, {"rank": "4\u20137", "model": "falcon-h1-34b-base", "chat": false, "score": 0.9056, "usd": 0.81}, {"rank": "4\u20136", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.905, "usd": 0.4}, {"rank": "6\u20137", "model": "qwen3.8-27b", "chat": true, "score": 0.9036, "usd": 0.49}, {"rank": "8", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.9017, "usd": 0.41}, {"rank": "9", "model": "apertus-8b", "chat": false, "score": 0.9005, "usd": 0.29}, {"rank": "10\u201312", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8978, "usd": 0.59}, {"rank": "10\u201313", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.8972, "usd": 0.28}, {"rank": "10\u201312", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.896, "usd": 0.42}, {"rank": "11\u201314", "model": "seed-oss-36b-base", "chat": false, "score": 0.8946, "usd": 0.71}, {"rank": "13\u201314", "model": "glm-4.7-flash", "chat": true, "score": 0.8921, "usd": 0.37}, {"rank": "15\u201316", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.887, "usd": 0.4}, {"rank": "15\u201316", "model": "gpt-oss-120b", "chat": true, "score": 0.8862, "usd": 0.49}, {"rank": "17\u201318", "model": "olmo-3-32b", "chat": false, "score": 0.8802, "usd": 0.68}, {"rank": "17\u201318", "model": "marin-32b-base", "chat": false, "score": 0.8792, "usd": 0.6}]}, {"key": "news", "label": "News", "documents": 21, "rows": [{"rank": "1", "model": "gemma-4-31b", "chat": false, "score": 0.7741, "usd": 0.35}, {"rank": "2", "model": "muse-glimmer-30b", "chat": true, "score": 0.7709, "usd": 0.3}, {"rank": "3\u20134", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.7662, "usd": 0.23}, {"rank": "3\u20136", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.7648, "usd": 0.32}, {"rank": "4\u20137", "model": "marin-32b-base", "chat": false, "score": 0.7648, "usd": 0.4}, {"rank": "4\u20138", "model": "falcon-h1-34b-base", "chat": false, "score": 0.7638, "usd": 0.55}, {"rank": "5\u201310", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.7618, "usd": 0.3}, {"rank": "7\u201310", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.7614, "usd": 0.32}, {"rank": "4\u201313", "model": "qwen3.8-27b", "chat": true, "score": 0.7611, "usd": 0.34}, {"rank": "8\u201311", "model": "olmo-3-32b", "chat": false, "score": 0.7602, "usd": 0.31}, {"rank": "8\u201312", "model": "seed-oss-36b-base", "chat": false, "score": 0.7595, "usd": 0.4}, {"rank": "9\u201312", "model": "ministral-3-14b-base", "chat": false, "score": 0.7587, "usd": 0.2}, {"rank": "12\u201313", "model": "granite-4.1-30b-base", "chat": false, "score": 0.7566, "usd": 0.31}, {"rank": "14\u201315", "model": "apertus-8b", "chat": false, "score": 0.7476, "usd": 0.18}, {"rank": "14\u201315", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.7447, "usd": 0.25}, {"rank": "16", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.7387, "usd": 0.29}, {"rank": "17\u201318", "model": "gpt-oss-120b", "chat": true, "score": 0.7336, "usd": 0.33}, {"rank": "17\u201318", "model": "glm-4.7-flash", "chat": true, "score": 0.7308, "usd": 0.31}]}, {"key": "reference", "label": "Reference", "documents": 50, "rows": [{"rank": "1", "model": "gemma-4-31b", "chat": false, "score": 0.8307, "usd": 0.43}, {"rank": "2\u20134", "model": "muse-glimmer-30b", "chat": true, "score": 0.8238, "usd": 0.38}, {"rank": "2\u20134", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.8234, "usd": 0.27}, {"rank": "3\u20134", "model": "marin-32b-base", "chat": false, "score": 0.822, "usd": 0.45}, {"rank": "5\u20136", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.8196, "usd": 0.36}, {"rank": "5\u20138", "model": "falcon-h1-34b-base", "chat": false, "score": 0.8181, "usd": 0.66}, {"rank": "6\u20138", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.8176, "usd": 0.35}, {"rank": "7\u20138", "model": "seed-oss-36b-base", "chat": false, "score": 0.8166, "usd": 0.49}, {"rank": "9\u201310", "model": "ministral-3-14b-base", "chat": false, "score": 0.8138, "usd": 0.21}, {"rank": "9\u201311", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.8127, "usd": 0.34}, {"rank": "10\u201311", "model": "olmo-3-32b", "chat": false, "score": 0.8117, "usd": 0.4}, {"rank": "12\u201313", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8093, "usd": 0.36}, {"rank": "12\u201313", "model": "qwen3.8-27b", "chat": true, "score": 0.8074, "usd": 0.41}, {"rank": "14\u201315", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.8041, "usd": 0.24}, {"rank": "14\u201316", "model": "apertus-8b", "chat": false, "score": 0.8028, "usd": 0.21}, {"rank": "15\u201317", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.8005, "usd": 0.37}, {"rank": "16\u201317", "model": "gpt-oss-120b", "chat": true, "score": 0.7997, "usd": 0.35}, {"rank": "18", "model": "glm-4.7-flash", "chat": true, "score": 0.7906, "usd": 0.32}]}, {"key": "science", "label": "Science", "documents": 50, "rows": [{"rank": "1", "model": "muse-glimmer-30b", "chat": true, "score": 0.8869, "usd": 4.15}, {"rank": "2\u20134", "model": "qwen3.8-27b", "chat": true, "score": 0.8852, "usd": 3.91}, {"rank": "2\u20134", "model": "gemma-4-31b", "chat": false, "score": 0.8837, "usd": 4.56}, {"rank": "3\u20135", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.8828, "usd": 2.15}, {"rank": "3\u20135", "model": "falcon-h1-34b-base", "chat": false, "score": 0.8826, "usd": 6.52}, {"rank": "6", "model": "ministral-3-14b-base", "chat": false, "score": 0.8813, "usd": 2.06}, {"rank": "7\u20139", "model": "seed-oss-36b-base", "chat": false, "score": 0.8781, "usd": 6.05}, {"rank": "7\u20139", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.8777, "usd": 1.74}, {"rank": "7\u201310", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.8774, "usd": 1.53}, {"rank": "10\u201311", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.8766, "usd": 1.74}, {"rank": "9\u201313", "model": "gpt-oss-120b", "chat": true, "score": 0.8764, "usd": 1.93}, {"rank": "10\u201312", "model": "olmo-3-32b", "chat": false, "score": 0.8762, "usd": 4.62}, {"rank": "12\u201313", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8757, "usd": 4.02}, {"rank": "14", "model": "marin-32b-base", "chat": false, "score": 0.8749, "usd": 4.39}, {"rank": "15", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.8627, "usd": 1.24}, {"rank": "16", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.8604, "usd": 1.8}, {"rank": "17\u201318", "model": "apertus-8b", "chat": false, "score": 0.8537, "usd": 1.87}, {"rank": "17\u201318", "model": "glm-4.7-flash", "chat": true, "score": 0.8533, "usd": 1.87}]}, {"key": "social", "label": "Social", "documents": 41, "rows": [{"rank": "1\u20132", "model": "muse-glimmer-30b", "chat": true, "score": 0.8375, "usd": 3.23}, {"rank": "1\u20132", "model": "gemma-4-31b", "chat": false, "score": 0.8369, "usd": 3.44}, {"rank": "3\u20134", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.8335, "usd": 1.66}, {"rank": "3\u20135", "model": "qwen3.8-27b", "chat": true, "score": 0.8329, "usd": 2.89}, {"rank": "3\u20135", "model": "falcon-h1-34b-base", "chat": false, "score": 0.8327, "usd": 4.84}, {"rank": "6\u20137", "model": "ministral-3-14b-base", "chat": false, "score": 0.83, "usd": 1.61}, {"rank": "6\u20138", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.8296, "usd": 1.24}, {"rank": "7\u20139", "model": "olmo-3-32b", "chat": false, "score": 0.8289, "usd": 3.35}, {"rank": "8\u201311", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.8281, "usd": 1.4}, {"rank": "8\u201311", "model": "seed-oss-36b-base", "chat": false, "score": 0.828, "usd": 4.52}, {"rank": "10\u201311", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.8276, "usd": 1.41}, {"rank": "12\u201313", "model": "marin-32b-base", "chat": false, "score": 0.8264, "usd": 3.24}, {"rank": "12\u201313", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8254, "usd": 2.89}, {"rank": "14\u201316", "model": "gpt-oss-120b", "chat": true, "score": 0.8158, "usd": 1.44}, {"rank": "14\u201315", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.8139, "usd": 1.08}, {"rank": "15\u201316", "model": "apertus-8b", "chat": false, "score": 0.8109, "usd": 1.42}, {"rank": "17", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.8074, "usd": 1.4}, {"rank": "18", "model": "glm-4.7-flash", "chat": true, "score": 0.7969, "usd": 1.35}]}, {"key": "specs", "label": "Specs", "documents": 16, "rows": [{"rank": "1", "model": "qwen3.8-27b", "chat": true, "score": 0.8546, "usd": 0.63}, {"rank": "2\u20133", "model": "gemma-4-31b", "chat": false, "score": 0.8462, "usd": 0.74}, {"rank": "2\u20133", "model": "muse-glimmer-30b", "chat": true, "score": 0.8447, "usd": 0.63}, {"rank": "4", "model": "seed-oss-36b-base", "chat": false, "score": 0.841, "usd": 0.93}, {"rank": "5\u20136", "model": "qwen3.5-35b-a3b-base", "chat": false, "score": 0.8376, "usd": 0.46}, {"rank": "5\u20136", "model": "falcon-h1-34b-base", "chat": false, "score": 0.8368, "usd": 1.08}, {"rank": "7\u20138", "model": "granite-4.1-30b-base", "chat": false, "score": 0.8353, "usd": 0.56}, {"rank": "7\u20139", "model": "gemma-4-26b-a4b", "chat": false, "score": 0.8347, "usd": 0.38}, {"rank": "8\u20139", "model": "ministral-3-14b-base", "chat": false, "score": 0.8338, "usd": 0.34}, {"rank": "10\u201311", "model": "kimi-linear-48b-a3b-base", "chat": false, "score": 0.8311, "usd": 0.46}, {"rank": "10\u201312", "model": "nemotron-3.5-lightning-30b-a3b-base", "chat": false, "score": 0.8304, "usd": 0.49}, {"rank": "10\u201314", "model": "olmo-3-32b", "chat": false, "score": 0.829, "usd": 0.67}, {"rank": "12\u201314", "model": "marin-32b-base", "chat": false, "score": 0.8285, "usd": 0.68}, {"rank": "12\u201314", "model": "gpt-oss-120b", "chat": true, "score": 0.8269, "usd": 0.43}, {"rank": "15\u201316", "model": "glm-4.7-flash", "chat": true, "score": 0.8181, "usd": 0.36}, {"rank": "15\u201316", "model": "apertus-8b", "chat": false, "score": 0.8157, "usd": 0.34}, {"rank": "17", "model": "ling-3.0-tiny-base", "chat": false, "score": 0.8111, "usd": 0.49}, {"rank": "18", "model": "lfm2.5-24b-a2b-base", "chat": false, "score": 0.8038, "usd": 0.36}]}]};
 const month = (() => {
   const [y, m] = DATA.month.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {month: "long", year: "numeric", timeZone: "UTC"});
 })();
-const domains = cols.slice(1);
-const leaders = {};
-domains.forEach((c) => {
-  const best = DATA.models.reduce((a, b) => (c.get(b) > c.get(a) ? b : a));
-  (leaders[best.name] ??= []).push(c.label);
-});
-const [top, led] = Object.entries(leaders).sort((a, b) => b[1].length - a[1].length)[0];
-document.getElementById("headline").textContent =
-  led.length === domains.length ? `${top} leads every domain` : `${top} leads ${led.length} of ${domains.length} domains`;
-document.getElementById("key").textContent =
-  `Each model's score in each domain, on ${DATA.documents} documents first published in ${month}: ` +
-  "0 = English token frequencies, 1 = perfect. Each column is shaded from its lowest score to its highest; its best is bold.";
-
-const select = document.getElementById("sort");
-for (const [i, c] of cols.entries()) select.add(new Option(c.label, String(i)));
-select.add(new Option("Model name", String(NAME)));
-
-// 6% to 70% blue: dark text stays legible on the darkest cell in both themes
-const shade = (v, [lo, hi]) => `color-mix(in oklab, var(--hot) ${Math.round(6 + 64 * (hi > lo ? (v - lo) / (hi - lo) : 1))}%, var(--bg))`;
-
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
   if (text !== undefined) node.textContent = text;
   return node;
 };
-
-const header = () => {
-  const row = el("tr");
-  const th = (i, cls, label) => {
-    const cell = el("th", cls);
-    const button = el("button", "", label);
-    button.type = "button";
-    button.addEventListener("click", () => sort(i, sortBy === i ? !desc : i !== NAME));
-    cell.append(button);
-    if (sortBy === i) {
-      cell.classList.add("on");
-      if (!desc) cell.classList.add("asc");
-      cell.setAttribute("aria-sort", desc ? "descending" : "ascending");
-    }
-    return cell;
-  };
-  row.append(th(NAME, "model", "Model"));
-  cols.forEach((c, i) => row.append(th(i, "", c.label)));
-  return row;
-};
-
-const render = () => {
-  const key = sortBy === NAME ? (m) => m.name : cols[sortBy].get;
-  const models = [...DATA.models].sort((a, b) => {
-    const order = sortBy === NAME ? key(a).localeCompare(key(b)) : key(a) - key(b);
-    return desc ? -order : order;
-  });
-  const table = document.getElementById("matrix");
-  table.tHead.replaceChildren(header());
-  table.tBodies[0].replaceChildren(...models.map((m, r) => {
-    const row = el("tr");
-    const name = el("td", "model");
-    name.append(el("span", "rank", String(r + 1)), document.createTextNode(m.name));
-    if (!m.base) name.append(el("span", "tag", "chat"));
-    row.append(name);
-    cols.forEach((c, i) => {
-      const v = c.get(m);
-      const cell = el("td", v === range[i][1] ? "v best" : "v", fmt(v));
-      cell.style.background = shade(v, range[i]);
-      row.append(cell);
-    });
-    return row;
+const buttons = new Map();
+const nav = document.getElementById("views");
+for (const view of DATA.views) {
+  const button = el("button", "", view.label);
+  button.type = "button";
+  button.addEventListener("click", () => { location.hash = view.key; });
+  nav.append(button);
+  buttons.set(view.key, button);
+}
+const show = () => {
+  const view = DATA.views.find((v) => v.key === location.hash.slice(1)) ?? DATA.views[0];
+  const all = view.key === "all";
+  for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === view.key));
+  document.getElementById("headline").textContent = all ? "Scores by domain" : `Scores in ${view.label.toLowerCase()}`;
+  document.getElementById("key").textContent =
+    `${view.documents} ${all ? "" : view.label.toLowerCase() + " "}documents first published in ${month}, ranked by score, with each model's GPU cost.`;
+  document.getElementById("ranking").replaceChildren(...view.rows.map((row) => {
+    const tr = el("tr");
+    const model = el("td", "model", row.model);
+    if (row.chat) model.append(el("span", "tag", "chat"));
+    tr.append(el("td", "", row.rank), model, el("td", "", row.score.toFixed(3)), el("td", "", "$" + row.usd.toFixed(2)));
+    return tr;
   }));
-  const spread = el("tr");
-  spread.append(el("td", "model", "Spread"));
-  range.forEach(([lo, hi]) => spread.append(el("td", "", fmt(hi - lo))));
-  table.tFoot.replaceChildren(spread);
-  select.value = String(sortBy);
+  const chart = document.getElementById("chart");
+  chart.src = "charts/" + view.key + ".svg";
+  chart.alt = "Score against cost per 1,000 documents, " + (all ? "all domains" : view.label.toLowerCase()) + ", with the Pareto frontier";
 };
-
-const sort = (i, descending) => {
-  sortBy = i;
-  desc = descending;
-  render();
-};
-select.addEventListener("change", () => sort(Number(select.value), Number(select.value) !== NAME));
-render();
+addEventListener("hashchange", show);
+show();
 }
 </script>
 </body>

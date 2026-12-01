@@ -29,7 +29,7 @@ The easiest way to get out-of-sample tokens is to collect them [in the future](h
 |     18 | glm-4.7-flash (chat)                |   0.841 |                      $1.13 |
 <!-- results:end -->
 
-![Score against cost per 1,000 documents, with the Pareto frontier](outputs/results/cost_vs_score.svg)
+![Score against cost per 1,000 documents, with the Pareto frontier](docs/charts/all.svg)
 
 [Scores by domain](https://zachmayer.github.io/everything-is-tokens/)
 

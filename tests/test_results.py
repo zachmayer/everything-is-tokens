@@ -48,9 +48,10 @@ def test_pairs_and_models_average_over_documents_and_rank_best_first(
     assert math.isclose(table.loc["weak", "cross_entropy"], (8 / 8 + 4 / 8) / 2)
     assert math.isclose(table.loc["strong", "scoring_seconds"], 0.4)
     assert math.isclose(table.loc["strong", "load_seconds"], 100.0)
-    domains = results.domain_table(pairs)
-    assert list(domains.columns) == ["Overall", "Code", "Math"]
-    assert math.isclose(domains.loc["weak", "Code"], 1 - 1.0 / pairs.loc[0, "baseline"])
+    views = results.views(pairs, [weak, strong])
+    assert list(views) == ["all", "code", "math"]
+    assert math.isclose(views["code"].loc["weak", "score"], 1 - 1.0 / pairs.loc[0, "baseline"])
+    assert list(views["all"].index) == list(table.index)
 
 
 def test_pairs_names_every_unscored_pair(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

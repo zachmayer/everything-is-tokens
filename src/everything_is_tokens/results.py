@@ -14,8 +14,9 @@ from everything_is_tokens.score import cache, gpu_usd_per_hour
 
 RESULTS = Path("outputs/results")
 README = Path("README.md")
-PAGE_TEMPLATE = Path(__file__).with_name("domains.html")
+PAGE_TEMPLATE = Path(__file__).with_name("page.html")
 PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
+CHARTS = Path("docs/charts")  # the cost chart for all documents (the README's) and for each domain
 EXAMPLE_MODEL = "apertus-8b"  # make one's default; its score of the first document goes in git as an example
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 PAIR_COLUMNS = ["doc_id", "model", "cross_entropy", "seconds"]
@@ -23,16 +24,14 @@ DOCUMENT_COLUMNS = ["doc_id", "domain", "bytes", "baseline"]
 
 
 def report() -> None:
-    """Write documents.csv, pairs.csv, models.csv, the cost chart and example_score.json (one pair's raw
-    scores, as outputs/scores/ keeps them) to outputs/results/, the ranking into README.md, and the domain
-    page to docs/index.html."""
+    """Write documents.csv, pairs.csv, models.csv and example_score.json (one pair's raw scores, as
+    outputs/scores/ keeps them) to outputs/results/, the ranking into README.md, and the domain page
+    (docs/index.html) with a cost chart for all the documents and for each domain (docs/charts/)."""
     models, documents = inputs.load()
     month = documents[0].published[:7]  # inputs.load checked that every document shares it
     scored = pairs(models, documents)
-    ranked = model_table(scored, models)
-    ranked["rank_low"], ranked["rank_high"] = rank_ranges(scored, list(ranked.index))
     labels = {model.name: model.name if model.base else f"{model.name} (chat)" for model in models}
-    domains = domain_table(scored).loc[ranked.index]
+    tables = views(scored, models)
 
     RESULTS.mkdir(exist_ok=True)
     scored.drop_duplicates("doc_id")[DOCUMENT_COLUMNS].to_csv(RESULTS / "documents.csv", index=False)
@@ -40,13 +39,14 @@ def report() -> None:
     (example,) = [model for model in models if model.name == EXAMPLE_MODEL]
     record = cache.cached(documents[0], example)
     (RESULTS / "example_score.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-    ranked.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
-    cost_chart(ranked.rename(index=labels), RESULTS / "cost_vs_score.svg")
+    tables["all"].reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
     README.write_text(
-        replace_table(README.read_text(encoding="utf-8"), ranking(ranked, labels)), encoding="utf-8"
+        replace_table(README.read_text(encoding="utf-8"), ranking(tables["all"], labels)), encoding="utf-8"
     )
-    PAGE.parent.mkdir(exist_ok=True)
-    PAGE.write_text(domain_page(domains, models, len(documents), month), encoding="utf-8")
+    CHARTS.mkdir(parents=True, exist_ok=True)
+    for key, table in tables.items():
+        cost_chart(table.rename(index=labels), CHARTS / f"{key}.svg")
+    PAGE.write_text(domain_page(tables, models, month), encoding="utf-8")
 
 
 def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
@@ -112,12 +112,21 @@ def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
     return table.sort_values("score", ascending=False)
 
 
-def domain_table(pairs: pd.DataFrame) -> pd.DataFrame:
-    """Each model's score overall and in each domain, one row per model."""
-    table = pooled(pairs, ["model", "domain"]).unstack("domain")
-    table.columns = [str(domain).capitalize() for domain in table.columns]
-    table.insert(0, "Overall", pooled(pairs, "model"))
-    return table
+def views(pairs: pd.DataFrame, models: list[Model]) -> dict[str, pd.DataFrame]:
+    """The model table, with each model's rank range, for all the documents ("all") and for each domain's
+    documents alone."""
+    subsets = {"all": pairs} | {str(domain): group for domain, group in pairs.groupby("domain")}
+    tables = {}
+    for key, subset in subsets.items():
+        table = model_table(subset, models)
+        table["rank_low"], table["rank_high"] = rank_ranges(subset, list(table.index))
+        tables[key] = table
+    return tables
+
+
+def rank_label(low: int, high: int) -> str:
+    """A rank range as the tables show it: "3", or "4\u20135" when resamples disagree."""
+    return f"{low}" if low == high else f"{low}\u2013{high}"
 
 
 def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
@@ -125,8 +134,7 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
     shown = pd.DataFrame(
         {
             "Rank": [
-                f"{low}" if low == high else f"{low}\u2013{high}"
-                for low, high in zip(table["rank_low"], table["rank_high"], strict=True)
+                rank_label(low, high) for low, high in zip(table["rank_low"], table["rank_high"], strict=True)
             ],
             "Model": [labels[name] for name in table.index],
             "Score": table["score"].map("{:.3f}".format).to_numpy(),
@@ -165,16 +173,35 @@ def replace_table(readme: str, table: str) -> str:
     return f"{before}{START}\n{table}\n{END}{after}"
 
 
-def domain_page(domains: pd.DataFrame, models: list[Model], documents: int, month: str) -> str:
-    """The sortable domain page: the template with the scores filled in."""
+def domain_page(tables: dict[str, pd.DataFrame], models: list[Model], month: str) -> str:
+    """The domain page: the template with each view's ranking filled in."""
     base = {model.name: model.base for model in models}
     data = {
         "month": month,
-        "documents": documents,
-        "columns": list(domains.columns),
-        "models": [
-            {"name": name, "base": base[name], "scores": row}
-            for name, row in zip(domains.index, domains.to_numpy().tolist(), strict=True)
+        "views": [
+            {
+                "key": key,
+                "label": "All" if key == "all" else key.capitalize(),
+                "documents": int(table["documents"].iloc[0]),
+                "rows": [
+                    {
+                        "rank": rank_label(int(low), int(high)),
+                        "model": str(name),
+                        "chat": not base[str(name)],
+                        "score": round(float(score), 4),
+                        "usd": round(float(usd), 2),
+                    }
+                    for name, low, high, score, usd in zip(
+                        table.index,
+                        table["rank_low"],
+                        table["rank_high"],
+                        table["score"],
+                        table["usd_per_1000"],
+                        strict=True,
+                    )
+                ],
+            }
+            for key, table in tables.items()
         ],
     }
     return PAGE_TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", json.dumps(data))

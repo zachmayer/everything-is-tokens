@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scores by domain · Everything is Tokens Bench</title>
+<meta name="description" content="How well open-weight LLMs predict text first published after they were trained, overall and in each domain.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101317);--ink:light-dark(#191919,#e9ecef);--muted:light-dark(#5c6066,#a3aab3);--rule:light-dark(#dfe2e6,#2a3038);--hot:light-dark(#1b5cb3,#2f7be0);--tag:light-dark(#eef1f4,#1d2229)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{margin:0 0 6px;color:var(--muted);font-size:14px}
+.kicker a{color:inherit}
+h1{margin:0;font-size:clamp(28px,4vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:650}
+.key{margin:12px 0 0;color:var(--muted);max-width:75ch}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.views button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer}
+.views button:hover{border-color:var(--muted)}
+.views button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.views button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+main.band{padding-top:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto;border-top:2px solid var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}
+thead th{vertical-align:bottom;font-weight:500;color:var(--muted)}
+.model{text-align:left}
+.tag{margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--tag);color:var(--muted);font-size:12px}
+figure{margin:0;background:#ffffff;border:1px solid var(--rule);border-radius:8px;padding:8px}
+figure img{display:block;width:100%;height:auto}
+.note{margin:16px 0 0;color:var(--muted);font-size:14px;max-width:80ch}
+.note a{color:inherit}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <p class="kicker"><a href="https://github.com/zachmayer/everything-is-tokens">Everything is Tokens Bench</a></p>
+    <h1 id="headline">Scores by domain</h1>
+    <p class="key" id="key"></p>
+    <nav class="views" id="views" aria-label="Domain"></nav>
+  </div>
+</header>
+<main class="band">
+  <div class="wrap">
+    <div class="grid">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Rank</th><th class="model">Model</th><th>Score</th><th>Cost per 1,000 documents</th></tr></thead>
+          <tbody id="ranking"></tbody>
+        </table>
+      </div>
+      <figure><img id="chart" alt="" width="800" height="550"></figure>
+    </div>
+    <p class="note">Score: 0 = English token frequencies, 1 = perfect. A rank like 4–5 is the middle 95% of the model's ranks over 10,000 bootstrap resamples of the documents. <span class="tag">chat</span> marks a chat-tuned model, scored because it has no base checkpoint. <a href="https://github.com/zachmayer/everything-is-tokens/blob/main/METHOD_DETAILS.md">Method details</a>.</p>
+  </div>
+</main>
+<script>
+{
+const DATA = /*DATA*/null;
+const month = (() => {
+  const [y, m] = DATA.month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {month: "long", year: "numeric", timeZone: "UTC"});
+})();
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const buttons = new Map();
+const nav = document.getElementById("views");
+for (const view of DATA.views) {
+  const button = el("button", "", view.label);
+  button.type = "button";
+  button.addEventListener("click", () => { location.hash = view.key; });
+  nav.append(button);
+  buttons.set(view.key, button);
+}
+const show = () => {
+  const view = DATA.views.find((v) => v.key === location.hash.slice(1)) ?? DATA.views[0];
+  const all = view.key === "all";
+  for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === view.key));
+  document.getElementById("headline").textContent = all ? "Scores by domain" : `Scores in ${view.label.toLowerCase()}`;
+  document.getElementById("key").textContent =
+    `${view.documents} ${all ? "" : view.label.toLowerCase() + " "}documents first published in ${month}, ranked by score, with each model's GPU cost.`;
+  document.getElementById("ranking").replaceChildren(...view.rows.map((row) => {
+    const tr = el("tr");
+    const model = el("td", "model", row.model);
+    if (row.chat) model.append(el("span", "tag", "chat"));
+    tr.append(el("td", "", row.rank), model, el("td", "", row.score.toFixed(3)), el("td", "", "$" + row.usd.toFixed(2)));
+    return tr;
+  }));
+  const chart = document.getElementById("chart");
+  chart.src = "charts/" + view.key + ".svg";
+  chart.alt = "Score against cost per 1,000 documents, " + (all ? "all domains" : view.label.toLowerCase()) + ", with the Pareto frontier";
+};
+addEventListener("hashchange", show);
+show();
+}
+</script>
+</body>
+</html>
