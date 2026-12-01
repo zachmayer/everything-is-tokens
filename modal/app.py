@@ -23,9 +23,9 @@ image = (
 weights = modal.Volume.from_name("hf-cache", create_if_missing=True)
 app = modal.App("everything-is-tokens", image=image)
 HF_HOME = "/root/.cache/huggingface"  # where the engine's Hugging Face downloads go
-# GPU containers read the weights but can't change them, and have no network: a model that runs its own
-# code (trust_remote_code) can't write to a Volume other projects may share or send anything out. Hugging
-# Face stays offline there and writes the model's code to the container's own disk.
+# GPU containers mount the weights read-only and have no network, to limit what a model that runs its
+# own code (trust_remote_code) can reach. Hugging Face stays offline there and writes the model's code to
+# the container's own disk.
 GPU_ENV: dict[str, str | None] = {"HF_HUB_OFFLINE": "1", "HF_MODULES_CACHE": "/root/hf_modules"}
 
 with image.imports():

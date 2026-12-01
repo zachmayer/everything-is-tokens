@@ -46,7 +46,7 @@ The November 2026 documents predate these cleaners: their arXiv papers lack foot
 
 - **One GPU each:** every model fits one H100 or H200 in bfloat16; the largest, kimi-linear-48b-a3b-base, has 96 GB of weights, so it takes an H200. `base` in `inputs/models.toml` marks pretrained checkpoints. A chat-tuned model is included only when it has no base checkpoint, and the results mark it "(chat)".
 - **Fresh enough:** a model scores a month's documents only if its weight files were committed to Hugging Face before the month began. `et calibrate` records that date in `inputs/calibrations/`. Scoring and `et report` refuse a model committed later, and an `inputs/documents/` that mixes months.
-- **Model code:** kimi-linear-48b-a3b-base and ling-3.0-tiny-base run Python from their Hugging Face repos (`trust_remote_code`), at the pinned commit. On Modal, GPU containers can read the weights Volume but not change it, and have no network.
+- **Model code:** kimi-linear-48b-a3b-base and ling-3.0-tiny-base run Python from their Hugging Face repos (`trust_remote_code`), at the pinned commit. On Modal, GPU containers mount the weights Volume read-only and have no network.
 - **Downloads** run before any GPU starts (on Modal, on CPU-only containers into a Volume that keeps the weights between runs). Every file is checked against the pinned revision first.
 
 ## Scoring
