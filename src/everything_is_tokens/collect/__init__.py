@@ -262,6 +262,47 @@ def normalize(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip("\n")
 
 
+# Disclosed AI help with the writing. A sentence discloses it when it names an AI tool, says it was
+# used, and doesn't negate either: "ChatGPT was used to edit the language" does; "Generative AI was not
+# used" and "funded by an artificial intelligence institute" don't.
+AI_USE = re.compile(
+    r"\b(used|use|using|utili[sz]ed|employed|assist\w*|help\w*|generated|asked|fed|prompted)\b", re.IGNORECASE
+)
+AI_TOOL = re.compile(
+    r"generative ai|artificial intelligence|\bAI\b|ChatGPT|GPT-?\d|large language model|\bLLMs?\b"
+    r"|Claude|Gemini|Copilot|DeepSeek|Grammarly|Quillbot",
+    re.IGNORECASE,
+)
+# Assistants an acknowledgement names without an AI heading. Narrow on purpose: an acknowledgement
+# also thanks people named Claude and telescopes named Gemini.
+NAMED_TOOL = re.compile(
+    r"ChatGPT|GPT-?\d|OpenAI|Anthropic|Copilot|DeepSeek|Grammarly|Quill[Bb]ot"
+    r"|\bClaude (?:AI|\d|Sonnet|Opus|Haiku)|Google Gemini|\bGemini (?:AI|\d|Pro|Flash|Ultra)"
+)
+NEGATION = re.compile(r"\b(not|no|none|never|neither|nor)\b|n['\u2019]t\b", re.IGNORECASE)
+ALT_TEXT = re.compile(r"alt(ernative)? text", re.IGNORECASE)
+
+
+def ai_declared(statements: Iterable[str], acknowledgements: Iterable[str]) -> bool:
+    """Whether a declaration says an AI tool helped, or an acknowledgement thanks a named AI assistant
+    for help, judged sentence by sentence. Publishers' notes on machine-written alt text don't count."""
+    return any(discloses(statement, AI_TOOL) for statement in statements) or any(
+        discloses(text, NAMED_TOOL) for text in acknowledgements
+    )
+
+
+def discloses(text: str, tools: re.Pattern[str]) -> bool:
+    """Whether a sentence of the text names one of the tools as used, and isn't a negation or a note on
+    machine-written alt text."""
+    return any(
+        tools.search(sentence)
+        and AI_USE.search(sentence)
+        and not NEGATION.search(sentence)
+        and not ALT_TEXT.search(sentence)
+        for sentence in re.split(r"(?<=[.;])\s+", text)
+    )
+
+
 def doc_id(item: Item) -> str:
     return f"{item.domain}_{item.source}_{url_hash(item.url)[:12]}"
 
@@ -295,7 +336,7 @@ def check(item: Item, month: str) -> str | None:
 
 def write(item: Item, directory: Path) -> Path:
     path = directory / f"{doc_id(item)}.md"
-    path.write_text(render(item), encoding="utf-8")
+    path.write_text(render(item), encoding="utf-8", newline="\n")
     return path
 
 

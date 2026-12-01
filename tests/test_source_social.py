@@ -3,10 +3,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from everything_is_tokens.collect import cc_license
+from everything_is_tokens.collect import ai_declared, cc_license
 from everything_is_tokens.collect.sources import arxiv, social
 from everything_is_tokens.collect.sources.social import (
-    declares_ai,
     document,
     fetch,
     parse_arxiv,
@@ -168,12 +167,21 @@ def test_cc_license() -> None:
     assert cc_license("https://creativecommons.org/licenses/by-nc/4.0/") == ""
 
 
-def test_declares_ai() -> None:
-    assert declares_ai("ChatGPT was used to edit the language.")
-    assert not declares_ai(
-        "The author(s) declared that Generative AI was not used in the creation of this manuscript."
+def test_declared_ai_is_judged_sentence_by_sentence() -> None:
+    assert ai_declared(["ChatGPT was used to edit the language."], [])
+    assert not ai_declared(
+        ["The author(s) declared that Generative AI was not used in the creation of this manuscript."], []
     )
-    assert not declares_ai("We thank the reviewers.")
+    # a negation elsewhere no longer hides a disclosure
+    assert ai_declared(
+        ["Generative AI was not used for the analysis; ChatGPT was used to edit the text."], []
+    )
+    # an acknowledgement thanks people and institutes, not just tools
+    assert not ai_declared(
+        [], ["We thank Claude Dupont for his help and the Institute for Artificial Intelligence."]
+    )
+    assert ai_declared([], ["The authors used ChatGPT and Claude to support language proofing."])
+    assert not ai_declared(["We thank the reviewers."], [])
 
 
 ARXIV = """<html><body><article class="ltx_document">
@@ -354,3 +362,9 @@ def test_fetch_says_why_not(monkeypatch: pytest.MonkeyPatch) -> None:
         "Europe PMC has no open, CC-licensed full text of it in JOURNALS without a preprint"
     )
     assert fetch("https://example.org/article") == "not a DOI, Europe PMC article or arXiv abstract URL"
+
+
+def test_a_section_about_ai_is_not_a_statement() -> None:
+    assert social.STATEMENT.search("Generative AI statement")
+    assert social.STATEMENT.search("Use of AI tools")
+    assert not social.STATEMENT.search("Generative AI for mathematical problem posing")

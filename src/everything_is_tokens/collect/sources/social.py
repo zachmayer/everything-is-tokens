@@ -43,6 +43,7 @@ import lxml.html
 
 from everything_is_tokens.collect import (
     Item,
+    ai_declared,
     cached_get,
     cc_license,
     check,
@@ -129,15 +130,10 @@ HSSC_TYPES = {"Article", "Review Article"}
 PLOS_NEUTRAL = ("/People and places/", "/Research and analysis methods/")
 PLOS_MIN_SHARE = 0.3  # share of a paper's specific PLOS terms under Social sciences or Humanities
 
-AI_USE = re.compile(
-    r"(?i)generative ai|chatgpt|large language model|\bllms?\b|\bgpt\b|gpt-\d|claude|gemini|copilot"
-    r"|deepseek|grammarly|quillbot|ai[- ]assisted|ai(-based)? tools?|artificial intelligence"
+STATEMENT = re.compile(  # titles of the statements that disclose AI use, not of sections about AI
+    r"(?i)acknowledg|declaration|statement|disclosure|\buse of\b|contribution|ethic|competing|conflict"
 )
-STATEMENT = re.compile(  # titles of the statements that disclose AI use
-    r"(?i)acknowledg|declaration|generative|\bai\b|artificial intelligence|contribution|disclosure|ethic"
-    r"|competing|conflict"
-)
-NO_AI_USE = re.compile(r"(?i)\b(was|were) not used|did not use|no (generative )?ai\b|not use any")
+ACKNOWLEDGEMENT = re.compile(r"(?i)acknowledg")
 HSSC_DROPPED_CLASSES = {
     "c-article-section__figure-link",
     "c-article-equation__number",
@@ -243,10 +239,6 @@ def day(text: str) -> datetime:
 
 def author_key(family: str, given: str) -> str:
     return f"{family} {given[:1]}".strip().lower()
-
-
-def declares_ai(statements: str) -> bool:
-    return bool(AI_USE.search(statements)) and not NO_AI_USE.search(statements)
 
 
 # Europe PMC and PLOS
@@ -381,10 +373,10 @@ def parse_jats(raw: bytes) -> tuple[str, str, str] | str:
     if license_ is None:
         return "no CC BY, CC BY-SA or CC0 license in the XML"
     sections = [s for part in ("body", "back") if (p := article.find(part)) is not None for s in p]
-    statements = [text_of(s) for s in sections if STATEMENT.search(sec_title(s))] + [
-        text_of(a) for a in article.iter("ack")
-    ]
-    if declares_ai(" ".join(statements)):
+    titled = [(sec_title(s), text_of(s)) for s in sections if STATEMENT.search(sec_title(s))]
+    statements = [text for title, text in titled if not ACKNOWLEDGEMENT.search(title)]
+    acknowledgements = [text for title, text in titled if ACKNOWLEDGEMENT.search(title)]
+    if ai_declared(statements, [*acknowledgements, *(text_of(a) for a in article.iter("ack"))]):
         return "declares generative-AI use"
     return jats.title_of(article), jats.markdown(article), license_
 
@@ -463,8 +455,11 @@ def parse_hssc(raw: bytes) -> tuple[tuple[str, str, str] | str, str]:
     named = [DISCIPLINES[s] for s in DISCIPLINES if s in subjects]
     discipline = named[0] if named else (subjects or ["humanities"])[0].lower()
     sections = [s for s in page.iter("section") if s.get("data-title")]
-    statements = " ".join(text_of(s) for s in sections if STATEMENT.search(s.get("data-title", "")))
-    if declares_ai(statements):
+    titled = [
+        (s.get("data-title", ""), text_of(s)) for s in sections if STATEMENT.search(s.get("data-title", ""))
+    ]
+    statements = [text for title, text in titled if not ACKNOWLEDGEMENT.search(title)]
+    if ai_declared(statements, [text for title, text in titled if ACKNOWLEDGEMENT.search(title)]):
         return "declares generative-AI use", discipline
     parts: list[str] = []
     notes: list[str] = []
@@ -598,7 +593,7 @@ def parse_arxiv(raw: bytes, license_: str) -> tuple[str, str, str] | str:
     page = lxml.html.document_fromstring(raw.decode("utf-8"))
     acknowledgements = [text_of(e) for e in page.iter() if "ltx_acknowledgements" in classes(e)]
     body, errors = latexml.clean(raw)
-    if declares_ai(" ".join(acknowledgements)) or ai_disclosure(body):
+    if ai_declared([], acknowledgements) or ai_disclosure(body):
         return "declares generative-AI use"
     if errors > latexml.MAX_ERRORS:
         return f"LaTeXML errors: {errors}"

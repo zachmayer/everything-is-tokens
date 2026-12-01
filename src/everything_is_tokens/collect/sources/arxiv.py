@@ -67,6 +67,13 @@ AI_HEADING = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# The authors saying outright that they used AI: "We used AI to discuss possible approaches to the
+# proofs", "The authors used LLMs for ... editing".
+AUTHORS_USED_AI = re.compile(
+    r"\b(?:we|the authors?|I)\s+(?:also\s+)?(?:used|employed|utili[sz]ed)\s+(?:an?\s+)?"
+    r"(?:AI|LLMs?|large language models?|generative AI)\b",
+    re.IGNORECASE,
+)
 AI_VERB = re.compile(
     r"\b(?:(?:was|were) used|used|employed|use of|assist\w*|help\w*|suggested|prepar\w*|polish\w*|revis\w*"
     r"|refin\w*|generated|produced|found by|asked|fed|prompted|queried)\b",
@@ -188,7 +195,7 @@ def first_version(paper_id: str) -> tuple[datetime, str] | None:
 def ai_disclosure(body: str) -> bool:
     """Whether the paper says an AI assistant helped make it: an AI-use heading, or a sentence
     naming an assistant, a use and something of the paper's (its text, proofs, authors)."""
-    if AI_HEADING.search(body):
+    if AI_HEADING.search(body) or AUTHORS_USED_AI.search(body):
         return True
     return any(
         AI_TOOL.search(sentence) and AI_VERB.search(sentence) and AI_OBJECT.search(sentence)

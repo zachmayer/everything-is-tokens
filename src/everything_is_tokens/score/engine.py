@@ -123,14 +123,13 @@ def start_candidates(tokenizer: AutoTokenizer, spec: ModelSpec) -> list[int]:
     added = tokenizer("a", add_special_tokens=True)["input_ids"]
     prepended = added[: len(added) - len(plain)] if added[len(added) - len(plain) :] == plain else []
     named = [
-        *prepended,  # what the tokenizer puts before text: [gMASK] and <sop> for GLM
+        *prepended,  # whatever the tokenizer puts before text, one token or more
         tokenizer.bos_token_id,
         tokenizer.eos_token_id,
         getattr(config, "bos_token_id", None),  # some configs (BailingMoeV3) don't define one
         *(eos if isinstance(eos := getattr(config, "eos_token_id", None), list) else [eos]),
     ]
-    special = set(tokenizer.all_special_ids)  # a config's bos_token_id can name plain text ("!" in GLM's)
-    return list(dict.fromkeys(token for token in named if token is not None and token in special))
+    return list(dict.fromkeys(token for token in named if token is not None))
 
 
 def encode(tokenizer: AutoTokenizer, text: str) -> list[int]:

@@ -11,7 +11,7 @@
 ## Run
 
 - `make modal-one`: one document, one model (`MODEL=apertus-8b` by default), for about 10 cents. It prints the document's cross-entropy per byte beside the committed result.
-- `make all`: every (document, model) pair not yet in `outputs/scores/`, then `et report`. About $20 for a new month: 624 documents and 18 models in November 2026.
+- `make all`: every (document, model) pair not yet in `outputs/scores/`, then `et report`. About $20 for a new month: 619 documents and 18 models in November 2026.
 - `make calibrate NAME=short-name HF=org/repo`: a new model's start token and `inputs/models.toml` entry.
 
 A run stops with Ctrl-C; the pairs it finished stay cached.
@@ -24,4 +24,4 @@ A run stops with Ctrl-C; the pairs it finished stay cached.
 
 ## Costs
 
-GPU time at Modal's list prices: H100 $3.95 an hour, H200 $4.54 (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`). The README's cost column counts each model's load once plus its scoring time; a run also pays a minute or two of container startup per model.
+Storage for the weights Volume, at Modal's rates, on top of GPU time at its list prices: H100 $3.95 an hour, H200 $4.54 (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`). The README's cost column counts each model's load once plus its scoring time; a run also pays a minute or two of container startup per model.

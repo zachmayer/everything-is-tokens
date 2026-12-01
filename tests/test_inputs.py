@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from everything_is_tokens.inputs import (
     read_document,
     read_documents,
 )
-from everything_is_tokens.score import REQUIREMENTS, TRANSFORMERS_VERSION, VLLM_VERSION
+from everything_is_tokens.score import REQUIREMENTS, REQUIREMENTS_SHA256, TRANSFORMERS_VERSION, VLLM_VERSION
 
 GEMMA = """
 [gemma]  # the short name
@@ -122,3 +123,9 @@ def test_the_modal_lock_pins_the_versions_in_the_cache_key() -> None:
 def test_parse_models_wants_a_full_commit_hash() -> None:
     with pytest.raises(ValueError, match="full commit hash"):
         parse_models(GEMMA.replace("a" * 40, "main"))
+
+
+def test_the_gpu_packages_are_the_ones_the_scores_were_made_with() -> None:
+    """A changed pin (a Dependabot bump of torch, say) can change every score without changing SCORING:
+    bump SCORER_VERSION, which redoes every score, and update REQUIREMENTS_SHA256."""
+    assert hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest() == REQUIREMENTS_SHA256

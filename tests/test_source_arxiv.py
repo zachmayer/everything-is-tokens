@@ -252,6 +252,16 @@ def test_find_domain_caps_authors_and_categories(monkeypatch: pytest.MonkeyPatch
             " improve the presentation.",
             True,
         ),
+        (
+            "Statement on the Use of AI. We used AI to discuss possible approaches to the proofs and to check"
+            " individual steps.",
+            True,
+        ),
+        (
+            "Use of AI tools. The authors used LLMs for proof-strategy discussions, exploratory computations,"
+            " and editing.",
+            True,
+        ),
         # November papers that study or run LLMs, and pass
         ("We use gpt-5.4-nano OpenAI (2026) as the backbone for all agents in the main experiments.", False),
         (

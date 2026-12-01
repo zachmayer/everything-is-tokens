@@ -4,7 +4,7 @@ How the documents are gathered and the models scored. [inputs/](inputs/README.md
 
 ## Documents
 
-Up to 50 full-length documents per domain, first published in the month and openly licensed where possible. November 2026 has 624: 41 code, 44 social, 46 specs, 47 math, and 49–50 in each other domain. Collection runs once the month is over, in two steps:
+Up to 50 full-length documents per domain, first published in the month and openly licensed where possible. November 2026 has 619: 41 code, 41 social, 45 math, 46 specs, and 49–50 in each other domain. Collection runs once the month is over, in two steps:
 
 1. `et find --month YYYY-MM` runs every module in `src/everything_is_tokens/collect/sources/` and writes each one's chosen documents, as URLs, to `inputs/urls/<source>.txt`. Each module says what it keeps and skips: translations, reposts, revisions of older text, and disclosed AI writing, among others. The AI screens look for an AI assistant named as used, in a declaration, the acknowledgements or the text; wording they don't know gets through, and news has no such screen. A code file or proposal whose commits begin before the month counts as an earlier draft and is skipped.
 2. `et collect --month YYYY-MM` fetches every listed URL and writes it to `inputs/documents/`. Adding a URL to a list adds that document.
