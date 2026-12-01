@@ -35,9 +35,10 @@ build-backend = "hatchling.build"
 
 [tool.ruff]
 line-length = 110
+# Collected text: ruff formats code blocks inside Markdown, and a document's text must never change.
+extend-exclude = ["inputs/documents"]
 src = ["src"]  # first-party code; modal/ at the root is the Modal app, not the modal package
 target-version = "py312"
-extend-exclude = ["documents"]  # collected text, not our code
 
 [tool.ruff.lint]
 select = [

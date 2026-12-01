@@ -1,0 +1,4 @@
+# Every text file with LF line endings, on every platform. Documents are scored byte for byte, so
+# git never converts them at all.
+* text=auto eol=lf
+inputs/documents/** -text

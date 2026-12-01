@@ -33,7 +33,7 @@ def report() -> None:
     RESULTS.mkdir(exist_ok=True)
     scored[PAIR_COLUMNS].to_csv(RESULTS / "pairs.csv", index=False)
     ranked.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
-    cost_chart(ranked, RESULTS / "cost_vs_score.svg")
+    cost_chart(ranked.rename(index=labels), RESULTS / "cost_vs_score.svg")
     heatmap(
         domains.rename(index=labels),
         f"Score by domain: {len(documents)} documents first published in {month}. Each column runs from its"

@@ -128,6 +128,9 @@ def weights_committed(model: Model) -> datetime:
     """When the model's weight files were last committed, from its calibration record, which must be of
     the same repo and revision: a changed revision needs a new calibration."""
     path = CALIBRATIONS / f"{model.name}.json"
+    if not path.exists():
+        msg = f"{model.name} has no {path}: run et calibrate (or make calibrate)"
+        raise ValueError(msg)
     record = json.loads(path.read_text())
     if (record["hf"], record["revision"]) != (model.hf, model.revision):
         calibrated = f"{record['hf']}@{record['revision']}"
@@ -167,12 +170,12 @@ def load(names: Collection[str] = (), limit: int | None = None) -> tuple[list[Mo
     """The models (only those named, if any) and the month's documents (only the first limit, if
     given), after check_fresh."""
     models = parse_models(MODELS.read_text())
-    documents = read_documents(DOCUMENTS)
-    check_fresh(documents, models)
     if unknown := set(names) - {model.name for model in models}:
         msg = f"No such model in {MODELS}: {', '.join(sorted(unknown))}"
         raise ValueError(msg)
     chosen = [model for model in models if not names or model.name in names]
+    documents = read_documents(DOCUMENTS)
+    check_fresh(documents, chosen)
     return chosen, documents[:limit]
 
 

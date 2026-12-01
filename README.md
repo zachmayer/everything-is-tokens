@@ -4,7 +4,7 @@ LLMs are fundamentally next-token predictors. That sounds narrow, but it is rema
 
 That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each next token, and score those predictions against the actual tokens with logloss. (Closed models won't do: you need the probability the model gives every token of a document you choose, and their APIs don't report it.)
 
-The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 633 documents in 13 domains, all first published in November 2026. For now, I only test models that fit on a single GPU.
+The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 633 documents in 13 domains, all first published in November 2026. They're whole documents, from new arXiv papers, court opinions and Wikipedia articles to code, debates and fiction, screened for reposts, translations and disclosed AI writing. For now, I only test models that fit on a single GPU.
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](outputs/results/cost_vs_score.svg)
 
@@ -47,11 +47,11 @@ Logloss, cross-entropy and log perplexity are three names for one number. I hear
 
 ## How the score works
 
-At every position in a document, starting with its title, I take the model's predicted probabilities for the next token from its softmax layer and compute the [logloss](https://en.wikipedia.org/wiki/Loss_functions_for_classification#Logistic_loss) of the token that actually comes next. Each model reads the document with its own tokenizer, so different models break it into different pieces.
+At every position in a document, starting with its title, I take the model's predicted probabilities for the next token from its softmax layer and compute the [logloss](https://en.wikipedia.org/wiki/Cross-entropy) (−ln of the probability it gave that token) of the token that actually comes next. Each model reads the document with its own tokenizer, so different models break it into different pieces.
 
 I then sum the logloss over the whole document and divide by its length in bytes. Every model sees the same bytes, so this per-byte number compares across models.
 
-Logloss runs from 0 (a perfect model) to infinity, a range I've never found intuitive. So I rescale it against a baseline model that ignores context and predicts every token from how often it appears in English Wikipedia (a token Wikipedia never uses gets a very small probability). The score is `1 - mean(model logloss per byte) / mean(baseline logloss per byte)`, every document weighted equally, so 0 is no better than the baseline and 1 is a perfect model.
+Logloss runs from 0 (a perfect model) to infinity, a range I've never found intuitive. So I rescale it against a baseline model that ignores context: it splits the document with one fixed tokenizer (OpenAI's `cl100k_base`) and predicts each token from how often it appears in English Wikipedia (a token Wikipedia never uses gets a very small probability). The baseline is the same for every model, so it sets the scale but can't reorder them. The score is `1 - mean(model logloss per byte) / mean(baseline logloss per byte)`, every document weighted equally, so 0 is no better than the baseline and 1 is a perfect model.
 
 ## Cost
 
