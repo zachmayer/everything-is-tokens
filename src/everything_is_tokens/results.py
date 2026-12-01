@@ -94,7 +94,6 @@ def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
         {
             "score": pooled(pairs, "model"),
             "cross_entropy": by_model["cross_entropy"].mean(),
-            "logloss_per_token": by_model["nats"].sum() / by_model["tokens"].sum(),  # its own tokens
             "documents": by_model.size(),
             "load_seconds": pairs.drop_duplicates("call_id").groupby("model")["call_load_seconds"].median(),
             "scoring_seconds": by_model["seconds"].sum(),
@@ -124,7 +123,7 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
                 for low, high in zip(table["rank_low"], table["rank_high"], strict=True)
             ],
             "Model": [labels[name] for name in table.index],
-            "Logloss per token": table["logloss_per_token"].map("{:.3f}".format).to_numpy(),
+            "Logloss per byte": table["cross_entropy"].map("{:.3f}".format).to_numpy(),
             "Score": table["score"].map("{:.3f}".format).to_numpy(),
             "Cost per 1,000 documents": table["usd_per_1000"].map("${:.2f}".format).to_numpy(),
         }

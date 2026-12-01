@@ -85,7 +85,7 @@ def test_the_ranking_is_a_markdown_table_best_first() -> None:
     table = pd.DataFrame(
         {
             "score": [0.87, 0.85],
-            "logloss_per_token": [1.234, 1.5],
+            "cross_entropy": [0.334, 0.35],
             "usd_per_1000": [2.37, 0.9],
             "rank_low": [1, 1],
             "rank_high": [2, 2],
@@ -96,14 +96,14 @@ def test_the_ranking_is_a_markdown_table_best_first() -> None:
     assert [cell.strip() for cell in lines[0].strip("|").split("|")] == [
         "Rank",
         "Model",
-        "Logloss per token",
+        "Logloss per byte",
         "Score",
         "Cost per 1,000 documents",
     ]
     assert [cell.strip() for cell in lines[3].strip("|").split("|")] == [
         "1\u20132",
         "small (chat)",
-        "1.500",
+        "0.350",
         "0.850",
         "$0.90",
     ]

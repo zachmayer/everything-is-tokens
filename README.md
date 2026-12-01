@@ -1,7 +1,5 @@
 # Everything is Tokens Bench
 
-How well open-weight LLMs predict text published after they were trained.
-
 LLMs are fundamentally next-token predictors. This is their core capability, and it is remarkably powerful. All of an LLM's capabilities come from its ability to put together long sequences of tokens. String together the right sequence of tokens, and you can prove the Riemann hypothesis (which is, itself, a sequence of perplexing tokens).
 
 That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each token, and score its predicted probabilities against the actual tokens with logloss.
@@ -9,26 +7,26 @@ That suggests a simple, effective benchmark for open-weight LLMs: give a model o
 The easiest way to get out-of-sample tokens is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a collection of models from October 2026 or before on documents first published in November 2026.
 
 <!-- results:start -->
-|   Rank | Model                               |   Logloss per token |   Score |   Cost per 1,000 documents |
-|-------:|:------------------------------------|--------------------:|--------:|---------------------------:|
-|      1 | gemma-4-31b                         |               1.299 |   0.872 |                      $2.38 |
-|      2 | muse-glimmer-30b (chat)             |               1.412 |   0.869 |                      $2.16 |
-|      3 | gemma-4-26b-a4b                     |               1.358 |   0.866 |                      $0.86 |
-|      4 | falcon-h1-34b-base                  |               1.289 |   0.865 |                      $3.34 |
-|      5 | qwen3.5-35b-a3b-base                |               1.306 |   0.864 |                      $1.19 |
-|    6–7 | qwen3.8-27b (chat)                  |               1.312 |   0.864 |                      $2.03 |
-|    6–7 | ministral-3-14b-base                |               1.387 |   0.863 |                      $1.09 |
-|    8–9 | seed-oss-36b-base                   |               1.366 |   0.862 |                      $3.10 |
-|    8–9 | nemotron-3.5-lightning-30b-a3b-base |               1.410 |   0.862 |                      $1.01 |
-|     10 | kimi-linear-48b-a3b-base            |               1.441 |   0.862 |                      $1.02 |
-|     11 | granite-4.1-30b-base                |               1.417 |   0.859 |                      $2.07 |
-|     12 | marin-32b-base                      |               1.421 |   0.859 |                      $2.27 |
-|     13 | olmo-3-32b                          |               1.408 |   0.858 |                      $2.35 |
-|     14 | apertus-8b                          |               1.596 |   0.848 |                      $1.02 |
-|  15–16 | lfm2.5-24b-a2b-base                 |               1.621 |   0.847 |                      $0.75 |
-|  15–16 | gpt-oss-120b (chat)                 |               1.576 |   0.845 |                      $1.21 |
-|     17 | ling-3.0-tiny-base                  |               1.579 |   0.844 |                      $1.06 |
-|     18 | glm-4.7-flash (chat)                |               1.659 |   0.841 |                      $1.13 |
+|   Rank | Model                               |   Logloss per byte |   Score |   Cost per 1,000 documents |
+|-------:|:------------------------------------|-------------------:|--------:|---------------------------:|
+|      1 | gemma-4-31b                         |              0.339 |   0.872 |                      $2.38 |
+|      2 | muse-glimmer-30b (chat)             |              0.347 |   0.869 |                      $2.16 |
+|      3 | gemma-4-26b-a4b                     |              0.354 |   0.866 |                      $0.86 |
+|      4 | falcon-h1-34b-base                  |              0.358 |   0.865 |                      $3.34 |
+|      5 | qwen3.5-35b-a3b-base                |              0.361 |   0.864 |                      $1.19 |
+|    6–7 | qwen3.8-27b (chat)                  |              0.362 |   0.864 |                      $2.03 |
+|    6–7 | ministral-3-14b-base                |              0.362 |   0.863 |                      $1.09 |
+|    8–9 | seed-oss-36b-base                   |              0.365 |   0.862 |                      $3.10 |
+|    8–9 | nemotron-3.5-lightning-30b-a3b-base |              0.366 |   0.862 |                      $1.01 |
+|     10 | kimi-linear-48b-a3b-base            |              0.367 |   0.862 |                      $1.02 |
+|     11 | granite-4.1-30b-base                |              0.373 |   0.859 |                      $2.07 |
+|     12 | marin-32b-base                      |              0.375 |   0.859 |                      $2.27 |
+|     13 | olmo-3-32b                          |              0.378 |   0.858 |                      $2.35 |
+|     14 | apertus-8b                          |              0.403 |   0.848 |                      $1.02 |
+|  15–16 | lfm2.5-24b-a2b-base                 |              0.407 |   0.847 |                      $0.75 |
+|  15–16 | gpt-oss-120b (chat)                 |              0.410 |   0.845 |                      $1.21 |
+|     17 | ling-3.0-tiny-base                  |              0.414 |   0.844 |                      $1.06 |
+|     18 | glm-4.7-flash (chat)                |              0.423 |   0.841 |                      $1.13 |
 <!-- results:end -->
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](outputs/results/cost_vs_score.svg)

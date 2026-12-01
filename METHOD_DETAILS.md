@@ -62,7 +62,6 @@ The scoring code is `src/everything_is_tokens/score/engine.py`, and it runs the 
 - **Baseline:** an order-zero Markov chain. It splits the document with OpenAI's `cl100k_base` tokenizer (which none of these models use) and charges each token −ln of its frequency in WikiText-103 (120M tokens of English Wikipedia, `inputs/baseline/cl100k_wikitext103.json`), with add-one smoothing. It costs about 2 nats per byte on English prose and 3 to 4.5 on LaTeX, code and non-English text.
 - **Per model:** 1 − (mean model logloss ÷ mean baseline logloss) over all the documents, each weighing the same: McFadden's pseudo-R², pooled. Models rank exactly by mean logloss; the baseline sets the scale but can't reorder them.
 - **Within a domain, not across:** the baseline predicts code, LaTeX and non-English text badly, so every model scores higher there. Domain scores rank models, not domains.
-- **Logloss per token:** each model's total logloss over all the documents divided by its total tokens, in its own tokenizer. Tokenizers differ, so it doesn't rank the models; it's there to compare with labs' published log-perplexity.
 - **Rank ranges:** the documents are resampled with replacement within each domain, 10,000 times, and the models ranked each time. A rank like 4–5 is the middle 95% of a model's ranks. This treats documents as independent, though several share a source.
 - **Across months:** the baseline is fixed, so scores compare as long as the mix of documents holds.
 
