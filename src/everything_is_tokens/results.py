@@ -4,6 +4,7 @@ one (document, model) pair into numbers; everything here is a pandas aggregate o
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from everything_is_tokens import analysis, inputs
@@ -39,7 +40,8 @@ def report() -> None:
         " lowest score (white) to its highest (blue); its best is bold.",
         RESULTS / "domains.svg",
     )
-    README.write_text(replace_table(README.read_text(), ranking(ranked, labels)))
+    block = ranking(ranked, labels) + tied(ties(scored, list(ranked.index)))
+    README.write_text(replace_table(README.read_text(), block))
     PAGE.parent.mkdir(exist_ok=True)
     PAGE.write_text(domain_page(domains, models, len(documents), month))
 
@@ -123,6 +125,32 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
         }
     )
     return shown.to_markdown(index=False, colalign=("right", "left", "right", "right"), disable_numparse=True)
+
+
+def ties(pairs: pd.DataFrame, order: list[str], resamples: int = 1000) -> list[int]:
+    """The ranks (counting from 1) that a paired bootstrap over documents can't separate from the next
+    rank down at 95%: resampling the documents with replacement, the middle 95% of the two scores'
+    difference reaches 0. Documents from one source aren't independent, so this errs toward
+    separating."""
+    entropy = pairs.pivot(index="doc_id", columns="model", values="cross_entropy")[order].to_numpy()
+    baseline = pairs.groupby("doc_id")["baseline"].first().to_numpy()
+    draws = np.random.default_rng(0).integers(len(baseline), size=(resamples, len(baseline)))
+    scores = 1 - entropy[draws].mean(axis=1) / baseline[draws].mean(axis=1)[:, None]
+    low, high = np.percentile(scores[:, :-1] - scores[:, 1:], [2.5, 97.5], axis=0)
+    return [rank for rank, (lo, hi) in enumerate(zip(low, high, strict=True), start=1) if lo <= 0 <= hi]
+
+
+def tied(ranks: list[int]) -> str:
+    """The README's sentence naming the tied neighbors, if any."""
+    if not ranks:
+        return ""
+    pairs = [f"{rank} and {rank + 1}" for rank in ranks]
+    listed = pairs[0] if len(pairs) == 1 else ", ".join(pairs[:-1]) + f", and {pairs[-1]}"
+    noun = "Ranks" if len(pairs) > 1 else "Rank"
+    return (
+        f"\n\n{noun} {listed} are statistical ties: a paired bootstrap over documents can't tell them apart"
+        " at 95%. Every other neighbor is apart."
+    )
 
 
 def replace_table(readme: str, table: str) -> str:

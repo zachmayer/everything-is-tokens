@@ -9,7 +9,7 @@ Up to 50 full-length documents per domain, first published in the month and open
 1. `et find --month YYYY-MM` runs every module in `src/everything_is_tokens/collect/sources/` and writes each one's chosen documents, as URLs, to `inputs/urls/<source>.txt`. Each module says what it keeps and skips: translations, reposts, revisions of older text, and disclosed AI writing, among others.
 2. `et collect --month YYYY-MM` fetches every listed URL and writes it to `inputs/documents/`. Adding a URL to a list adds that document.
 
-Listings and pages keep changing, so the committed `inputs/documents/` is the reproducible input, not a later rerun.
+Listings and pages keep changing, so the committed `inputs/documents/` is the reproducible input, not a later rerun. First published after a model's weights were committed means the document is new; a passage in it can still be older, as a quotation, a reused paragraph or a preprint the collectors didn't catch.
 
 | Domain | Source module | Sources |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ The November 2026 documents predate these cleaners: their arXiv papers lack foot
 
 ## Models
 
-- **One GPU each:** every model fits one H100 or H200, which also means it runs on a 96 GB Mac or a 128 GB DGX Spark. `base` in `inputs/models.toml` marks pretrained checkpoints. A chat-tuned model is included only when it has no base checkpoint, and the results mark it "(chat)".
+- **One GPU each:** every model fits one H100 or H200 in bfloat16; the largest, kimi-linear-48b-a3b-base, has 96 GB of weights, so it takes an H200. `base` in `inputs/models.toml` marks pretrained checkpoints. A chat-tuned model is included only when it has no base checkpoint, and the results mark it "(chat)".
 - **Fresh enough:** a model scores a month's documents only if its weight files were committed to Hugging Face before the month began. `et calibrate` records that date in `inputs/calibrations/`. Scoring and `et report` refuse a model committed later, and an `inputs/documents/` that mixes months.
 - **Downloads** run before any GPU starts (on Modal, on CPU-only containers into a Volume that keeps the weights between runs). Every file is checked against the pinned revision first.
 
@@ -67,6 +67,8 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 
 - **Baseline:** an order-zero Markov chain. The document is split with OpenAI's `cl100k_base` tokenizer (used by none of the models here), and each token costs −ln of its frequency in WikiText-103 (120M tokens of English Wikipedia; `inputs/baseline/cl100k_wikitext103.json`), with add-one smoothing so a token WikiText never uses costs a little more than its rarest one. Its cross-entropy per byte is the document's baseline: about 2 for prose (1.8 for news and dialogue, 2.2 for biomed and fiction), and 3 to 4.5 for LaTeX, code and non-English text.
 - **Per model:** 1 − (model cross-entropy ÷ baseline cross-entropy), each the mean over documents, so every document weighs the same: McFadden's pseudo-R², pooled. 0 means no better than English token frequencies, 1 means perfect, and a model worse than the baseline scores below 0. Models rank exactly by mean cross-entropy; the baseline sets only the scale, so it can't reorder them. Per domain, the same over the domain's documents.
+- **Within a domain, not across:** the baseline predicts code, LaTeX and non-English text badly, so every model scores higher on them. A domain's scores rank models; they don't rank domains.
+- **Ties:** `et report` resamples the documents with replacement 1,000 times and calls two neighbors in the ranking tied when the middle 95% of their score difference reaches 0. Documents from one source aren't independent, so this errs toward separating models.
 - **Per document:** the same ratio for one document, in `outputs/results/pairs.csv`.
 - **Across months:** the baseline is fixed, so scores compare as long as the document mix holds.
 
