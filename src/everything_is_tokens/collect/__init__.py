@@ -397,13 +397,16 @@ def find(month: str, names: Iterable[str], limit: int) -> None:
 
 
 def fetch(month: str, names: Iterable[str]) -> None:
-    """Write every document inputs/documents.csv lists for the named sources to inputs/documents/, under
-    its listed file name and domain, skipping (and saying why) any that can't be one."""
+    """Write each document inputs/documents.csv lists for the named sources to inputs/documents/, under
+    its listed file name and domain, skipping (and saying why) any that can't be one. A document already
+    there stays as it is, so a rerun adds only new rows; trash a document to fetch it again."""
     DOCUMENTS.mkdir(parents=True, exist_ok=True)
     listings = read_manifest()
     for name in names:
         module, written = source(name), 0
         for listing in (row for row in listings if row.source == name):
+            if (DOCUMENTS / listing.file).exists():
+                continue
             item = module.fetch(listing.url)
             if isinstance(item, str):
                 skip(listing.url, item)
@@ -414,7 +417,7 @@ def fetch(month: str, names: Iterable[str]) -> None:
                 continue
             (DOCUMENTS / listing.file).write_text(render(item), encoding="utf-8", newline="\n")
             written += 1
-        click.echo(f"{name}: {written} documents")
+        click.echo(f"{name}: {written} new documents")
 
 
 def source(name: str) -> ModuleType:

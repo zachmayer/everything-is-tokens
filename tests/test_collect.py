@@ -235,6 +235,9 @@ def test_find_lists_documents_and_collect_writes_each_one_listed(
     written = (tmp_path / "documents" / file).read_text(encoding="utf-8")
     assert "\ndomain: multilingual\n" in written
     assert scored_text(written).startswith("# Example\n")
+    (tmp_path / "documents" / file).write_text("kept", encoding="utf-8")
+    collect.fetch("2026-11", ["wikipedia"])  # a rerun leaves a written document alone
+    assert (tmp_path / "documents" / file).read_text(encoding="utf-8") == "kept"
 
 
 def test_render_credits_the_authors_when_the_license_names_them() -> None:

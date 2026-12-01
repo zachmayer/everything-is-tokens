@@ -41,8 +41,8 @@ def find_command(sources: tuple[str, ...], month: str, limit: int) -> None:
 @click.argument("sources", nargs=-1, type=click.Choice(collect.SOURCES))
 @click.option("--month", required=True, callback=month, help="YYYY-MM: documents first published that month.")
 def collect_command(sources: tuple[str, ...], month: str) -> None:
-    """Write a document to inputs/documents/ for every row of inputs/documents.csv: every source, or just
-    SOURCES. Start from an empty inputs/documents/."""
+    """Write a document to inputs/documents/ for every row of inputs/documents.csv not written yet: every
+    source, or just SOURCES. Trash a document to fetch it again."""
     collect.fetch(month, sources or collect.SOURCES)
 
 
