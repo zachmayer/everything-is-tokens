@@ -159,3 +159,11 @@ def test_pandoc_drops_its_spacers() -> None:
         f"<article><body><p>Under <inline-formula><tex-math>\\leq</tex-math></inline-formula>50%</p>{lists}"
     )
     assert normalize(pandoc(f"{jats}</body></article>", "jats")) == "Under $\\leq$50%\n\n- a\n\n- b"
+
+
+def test_a_rate_limited_server_is_given_the_wait_it_asks_for() -> None:
+    limited = urllib.error.HTTPError("https://example.org", 429, "Too Many Requests", Message(), None)
+    limited.headers["Retry-After"] = "90"
+    assert collect.retry_after(limited) == 90  # noqa: PLR2004 -- the header's value
+    assert collect.retry_after(urllib.error.HTTPError("https://example.org", 503, "x", Message(), None)) == 0
+    assert collect.retry_after(None) == 0

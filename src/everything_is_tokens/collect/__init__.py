@@ -24,7 +24,7 @@ import click
 import lxml.etree
 import lxml.html
 import pypandoc
-from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
+from tenacity import RetryCallState, retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from everything_is_tokens.collect import sources
 from everything_is_tokens.inputs import DOCUMENTS
@@ -86,12 +86,21 @@ def transient(error: BaseException) -> bool:
     return isinstance(error, urllib.error.URLError | TimeoutError | ConnectionError)
 
 
-@retry(
-    retry=retry_if_exception(transient),
-    stop=stop_after_attempt(5),
-    wait=wait_exponential(min=2, max=60),
-    reraise=True,
-)
+def retry_after(error: BaseException | None) -> float:
+    """The seconds a rate-limited server asks to wait (its Retry-After header), or 0."""
+    if isinstance(error, urllib.error.HTTPError) and error.headers is not None:
+        after = error.headers.get("Retry-After", "")
+        return float(after) if after.isdigit() else 0.0
+    return 0.0
+
+
+def backoff(state: RetryCallState) -> float:
+    """Exponential, from 2 s to 2 minutes, or longer if the server asks for longer."""
+    error = state.outcome.exception() if state.outcome else None
+    return max(wait_exponential(min=2, max=120)(state), retry_after(error))
+
+
+@retry(retry=retry_if_exception(transient), stop=stop_after_attempt(8), wait=backoff, reraise=True)
 def http_get(url: str, headers: dict[str, str] | None = None) -> bytes:
     if not url.startswith("https://"):
         msg = f"https only: {url}"
