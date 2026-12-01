@@ -1,9 +1,19 @@
+import base64
+import json
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
+import pytest
+
+from everything_is_tokens import collect
+from everything_is_tokens.collect import Item
 from everything_is_tokens.collect.sources.dialogue import (
+    OPEN_PARLIAMENT,
     Turn,
     committee_turns,
     crec_turns,
+    fetch,
     hansard_times,
     hansard_turns,
     render,
@@ -186,3 +196,69 @@ def test_speakers_count_a_member_once_with_or_without_seat() -> None:
         (None, ["h"]),
     ]
     assert speakers(turns) == 1
+
+
+MODS = b"""<mods xmlns="http://www.loc.gov/mods/v3">
+<extension><dateIngested>2026-11-19</dateIngested></extension>
+<relatedItem type="constituent"><titleInfo><title>DISMANTLE  FOREIGN SCAM SYNDICATES ACT</title></titleInfo>
+<extension><granuleClass>HOUSE</granuleClass><accessId>CREC-2026-11-18-pt1-PgH6262</accessId>
+<congMember role="SPEAKING"/><congMember role="SPEAKING"/></extension></relatedItem>
+<relatedItem type="constituent"><titleInfo><title>RECESS</title></titleInfo>
+<extension><granuleClass>HOUSE</granuleClass><accessId>CREC-2026-11-18-pt1-PgH6267</accessId>
+<congMember role="SPEAKING"/></extension></relatedItem>
+</mods>"""
+
+
+def test_fetch_reads_each_kind_of_record_from_its_api(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    committee = "https://committees.parliament.uk/oralevidence/18233/html/"
+    hansard = "https://hansard.parliament.uk/Lords/2026-11-24/debates/5E1A-B2/InterestRates"
+    alone = "https://hansard.parliament.uk/Lords/2026-11-24/debates/5E1A-B3/Statement"
+    crec = "https://www.govinfo.gov/content/pkg/CREC-2026-11-18/html/CREC-2026-11-18-pt1-PgH6262.htm"
+    session = {
+        "id": 18233,
+        "publicationDate": "2026-11-20T11:34:23",
+        "document": {"documentId": 316296},
+        "committees": [{"id": 378, "name": "Culture, Media and Sport Committee"}],
+        "committeeBusinesses": [{"title": "Children's TV"}],
+    }
+    transcript = {"data": base64.b64encode(COMMITTEE.encode("utf-8-sig")).decode()}
+    statement = debate("Statement", [entry("I beg to move.", "hs_Para", "Lord Fox (LD)")], [])
+    evidence = "https://committees-api.parliament.uk/api/OralEvidence/18233"
+    debates = "https://hansard-api.parliament.uk/debates/debate"
+    responses = {
+        evidence: json.dumps(session).encode(),
+        f"{evidence}/Document/Html": json.dumps(transcript).encode(),
+        f"{debates}/5E1A-B2.json": json.dumps(HANSARD).encode(),
+        f"{debates}/5E1A-B3.json": json.dumps(statement).encode(),
+        "https://www.govinfo.gov/metadata/pkg/CREC-2026-11-18/mods.xml": MODS,
+        crec: CREC.encode(),
+    }
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "http_get", responses.__getitem__)
+    title = "Culture, Media and Sport Committee, oral evidence: Children's TV"
+    published = datetime(2026, 11, 20, 11, 34, 23, tzinfo=UTC)
+    body = render(committee_turns(COMMITTEE))
+    assert fetch(committee) == Item(
+        "dialogue", "dialogue", committee, published, OPEN_PARLIAMENT, title, body
+    )
+    lords = fetch(hansard)
+    assert isinstance(lords, Item)
+    assert (lords.title, lords.published) == ("Interest Rates", datetime(2026, 11, 24, 15, 10, tzinfo=UTC))
+    assert fetch(alone) == "1 speakers"
+    house = fetch(crec)
+    assert isinstance(house, Item)
+    assert (house.title, house.published) == (
+        "DISMANTLE FOREIGN SCAM SYNDICATES ACT",
+        datetime(2026, 11, 19, tzinfo=UTC),
+    )
+    assert house.body == render(crec_turns(CREC))
+    assert (
+        fetch(crec.replace("PgH6262", "PgH6267"))
+        == "not a House or Senate debate with two or more Members speaking"
+    )
+    assert (
+        fetch("https://example.org/")
+        == "not a committee oral evidence, Hansard debate or Congressional Record URL"
+    )

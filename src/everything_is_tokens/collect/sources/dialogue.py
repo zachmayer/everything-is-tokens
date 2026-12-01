@@ -7,6 +7,8 @@
 - US Congressional Record (govinfo.gov package and granule files, no API key): House and Senate floor
   proceedings with at least two Members speaking; one per title.
 
+A URL's session, debate or granule is read from the same sources by the id in it.
+
 The first round yields about 40% committee evidence, 30% Hansard and 30% Congressional Record of
 `limit`; later rounds fill from whichever sub-source still has documents. Each document is one
 session or debate item, whole; one too long for a document is skipped. Material that was not
@@ -19,7 +21,7 @@ import re
 from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from itertools import islice
+from itertools import chain, islice
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -107,13 +109,23 @@ def speakers(turns: list[Turn]) -> int:
     return len({re.sub(r"\s*\(.*", "", speaker) for speaker, _ in turns if speaker})
 
 
-def accept(item: Item, turns: list[Turn], month: str) -> bool:
-    reason = check(item, month)
-    if reason is None and speakers(turns) < MIN_SPEAKERS:
-        reason = f"{speakers(turns)} speakers"
-    if reason is not None:
-        skip(item.url, reason)
-    return reason is None
+def as_item(url: str, published: datetime, license_id: str, title: str, turns: list[Turn]) -> Item | str:
+    """The session or debate as an Item, or why it can't be one: fewer than MIN_SPEAKERS speakers."""
+    if speakers(turns) < MIN_SPEAKERS:
+        return f"{speakers(turns)} speakers"
+    return Item(DOMAIN, SOURCE, url, published, license_id, title, render(turns))
+
+
+def accepted(url: str, month: str) -> Item | None:
+    """The document at url when it is one passing check(); otherwise None, saying why."""
+    item = fetch(url)
+    if isinstance(item, str):
+        skip(url, item)
+        return None
+    if (reason := check(item, month)) is not None:
+        skip(url, reason)
+        return None
+    return item
 
 
 # UK Parliament committee oral evidence
@@ -169,7 +181,7 @@ def committee_turns(html: str) -> list[Turn]:
     return prune(turns)
 
 
-def committee_items(month: str) -> Iterator[Item]:
+def committee_urls(month: str) -> Iterator[str]:
     start, end = month_bounds(month)
     sessions: list[dict[str, Any]] = []
     while True:
@@ -181,37 +193,40 @@ def committee_items(month: str) -> Iterator[Item]:
         sessions += page["items"]
         if not page["items"] or len(sessions) >= page["totalResults"]:
             break
-    candidates: list[tuple[str, dict[str, Any]]] = []
+    candidates: list[tuple[str, int]] = []  # (url, committee id)
     for session in sessions:
         spoken = session["activityStartDate"] or session["meetingDate"]
         if not (spoken and session["publicationDate"] and session["document"]):
             continue
         if in_month(utc(spoken), month) and in_month(utc(session["publicationDate"]), month):
-            candidates.append(
-                (f"https://committees.parliament.uk/oralevidence/{session['id']}/html/", session)
-            )
+            url = f"https://committees.parliament.uk/oralevidence/{session['id']}/html/"
+            candidates.append((url, session["committees"][0]["id"]))
     taken: Counter[int] = Counter()
     bodies: set[str] = set()  # a session can be listed twice with the same transcript
-    for url, session in sorted(candidates, key=lambda candidate: url_hash(candidate[0])):
-        committee = session["committees"][0]
-        if taken[committee["id"]] >= PER_COMMITTEE:
+    for url, committee in sorted(candidates, key=lambda candidate: url_hash(candidate[0])):
+        if taken[committee] >= PER_COMMITTEE:
             continue
-        document = json.loads(
-            cached_get(f"{COMMITTEES_API}/OralEvidence/{session['id']}/Document/Html", SOURCE)
-        )
-        turns = committee_turns(base64.b64decode(document["data"]).decode("utf-8-sig"))
-        businesses = session["committeeBusinesses"]
-        topic = f": {businesses[0]['title']}" if businesses else ""
-        title = f"{committee['name']}, oral evidence{topic}"
-        item = Item(
-            DOMAIN, SOURCE, url, utc(session["publicationDate"]), OPEN_PARLIAMENT, title, render(turns)
-        )
+        item = accepted(url, month)
+        if item is None:
+            continue
         if item.body in bodies:
             skip(url, "same transcript as an earlier session")
-        elif accept(item, turns, month):
-            taken[committee["id"]] += 1
-            bodies.add(item.body)
-            yield item
+            continue
+        taken[committee] += 1
+        bodies.add(item.body)
+        yield url
+
+
+def committee_item(url: str, session_id: str) -> Item | str:
+    session = json.loads(cached_get(f"{COMMITTEES_API}/OralEvidence/{session_id}", SOURCE))
+    if not (session["publicationDate"] and session["document"]):
+        return "no published transcript"
+    document = json.loads(cached_get(f"{COMMITTEES_API}/OralEvidence/{session_id}/Document/Html", SOURCE))
+    turns = committee_turns(base64.b64decode(document["data"]).decode("utf-8-sig"))
+    businesses = session["committeeBusinesses"]
+    topic = f": {businesses[0]['title']}" if businesses else ""
+    title = f"{session['committees'][0]['name']}, oral evidence{topic}"
+    return as_item(url, utc(session["publicationDate"]), OPEN_PARLIAMENT, title, turns)
 
 
 def utc(timestamp: str) -> datetime:
@@ -270,9 +285,9 @@ def hansard_times(debate: dict[str, Any]) -> list[str]:
     return times + [time for child in debate["ChildDebates"] for time in hansard_times(child)]
 
 
-def hansard_candidates(month: str) -> list[tuple[str, str, str]]:
-    """(url, debate id, title) of each top-level debate item, and of each department's oral
-    questions, on the month's sitting days."""
+def hansard_candidates(month: str) -> list[tuple[str, str]]:
+    """(url, title) of each top-level debate item, and of each department's oral questions, on the
+    month's sitting days."""
     start, _ = month_bounds(month)
     candidates = []
     for house, sections in HANSARD_SECTIONS.items():
@@ -297,24 +312,23 @@ def hansard_candidates(month: str) -> list[tuple[str, str, str]]:
                             title = clean(node["Title"])
                             slug = re.sub(r"[^A-Za-z0-9]", "", title)
                             url = f"https://hansard.parliament.uk/{house}/{date}/debates/{node['ExternalId']}/{slug}"
-                            candidates.append((url, node["ExternalId"], title))
+                            candidates.append((url, title))
     return candidates
 
 
-def hansard_items(month: str) -> Iterator[Item]:
+def hansard_urls(month: str) -> Iterator[str]:
     seen: set[str] = set()
-    for url, debate_id, title in sorted(
-        hansard_candidates(month), key=lambda candidate: url_hash(candidate[0])
-    ):
-        if title.lower() in seen:
-            continue
-        debate = json.loads(cached_get(f"{HANSARD_API}/debates/debate/{debate_id}.json", SOURCE))
-        turns = hansard_turns(debate)
-        published = utc(max(hansard_times(debate), default=debate["Overview"]["Date"]))
-        item = Item(DOMAIN, SOURCE, url, published, OPEN_PARLIAMENT, title, render(turns))
-        if accept(item, turns, month):
+    for url, title in sorted(hansard_candidates(month), key=lambda candidate: url_hash(candidate[0])):
+        if title.lower() not in seen and accepted(url, month) is not None:
             seen.add(title.lower())
-            yield item
+            yield url
+
+
+def hansard_item(url: str, debate_id: str) -> Item | str:
+    debate = json.loads(cached_get(f"{HANSARD_API}/debates/debate/{debate_id}.json", SOURCE))
+    turns = hansard_turns(debate)
+    published = utc(max(hansard_times(debate), default=debate["Overview"]["Date"]))
+    return as_item(url, published, OPEN_PARLIAMENT, clean(debate["Overview"]["Title"]), turns)
 
 
 # US Congressional Record
@@ -368,45 +382,56 @@ def crec_turns(html: str) -> list[Turn]:
     return prune(turns)
 
 
-def crec_candidates(month: str) -> list[tuple[str, str, datetime]]:
-    """(url, title, publication date) of each House and Senate granule with two or more Members
-    speaking in the month's daily issues."""
-    sitemap = http_get(f"{GOVINFO}/sitemap/CREC_{month[:4]}_sitemap.xml").decode()  # grows all year
-    candidates = []
-    for package in sorted(set(re.findall(rf"CREC-{month}-\d\d", sitemap))):
-        mods = lxml.etree.fromstring(cached_get(f"{GOVINFO}/metadata/pkg/{package}/mods.xml", SOURCE))
-        ingested = utc(mods.findtext(f"{MODS}extension/{MODS}dateIngested") or "")
-        for granule in mods.iterfind(f"{MODS}relatedItem[@type='constituent']"):
-            extension = granule.find(f"{MODS}extension")
-            if extension is None or extension.findtext(f"{MODS}granuleClass") not in {"HOUSE", "SENATE"}:
-                continue
-            if len(extension.findall(f"{MODS}congMember[@role='SPEAKING']")) < 2:  # noqa: PLR2004 -- a dialogue
-                continue
-            granule_id = extension.findtext(f"{MODS}accessId")
-            url = f"{GOVINFO}/content/pkg/{package}/html/{granule_id}.htm"
-            candidates.append((url, clean(granule.findtext(f"{MODS}titleInfo/{MODS}title") or ""), ingested))
-    return candidates
-
-
-def crec_items(month: str) -> Iterator[Item]:
-    seen: set[str] = set()
-    for url, title, published in sorted(crec_candidates(month), key=lambda candidate: url_hash(candidate[0])):
-        if title.lower() in seen:
+def crec_granules(package: str) -> dict[str, tuple[str, datetime]]:
+    """(title, publication date) of each House and Senate granule of a daily issue with two or more
+    Members speaking, by URL."""
+    mods = lxml.etree.fromstring(cached_get(f"{GOVINFO}/metadata/pkg/{package}/mods.xml", SOURCE))
+    ingested = utc(mods.findtext(f"{MODS}extension/{MODS}dateIngested") or "")
+    granules = {}
+    for granule in mods.iterfind(f"{MODS}relatedItem[@type='constituent']"):
+        extension = granule.find(f"{MODS}extension")
+        if extension is None or extension.findtext(f"{MODS}granuleClass") not in {"HOUSE", "SENATE"}:
             continue
-        turns = crec_turns(cached_get(url, SOURCE).decode())
-        item = Item(DOMAIN, SOURCE, url, published, "public-domain", title, render(turns))
-        if accept(item, turns, month):
+        if len(extension.findall(f"{MODS}congMember[@role='SPEAKING']")) < 2:  # noqa: PLR2004 -- a dialogue
+            continue
+        url = f"{GOVINFO}/content/pkg/{package}/html/{extension.findtext(f'{MODS}accessId')}.htm"
+        granules[url] = (clean(granule.findtext(f"{MODS}titleInfo/{MODS}title") or ""), ingested)
+    return granules
+
+
+def crec_urls(month: str) -> Iterator[str]:
+    sitemap = http_get(f"{GOVINFO}/sitemap/CREC_{month[:4]}_sitemap.xml").decode()  # grows all year
+    packages = sorted(set(re.findall(rf"CREC-{month}-\d\d", sitemap)))
+    candidates = [(url, title) for package in packages for url, (title, _) in crec_granules(package).items()]
+    seen: set[str] = set()
+    for url, title in sorted(candidates, key=lambda candidate: url_hash(candidate[0])):
+        if title.lower() not in seen and accepted(url, month) is not None:
             seen.add(title.lower())
-            yield item
+            yield url
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
-    streams = {
-        "committee": committee_items(month),
-        "hansard": hansard_items(month),
-        "crec": crec_items(month),
-    }
-    for name, stream in streams.items():
-        yield from islice(stream, round(limit * SHARES[name]))
-    for stream in streams.values():
-        yield from stream
+def crec_item(url: str, package: str) -> Item | str:
+    granules = crec_granules(package)
+    if url not in granules:
+        return "not a House or Senate debate with two or more Members speaking"
+    title, published = granules[url]
+    turns = crec_turns(cached_get(url, SOURCE).decode())
+    return as_item(url, published, "public-domain", title, turns)
+
+
+def find(month: str, limit: int) -> Iterator[str]:
+    streams = {"committee": committee_urls(month), "hansard": hansard_urls(month), "crec": crec_urls(month)}
+    shares = [islice(stream, round(limit * SHARES[name])) for name, stream in streams.items()]
+    yield from islice(chain(*shares, *streams.values()), limit)
+
+
+def fetch(url: str) -> Item | str:
+    if match := re.fullmatch(r"https://committees\.parliament\.uk/oralevidence/(\d+)/html/", url):
+        return committee_item(url, match[1])
+    if match := re.fullmatch(
+        r"https://hansard\.parliament\.uk/(?:Commons|Lords)/[\d-]+/debates/([\w-]+)/\w+", url
+    ):
+        return hansard_item(url, match[1])
+    if match := re.fullmatch(r"https://www\.govinfo\.gov/content/pkg/(CREC-[\d-]+)/html/[\w-]+\.htm", url):
+        return crec_item(url, match[1])
+    return "not a committee oral evidence, Hansard debate or Congressional Record URL"
