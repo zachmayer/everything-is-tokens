@@ -124,7 +124,7 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
                 for low, high in zip(table["rank_low"], table["rank_high"], strict=True)
             ],
             "Model": [labels[name] for name in table.index],
-            "Logloss per byte": table["cross_entropy"].map("{:.3f}".format).to_numpy(),
+            "Cross-entropy per byte": table["cross_entropy"].map("{:.3f}".format).to_numpy(),
             "Score": table["score"].map("{:.3f}".format).to_numpy(),
             "Cost per 1,000 documents": table["usd_per_1000"].map("${:.2f}".format).to_numpy(),
         }
