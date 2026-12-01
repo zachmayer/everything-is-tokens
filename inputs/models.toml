@@ -1,6 +1,8 @@
 # One table per model; the table name is its short name in reports. Every key is required.
-# start_token: from `make calibrate`, the start or end-of-text token giving calibrations/calibration.md the lowest cross-entropy.
+# hf, revision: the Hugging Face repo, and the full commit hash of the weights scored.
 # gpu: one Modal GPU, "H100!" (no substitution) or "H200".
+# start_token: from `make calibrate`, the token giving calibrations/calibration.md the lowest cross-entropy.
+# trust_remote_code: whether the model runs Python from its Hugging Face repo.
 # base: a pretrained checkpoint; false for chat-tuned models, which score raw text worse.
 # gated: its Hugging Face repo needs an accepted licence; Modal downloads it with the huggingface secret.
 
