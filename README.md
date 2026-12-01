@@ -2,7 +2,7 @@
 
 Simple, effective benchmark for local LLMs, runable on a single workstation or a high-memory laptop.
 
-Higher scores = more intelligent, across many domains.
+Scores range 0-1. Higher = more intelligent, across many domains.
 
 <!-- results:start -->
 |   Rank | Model                               |   Score |   Cost per 1,000 documents |
