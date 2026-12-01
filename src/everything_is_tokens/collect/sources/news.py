@@ -6,6 +6,8 @@
 - ProPublica (CC BY-NC-ND 3.0: allowed for this private research set): the WordPress API.
 - 360info (CC BY 4.0): the WordPress API.
 
+A WordPress outlet's post is read from its API by the URL's slug.
+
 Each outlet's candidates are ordered by sha1(url); outlets take turns, one document each, at most
 PER_OUTLET documents per outlet and PER_KEY per author or series (Global Voices' Spotlights, ProPublica's
 series). Leading and trailing editor's notes, bylines, author bios, credits
@@ -19,8 +21,9 @@ import html
 import json
 import re
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime
+from itertools import islice
 from urllib.parse import urlencode
 
 import lxml.etree
@@ -47,6 +50,9 @@ PAGE_SIZE = 100  # the WordPress API's maximum
 REQUEST_PAUSE = 1.0  # seconds between uncached requests
 GRAPHIC_SENTENCES = 5  # chart notes run to 3 sentences; storytelling graphics to 7 or more
 CONVERSATION_EDITIONS = ["us", "uk", "au", "africa", "ca", "global", "nz", "europe"]
+GLOBAL_VOICES = "https://globalvoices.org/wp-json/wp/v2/posts"
+PROPUBLICA = "https://www.propublica.org/wp-json/wp/v2/posts"
+INFO360 = "https://360info.org/wp-json/wp/v2/posts"
 
 REPUBLISHED = re.compile(
     r"originally (?:published|appeared)|republished|first (?:published|appeared) (?:in|on|by)"
@@ -68,7 +74,6 @@ KEEP = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "blockquote", "tabl
 HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 
 type Built = tuple[Item, list[str]] | str  # the item and its author/series keys, or why it was skipped
-type Candidate = tuple[str, Callable[[], Built]]
 
 
 def text_of(fragment: str) -> str:
@@ -161,17 +166,29 @@ def utc(stamp: str) -> datetime:
     return datetime.fromisoformat(stamp.removesuffix("Z")).replace(tzinfo=UTC)
 
 
-def wordpress_posts(api: str, month: str, fields: str) -> list[dict]:
+def wordpress_links(api: str, month: str) -> list[str]:
+    """The links of an outlet's posts published in the month."""
     start, end = (f"{bound:%Y-%m-%dT%H:%M:%S}" for bound in month_bounds(month))
-    posts, page = [], 1
+    links, page = [], 1
     while True:
         params = {"after": start, "before": end, "per_page": PAGE_SIZE, "page": page}
-        query = urlencode({**params, "orderby": "date", "order": "asc", "_fields": fields})
+        query = urlencode({**params, "orderby": "date", "order": "asc", "_fields": "link"})
         batch = json.loads(cached_get(f"{api}?{query}", SOURCE, spacing=REQUEST_PAUSE))
-        posts += batch
+        links += [post["link"] for post in batch]
         if len(batch) < PAGE_SIZE:
-            return posts
+            return links
         page += 1
+
+
+def slug(url: str) -> str:
+    return url.rstrip("/").rsplit("/", 1)[-1]
+
+
+def wordpress_post(api: str, fields: str, url: str) -> dict | str:
+    """The post at url, read from the outlet's WordPress API by its slug, or why there is none."""
+    query = urlencode({"slug": slug(url), "_fields": fields})
+    posts = json.loads(cached_get(f"{api}?{query}", SOURCE, spacing=REQUEST_PAUSE))
+    return next((post for post in posts if post["link"] == url), "no post at this URL")
 
 
 def wordpress_item(post: dict, license_id: str, caption_xpath: str) -> Item | str:
@@ -182,23 +199,19 @@ def wordpress_item(post: dict, license_id: str, caption_xpath: str) -> Item | st
     return Item(DOMAIN, SOURCE, post["link"], utc(post["date_gmt"]), license_id, title, body)
 
 
-def global_voices(month: str) -> list[Candidate]:
-    fields = "id,date_gmt,link,title,content,author"
-    posts = wordpress_posts("https://globalvoices.org/wp-json/wp/v2/posts", month, fields)
-
-    def build(post: dict) -> Built:
-        slug = post["link"].rstrip("/").rsplit("/", 1)[-1]
-        if slug.startswith(("support-global-voices", "global-voices-")):
-            return "an announcement by the outlet"
-        item = wordpress_item(post, "CC-BY-3.0", "")
-        if isinstance(item, str):
-            return item
-        keys = [f"globalvoices-author:{post['author']}"]
-        if series := re.search(r"Spotlight series, “([^”]+)”", text_of(post["content"]["rendered"])):
-            keys.append(f"globalvoices-series:{series.group(1)}")
-        return item, keys
-
-    return [(post["link"], lambda post=post: build(post)) for post in posts]
+def global_voices(url: str) -> Built:
+    if slug(url).startswith(("support-global-voices", "global-voices-")):
+        return "an announcement by the outlet"
+    post = wordpress_post(GLOBAL_VOICES, "id,date_gmt,link,title,content,author", url)
+    if isinstance(post, str):
+        return post
+    item = wordpress_item(post, "CC-BY-3.0", "")
+    if isinstance(item, str):
+        return item
+    keys = [f"globalvoices-author:{post['author']}"]
+    if series := re.search(r"Spotlight series, “([^”]+)”", text_of(post["content"]["rendered"])):
+        keys.append(f"globalvoices-series:{series.group(1)}")
+    return item, keys
 
 
 def narrative_in_graphics(fragment: str) -> bool:
@@ -210,41 +223,32 @@ def narrative_in_graphics(fragment: str) -> bool:
     return any(graphic.text_content().count(". ") >= GRAPHIC_SENTENCES for graphic in nodes(root, graphics))
 
 
-def propublica(month: str) -> list[Candidate]:
-    fields = "id,date_gmt,link,title,content,series,yoast_head_json.author"
-    posts = wordpress_posts("https://www.propublica.org/wp-json/wp/v2/posts", month, fields)
-
-    def build(post: dict) -> Built:
-        if (
-            not post["link"].startswith("https://www.propublica.org/article/")
-            or "photo-essay" in post["link"]
-        ):
-            return "not an article"
-        if narrative_in_graphics(post["content"]["rendered"]):
-            return "part of the story told inside an interactive graphic"
-        item = wordpress_item(post, "CC-BY-NC-ND-3.0", './/span[@class="attribution__caption"]')
-        if isinstance(item, str):
-            return item
-        authors = re.split(r",\s*(?:and\s+)?|\s+and\s+", post.get("yoast_head_json", {}).get("author", ""))
-        keys = [f"propublica-author:{a}" for a in authors if a] + [
-            f"propublica-series:{s}" for s in post["series"]
-        ]
-        return item, keys
-
-    return [(post["link"], lambda post=post: build(post)) for post in posts]
+def propublica(url: str) -> Built:
+    if not url.startswith("https://www.propublica.org/article/") or "photo-essay" in url:
+        return "not an article"
+    post = wordpress_post(PROPUBLICA, "id,date_gmt,link,title,content,series,yoast_head_json.author", url)
+    if isinstance(post, str):
+        return post
+    if narrative_in_graphics(post["content"]["rendered"]):
+        return "part of the story told inside an interactive graphic"
+    item = wordpress_item(post, "CC-BY-NC-ND-3.0", './/span[@class="attribution__caption"]')
+    if isinstance(item, str):
+        return item
+    authors = re.split(r",\s*(?:and\s+)?|\s+and\s+", post.get("yoast_head_json", {}).get("author", ""))
+    keys = [f"propublica-author:{a}" for a in authors if a] + [
+        f"propublica-series:{s}" for s in post["series"]
+    ]
+    return item, keys
 
 
-def info360(month: str) -> list[Candidate]:
-    fields = "id,date_gmt,link,title,content,categories"
-    posts = wordpress_posts("https://360info.org/wp-json/wp/v2/posts", month, fields)
-
-    def build(post: dict) -> Built:
-        item = wordpress_item(post, "CC-BY-4.0", "")
-        if isinstance(item, str):
-            return item
-        return item, []
-
-    return [(post["link"], lambda post=post: build(post)) for post in posts]
+def info360(url: str) -> Built:
+    post = wordpress_post(INFO360, "id,date_gmt,link,title,content,categories", url)
+    if isinstance(post, str):
+        return post
+    item = wordpress_item(post, "CC-BY-4.0", "")
+    if isinstance(item, str):
+        return item
+    return item, []
 
 
 def conversation_urls(sitemap: str, month: str) -> list[str]:
@@ -256,6 +260,16 @@ def conversation_urls(sitemap: str, month: str) -> list[str]:
         for entry in tree.findall("s:url", ns)
         if (entry.findtext("s:lastmod", namespaces=ns) or "").startswith(month)
     ]
+
+
+def conversation_month(month: str) -> list[str]:
+    """Article URLs in the English editions' sitemaps last modified in the month."""
+    urls: set[str] = set()
+    for edition in CONVERSATION_EDITIONS:
+        # Not cached: the year's sitemap grows every month.
+        sitemap = http_get(f"https://theconversation.com/{edition}/sitemap_archive_{month[:4]}.xml").decode()
+        urls.update(conversation_urls(sitemap, month))
+    return list(urls)
 
 
 def conversation_item(url: str, page: str) -> Built:
@@ -277,37 +291,32 @@ def conversation_item(url: str, page: str) -> Built:
     return item, [f"conversation-author:{a}" for a in authors]
 
 
-def conversation(month: str) -> list[Candidate]:
-    year = month[:4]
-    urls: set[str] = set()
-    for edition in CONVERSATION_EDITIONS:
-        # Not cached: the year's sitemap grows every month.
-        sitemap = http_get(f"https://theconversation.com/{edition}/sitemap_archive_{year}.xml").decode()
-        urls.update(conversation_urls(sitemap, month))
-
-    def build(url: str) -> Built:
-        return conversation_item(url, cached_get(url, SOURCE, spacing=REQUEST_PAUSE).decode())
-
-    return [(url, lambda url=url: build(url)) for url in urls]
+def conversation(url: str) -> Built:
+    return conversation_item(url, cached_get(url, SOURCE, spacing=REQUEST_PAUSE).decode())
 
 
-OUTLETS: dict[str, Callable[[str], list[Candidate]]] = {
-    "globalvoices": global_voices,
-    "conversation": conversation,
-    "propublica": propublica,
-    "360info": info360,
-}
+def document(url: str) -> Built:
+    """The document at an outlet's URL with its author and series keys, or why it can't be one."""
+    if url.startswith("https://globalvoices.org/"):
+        return global_voices(url)
+    if url.startswith("https://theconversation.com/"):
+        return conversation(url)
+    if url.startswith("https://www.propublica.org/"):
+        return propublica(url)
+    if url.startswith("https://360info.org/"):
+        return info360(url)
+    return "not a Global Voices, Conversation, ProPublica or 360info URL"
 
 
-def take_turns(queues: dict[str, list[Candidate]], month: str) -> Iterator[Item]:
+def take_turns(queues: dict[str, list[str]], month: str) -> Iterator[str]:
     """One document per outlet per turn, each outlet in sha1(url) order, within PER_OUTLET and PER_KEY."""
-    pending = {name: sorted(queue, key=lambda c: url_hash(c[0])) for name, queue in queues.items()}
+    pending = {name: sorted(queue, key=url_hash) for name, queue in queues.items()}
     taken: Counter[str] = Counter()
     while any(pending.values()):
         for name, queue in pending.items():
             while queue and taken[name] < PER_OUTLET:
-                url, build = queue.pop(0)
-                built = build()
+                url = queue.pop(0)
+                built = document(url)
                 if isinstance(built, str):
                     skip(url, built)
                     continue
@@ -319,11 +328,22 @@ def take_turns(queues: dict[str, list[Candidate]], month: str) -> Iterator[Item]
                     skip(url, f"{PER_KEY} already from {crowded[0]}")
                     continue
                 taken.update([name, *keys])
-                yield item
+                yield url
                 break
             if taken[name] >= PER_OUTLET:
                 queue.clear()
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:  # noqa: ARG001 -- the caller stops at limit
-    yield from take_turns({name: outlet(month) for name, outlet in OUTLETS.items()}, month)
+def find(month: str, limit: int) -> Iterator[str]:
+    queues = {
+        "globalvoices": wordpress_links(GLOBAL_VOICES, month),
+        "conversation": conversation_month(month),
+        "propublica": wordpress_links(PROPUBLICA, month),
+        "360info": wordpress_links(INFO360, month),
+    }
+    yield from islice(take_turns(queues, month), limit)
+
+
+def fetch(url: str) -> Item | str:
+    built = document(url)
+    return built if isinstance(built, str) else built[0]

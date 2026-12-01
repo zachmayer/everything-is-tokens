@@ -1,8 +1,11 @@
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import lxml.html
 import pytest
 
+from everything_is_tokens import collect
 from everything_is_tokens.collect import Item
 from everything_is_tokens.collect.sources import news
 
@@ -124,24 +127,62 @@ def test_conversation_urls_keeps_the_months_entries() -> None:
     assert news.conversation_urls(sitemap, "2026-11") == ["https://theconversation.com/a-1"]
 
 
-def candidate(url: str, keys: list[str]) -> news.Candidate:
+def built(url: str, keys: list[str]) -> news.Built:
     item = Item(
         news.DOMAIN, news.SOURCE, url, datetime(2026, 11, 2, tzinfo=UTC), "CC-BY-4.0", "T", "word " * 900
     )
-    return url, lambda: (item, keys)
+    return item, keys
 
 
 def test_take_turns_alternates_outlets_within_caps(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = {f"https://a.example/{n}": built(f"https://a.example/{n}", ["a-author"]) for n in range(5)}
+    documents |= {f"https://b.example/{n}": built(f"https://b.example/{n}", [f"b-{n}"]) for n in range(5)}
+    documents["https://b.example/gone"] = "a podcast"
     monkeypatch.setattr(news, "PER_OUTLET", 3)
-    queues = {
-        "a": [candidate(f"https://a.example/{n}", ["a-author"]) for n in range(5)],
-        "b": [candidate(f"https://b.example/{n}", [f"b-author-{n}"]) for n in range(5)]
-        + [("https://b.example/gone", lambda: "a podcast")],
-    }
-    urls = [item.url for item in news.take_turns(queues, "2026-11")]
+    monkeypatch.setattr(news, "document", documents.__getitem__)
+    queues = {host: [url for url in documents if host in url] for host in ("a.example", "b.example")}
+    urls = list(news.take_turns(queues, "2026-11"))
     hosts = [url.split("/")[2] for url in urls]
     assert hosts == ["a.example", "b.example", "a.example", "b.example", "b.example"]
-    assert urls == [item.url for item in news.take_turns(queues, "2026-11")]
+    assert urls == list(news.take_turns(queues, "2026-11"))
+
+
+def test_fetch_reads_a_post_from_its_outlets_api_by_slug(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    url = "https://360info.org/a-story/"
+    post = {
+        "id": 1,
+        "date_gmt": "2026-11-05T05:25:12",
+        "link": url,
+        "title": {"rendered": "A &#8216;story&#8217;"},
+        "content": {"rendered": LONG},
+        "categories": [],
+    }
+    api = "https://360info.org/wp-json/wp/v2/posts"
+    fields = "_fields=id%2Cdate_gmt%2Clink%2Ctitle%2Ccontent%2Ccategories"
+    moved = {**post, "link": "https://360info.org/2026/moved/"}
+    article = "https://theconversation.com/what-are-ai-chips-297128"
+    responses = {
+        f"{api}?slug=a-story&{fields}": json.dumps([post]).encode(),
+        f"{api}?slug=moved&{fields}": json.dumps([moved]).encode(),
+        article: conversation_page(article).encode(),
+    }
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "http_get", responses.__getitem__)
+    monkeypatch.setattr(news, "REQUEST_PAUSE", 0.0)
+    published = datetime(2026, 11, 5, 5, 25, 12, tzinfo=UTC)
+    body = news.body_from_html(LONG, "")
+    title = "A \u2018story\u2019"
+    assert news.fetch(url) == Item("news", "news", url, published, "CC-BY-4.0", title, body)
+    assert news.fetch("https://360info.org/moved/") == "no post at this URL"
+    conversation = news.fetch(article)
+    assert isinstance(conversation, Item)
+    assert conversation.title == "What are AI chips?"
+    announcement = "https://globalvoices.org/2026/11/02/global-voices-turns-21/"
+    assert news.fetch(announcement) == "an announcement by the outlet"
+    other = "not a Global Voices, Conversation, ProPublica or 360info URL"
+    assert news.fetch("https://example.org/a-story/") == other
 
 
 def test_narrative_in_graphics_tells_stories_from_chart_notes() -> None:
