@@ -1,0 +1,18 @@
+{
+  "hf": "jdopensource/JoyAI-LLM-Flash-Base",
+  "revision": "a0d7225fdab0675e4751f8e5d08f92abf3fd634c",
+  "gpu": "H200",
+  "start_token": "<|begin\u2581of\u2581sentence|>",
+  "trust_remote_code": true,
+  "weights_committed": "2026-02-14T15:08:39.000Z",
+  "candidates": [
+    {
+      "token": "<|begin\u2581of\u2581sentence|>",
+      "nats": 705.621104935376
+    },
+    {
+      "token": "<|end\u2581of\u2581sentence|>",
+      "nats": 725.1325844870116
+    }
+  ]
+}

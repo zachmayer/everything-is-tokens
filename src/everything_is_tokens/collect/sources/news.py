@@ -47,7 +47,7 @@ from everything_is_tokens.collect import (
 
 SOURCE = "news"
 DOMAIN = "news"
-PER_OUTLET = 15
+PER_OUTLET = 17
 PER_KEY = 2
 PAGE_SIZE = 100  # the WordPress API's maximum
 REQUEST_PAUSE = 1.0  # seconds between uncached requests

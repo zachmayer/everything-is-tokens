@@ -18,7 +18,7 @@ figure captions as text, and footnotes as a final "Notes" section. Dropped: auth
 and the funding, ethics, data and contribution statements.
 
 find() lists the month's candidates from those services, orders them by sha1(url) and takes them under
-caps: 10 per discipline, 10 per journal (the megajournals here publish one issue per month or year, so
+caps: 12 per discipline, 12 per journal (the megajournals here publish one issue per month or year, so
 the journal stands in for the issue), and 2 per author. fetch(url) takes the URL find() lists (the DOI,
 https://europepmc.org/article/PMC/<pmcid> for an article without one, or https://arxiv.org/abs/<id>v1)
 and reads that article's own record from the same service; find() takes each candidate through the
@@ -77,8 +77,8 @@ HSSC_FIELDS = "DOI,title,license,published-online,author"
 ARXIV_OAI = "https://oaipmh.arxiv.org/oai"
 ARXIV_SPACING = 3.0  # seconds between arXiv requests, as arXiv asks
 ARXIV_NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "a": "http://arxiv.org/OAI/arXivRaw/"}
-PER_DISCIPLINE = 10
-PER_JOURNAL = 10
+PER_DISCIPLINE = 12
+PER_JOURNAL = 12
 PER_AUTHOR = 2
 
 JOURNALS = {  # Europe PMC journal abbreviation: discipline ("" = from PLOS subjects)

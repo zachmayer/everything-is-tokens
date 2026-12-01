@@ -6,10 +6,10 @@ How the documents are collected and the models scored. [modal/](modal/README.md)
 
 ## Documents
 
-The target is 50 full-length documents in each of 13 domains, all first published in the month. November 2026 has 557. Collecting runs once the month is over:
+The target is 50 full-length documents in each of 13 domains, all first published in the month. November 2026 has 616: 48 to 50 in each domain but specs, which has every eligible design proposal the month produced, 25. Collecting runs once the month is over:
 
 1. `et find --month YYYY-MM` runs each source module in `src/everything_is_tokens/collect/sources/` and lists its documents in `inputs/documents.csv`: one row per document, with its domain, source, URL and file name. Add a row and you add a document.
-2. `et collect --month YYYY-MM` fetches every row and writes it to `inputs/documents/` as Markdown.
+2. `et collect --month YYYY-MM` fetches every row not yet in `inputs/documents/` and writes it there as Markdown. Trash a document to fetch it again.
 
 Collecting needs `gh auth login` (for GitHub) and `pdftotext` (`make install` installs it). Sources change over time, so the committed documents are the benchmark's input, not a rerun.
 
@@ -22,7 +22,7 @@ Collecting needs `gh auth login` (for GitHub) and `pdftotext` (`make install` in
 | law | `law` | US courts of appeals opinions; Federal Register rules and proposed rules (summary and discussion, not the regulatory text) |
 | finance | `econ` | Federal Reserve speeches, notes and FOMC minutes; Congressional Research Service reports; Monthly Labor Review |
 | reference, multilingual | `wikipedia` | New Wikipedia articles: English; French, German, Spanish, Japanese, Chinese |
-| news | `news` | Global Voices, 360info |
+| news | `news` | Global Voices, 360info, EFF Deeplinks |
 | dialogue | `dialogue` | UK committee evidence and Hansard; US Congressional Record |
 | fiction | `fiction` | SCP Wiki, Backrooms wiki, Wanderers' Library |
 | specs | `specs` | Design proposals from open-source projects (PEPs, Rust RFCs, KEPs, EIPs, BIPs and others) |

@@ -59,6 +59,22 @@ start_token = "<|end_of_text|>"
 trust_remote_code = false
 base = true
 
+["joyai-llm-flash-base"]
+hf = "jdopensource/JoyAI-LLM-Flash-Base"
+revision = "a0d7225fdab0675e4751f8e5d08f92abf3fd634c"
+gpu = "H200"
+start_token = "<|begin\u2581of\u2581sentence|>"
+trust_remote_code = true
+base = true
+
+["k2-horizon-32b-base"]
+hf = "IFM/K2-Horizon-32B"
+revision = "62c862fffffa4955792d5ed89d3101e300b66115"
+gpu = "H200"
+start_token = "<|begin_of_text|>"
+trust_remote_code = true
+base = true
+
 [kimi-linear-48b-a3b-base]
 hf = "moonshotai/Kimi-Linear-48B-A3B-Base"
 revision = "3b171c17bfc4ee348599b6781a2ca8715c21c8dc"
@@ -99,6 +115,22 @@ start_token = "<s>"
 trust_remote_code = false
 base = true
 
+["mistral-nemo-12b-base"]
+hf = "mistralai/Mistral-Nemo-Base-2407"
+revision = "a4477a2f977929a969745b69bbd62e03043551a5"
+gpu = "H100!"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+
+["mistral-small-3.1-24b-base"]
+hf = "mistralai/Mistral-Small-3.1-24B-Base-2503"
+revision = "ba6496e3dce1d0bdc93848804b1d4b9d5f3c57bc"
+gpu = "H100!"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+
 [muse-glimmer-30b]
 hf = "meta-models/Muse-Glimmer-30B"
 revision = "1297fd7dfeac4598948a5d15886968435c81c2b7"
@@ -106,6 +138,14 @@ gpu = "H100!"
 start_token = "<|begin_of_text|>"
 trust_remote_code = false
 base = false
+
+["nemotron-3-nano-30b-a3b-base"]
+hf = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16"
+revision = "e0ac9ee3dfd02be21b5479edfc2f671ed269d0a2"
+gpu = "H100!"
+start_token = "</s>"
+trust_remote_code = false
+base = true
 
 ["nemotron-3.5-lightning-30b-a3b-base"]
 hf = "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16"
@@ -123,10 +163,50 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
 
+["qwen2.5-14b"]
+hf = "Qwen/Qwen2.5-14B"
+revision = "97e1e76335b7017d8f67c08a19d103c0504298c9"
+gpu = "H100!"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
+
+["qwen2.5-32b"]
+hf = "Qwen/Qwen2.5-32B"
+revision = "1818d35814b8319459f4bd55ed1ac8709630f003"
+gpu = "H200"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
+
+["qwen3-14b-base"]
+hf = "Qwen/Qwen3-14B-Base"
+revision = "0b0bd3732e2c374d483664439ea334928b65f304"
+gpu = "H100!"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
+
+["qwen3-30b-a3b-base"]
+hf = "Qwen/Qwen3-30B-A3B-Base"
+revision = "1b75feb79f60b8dc6c5bc769a898c206a1c6a4f9"
+gpu = "H100!"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
+
 ["qwen3.5-35b-a3b-base"]
 hf = "Qwen/Qwen3.5-35B-A3B-Base"
 revision = "0f0813072d2358973511097385626f21fcb6d422"
 gpu = "H200"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
+
+["qwen3.5-9b-base"]
+hf = "Qwen/Qwen3.5-9B-Base"
+revision = "68c46c4b3498877f3ef123c856ecfde50c39f404"
+gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true

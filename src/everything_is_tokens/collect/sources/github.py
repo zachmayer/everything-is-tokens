@@ -11,7 +11,7 @@ Each is then checked: no commit before the month, no AI co-author trailer or AI 
 absent at the PR's base, no generated header, minified or data-like text, and at most half its lines
 taken from files the PR deleted or cut down.
 
-At most 2 files per repo and per PR author, 1 per PR, 10 per language. The URL is the file's blob at
+At most 3 files per repo, 2 per PR author, 1 per PR and 10 per language. The URL is the file's blob at
 the merge commit. fetch(url) reads the rest from GitHub: published is the mergedAt of the PR merged as
 that commit, which must have added the file; the license is the repo's SPDX id, one of LICENSES.
 GraphQL responses are cached under outputs/cache/github/.
@@ -70,7 +70,7 @@ REPOS = (
 LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MPL-2.0"}
 MIN_STARS = 1_000
 CREATED_BEFORE = datetime(2024, 1, 1, tzinfo=UTC)
-PER_REPO, PER_AUTHOR, PER_LANGUAGE = 2, 2, 10
+PER_REPO, PER_AUTHOR, PER_LANGUAGE = 3, 2, 10
 MAX_PR_FILES = 100  # the files connection's page; bigger PRs are mass moves, vendoring or codegen
 MIN_ADDED_LINES = 60  # fewer lines can't make 4,000 bytes
 WINDOW_DAYS = 3  # search returns at most 1,000 PRs per query

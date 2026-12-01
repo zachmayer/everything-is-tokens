@@ -1,0 +1,18 @@
+{
+  "hf": "IFM/K2-Horizon-32B",
+  "revision": "62c862fffffa4955792d5ed89d3101e300b66115",
+  "gpu": "H200",
+  "start_token": "<|begin_of_text|>",
+  "trust_remote_code": true,
+  "weights_committed": "2026-09-06T18:38:23.000Z",
+  "candidates": [
+    {
+      "token": "<|begin_of_text|>",
+      "nats": 736.0634401020361
+    },
+    {
+      "token": "<|endoftext|>",
+      "nats": 806.5260023879637
+    }
+  ]
+}
