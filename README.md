@@ -1,4 +1,4 @@
-# Zach Bench
+# Everything is Tokens Bench
 
 How well open models predict text written after they were trained.
 
