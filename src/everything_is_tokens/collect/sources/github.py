@@ -7,13 +7,14 @@ fixture, snapshot, data or translation, and the PR merged into the default branc
 by a bot, isn't a revert or backport, has no AI label, and touched at most 100 files.
 
 Candidates are taken in sha1(url) order within each language group, one group at a time in turn.
-Each is then checked: no commit before the previous month, no AI co-author trailer or AI disclosure,
-the path absent at the PR's base, no generated header, minified or data-like text, and at most half
-its lines taken from files the PR deleted or cut down.
+Each is then checked: no commit before the month, no AI co-author trailer or AI disclosure, the path
+absent at the PR's base, no generated header, minified or data-like text, and at most half its lines
+taken from files the PR deleted or cut down.
 
 At most 2 files per repo and per PR author, 1 per PR, 10 per language. The URL is the file's blob at
-the merge commit; published is the PR's mergedAt; the license is the repo's SPDX id. GraphQL
-responses are cached under outputs/cache/github/.
+the merge commit. fetch(url) reads the rest from GitHub: published is the mergedAt of the PR merged as
+that commit, which must have added the file; the license is the repo's SPDX id, one of LICENSES.
+GraphQL responses are cached under outputs/cache/github/.
 """
 
 import hashlib
@@ -152,6 +153,17 @@ query($owner: String!, $name: String!, $number: Int!) {
   } }
 }
 """
+# The repo's license and language, and the PRs search finds for a commit. (A commit's
+# associatedPullRequests won't do: for a PR merged in a rollup, as in rust-lang/rust, it's the rollup.)
+MERGED = """
+query($owner: String!, $name: String!, $q: String!) {
+  repository(owner: $owner, name: $name) { licenseInfo { spdxId } primaryLanguage { name } }
+  search(query: $q, type: ISSUE, first: 100) {
+    nodes { ... on PullRequest { mergedAt baseRefOid mergeCommit { oid } } }
+  }
+}
+"""
+BLOB_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/blob/([0-9a-f]{40})/(.+)")
 
 
 @cache
@@ -424,19 +436,25 @@ def copy_reason(candidate: dict, text: str, month: str) -> str | None:
     return None
 
 
-def file_reason(candidate: dict, month: str) -> tuple[str | None, str]:
-    """(why the candidate fails the checks that need more requests or None, its text)."""
-    repo, pr, path = candidate["repo"], candidate["pr"], candidate["path"]
-    owner, name = repo.split("/")
-    detail = graphql(DETAIL, {"owner": owner, "name": name, "number": pr["number"]})
-    if (reason := commits_reason(detail["repository"]["pullRequest"], month)) is not None:
-        return reason, ""
-    new, before = blobs(repo, [f"{pr['mergeCommit']['oid']}:{path}", f"{pr['baseRefOid']}:{path}"])
+def added(repo: str, merge: str, base: str, path: str) -> tuple[str | None, str]:
+    """(why the file isn't text added by the PR merged as commit `merge`, or None; its text)."""
+    new, before = blobs(repo, [f"{merge}:{path}", f"{base}:{path}"])
     if new is None or new["isBinary"] or new["text"] is None:
         return "missing or binary at the merge commit", ""
     if before is not None:
         return "already at the PR's base", ""
-    return content_reason(new["text"]) or copy_reason(candidate, new["text"], month), new["text"]
+    return None, new["text"]
+
+
+def file_reason(candidate: dict, month: str) -> str | None:
+    """Why the candidate fails the checks that need more requests, or None."""
+    repo, pr, path = candidate["repo"], candidate["pr"], candidate["path"]
+    owner, name = repo.split("/")
+    detail = graphql(DETAIL, {"owner": owner, "name": name, "number": pr["number"]})
+    if (reason := commits_reason(detail["repository"]["pullRequest"], month)) is not None:
+        return reason
+    reason, text = added(repo, pr["mergeCommit"]["oid"], pr["baseRefOid"], path)
+    return reason or content_reason(text) or copy_reason(candidate, text, month)
 
 
 def interleave(found: list[dict]) -> list[dict]:
@@ -449,7 +467,39 @@ def interleave(found: list[dict]) -> list[dict]:
     return [candidate for round_ in rounds for candidate in round_ if candidate is not None]
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
+def fetch(url: str) -> Item | str:
+    """The file at a blob URL, as one fenced block."""
+    match = BLOB_URL.fullmatch(url)
+    if match is None:
+        return "not a file at a commit on GitHub"
+    repo, oid, path = match.groups()
+    owner, name = repo.split("/")
+    query = {"owner": owner, "name": name, "q": f"repo:{repo} is:pr is:merged {oid}"}
+    answer = graphql(MERGED, query)
+    spdx = (answer["repository"]["licenseInfo"] or {}).get("spdxId")
+    lang = language(path, (answer["repository"]["primaryLanguage"] or {}).get("name"))
+    merged = [pr for pr in answer["search"]["nodes"] if pr and pr["mergeCommit"] == {"oid": oid}]
+    if spdx not in LICENSES:
+        return f"license {spdx}"
+    if lang is None:
+        return "not a source file in one of the languages"
+    if not merged:
+        return "no pull request merged as this commit"
+    pr = merged[0]
+    reason, text = added(repo, oid, pr["baseRefOid"], path)
+    if reason is not None:
+        return reason
+    published = datetime.fromisoformat(pr["mergedAt"])
+    return Item("code", "github", url, published, spdx, f"{repo}:{path}", body(text, lang[0]))
+
+
+def refusal(url: str, month: str) -> str | None:
+    """Why fetch(url) gives no document for the month, or None."""
+    item = fetch(url)
+    return item if isinstance(item, str) else check(item, month)
+
+
+def find(month: str, limit: int) -> Iterator[str]:
     eligible = repos(month)
     rejected: Counter = Counter()
     pool = interleave([c for repo, info in eligible.items() for c in candidates(repo, info, month, rejected)])
@@ -457,23 +507,17 @@ def collect(month: str, limit: int) -> Iterator[Item]:
     per_author: Counter = Counter()
     per_language: Counter = Counter()
     used_prs: set[str] = set()
-    written = 0
+    found = 0
     click.echo(f"github: {len(pool)} candidate files from {len(eligible)} repos", err=True)
     try:
         for candidate in pool:
-            pr, (tag, group) = candidate["pr"], candidate["lang"]
+            pr, group = candidate["pr"], candidate["lang"][1]
             author = (pr["author"] or {"login": "ghost"})["login"]
             if pr["url"] in used_prs or per_repo[candidate["repo"]] >= PER_REPO:
                 continue
             if per_author[author] >= PER_AUTHOR or per_language[group] >= PER_LANGUAGE:
                 continue
-            reason, text = file_reason(candidate, month)
-            if reason is None:
-                license_ = eligible[candidate["repo"]]["licenseInfo"]["spdxId"]
-                title = f"{candidate['repo']}:{candidate['path']}"
-                published = datetime.fromisoformat(pr["mergedAt"])
-                item = Item("code", "github", candidate["url"], published, license_, title, body(text, tag))
-                reason = check(item, month)
+            reason = file_reason(candidate, month) or refusal(candidate["url"], month)
             if reason is not None:
                 rejected["size out of bounds" if "bytes" in reason else reason] += 1
                 skip(candidate["url"], reason)
@@ -482,9 +526,9 @@ def collect(month: str, limit: int) -> Iterator[Item]:
             per_repo[candidate["repo"]] += 1
             per_author[author] += 1
             per_language[group] += 1
-            written += 1
-            yield item
-            if written == limit:
+            found += 1
+            yield candidate["url"]
+            if found == limit:
                 return
     finally:
         click.echo(f"github rejections: {dict(rejected.most_common())}", err=True)

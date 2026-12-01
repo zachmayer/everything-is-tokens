@@ -1,8 +1,11 @@
+import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from everything_is_tokens import collect
+from everything_is_tokens.collect import Item
 from everything_is_tokens.collect.sources import law
 from everything_is_tokens.collect.sources.law import (
     Row,
@@ -191,3 +194,117 @@ def test_a_new_month_fetches_a_cases_record_again(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(law, "sitemap_packages", lambda court, _month: ["X"] if court == "ca3" else [])
     for month, pdf in (("2026-11", "X-0.pdf"), ("2026-11", "X-0.pdf"), ("2026-12", "X-1.pdf")):
         assert [url.rsplit("/", 1)[-1] for url, _ in law.opinion_candidates(month)] == [pdf]
+
+
+OPINION = "https://www.govinfo.gov/content/pkg/USCOURTS-ca1-25-01366/pdf/USCOURTS-ca1-25-01366-0.pdf"
+RECORD = b"""<?xml version="1.0" encoding="UTF-8"?><mods xmlns:xlink="http://www.w3.org/1999/xlink"
+ xmlns="http://www.loc.gov/mods/v3" version="3.3">
+<originInfo><dateIssued encoding="w3cdtf">2026-11-19</dateIssued></originInfo>
+<titleInfo><title>US v. Bayron-Ramos</title><partNumber>25-01366</partNumber></titleInfo>
+<relatedItem type="constituent" ID="id-USCOURTS-ca1-25-01366-0"
+ xlink:href="https://www.govinfo.gov/metadata/granule/USCOURTS-ca1-25-01366/USCOURTS-ca1-25-01366-0/mods.xml">
+  <titleInfo><title>US v. Bayron-Ramos</title><subTitle>OPINION issued by David J. Barron, Chief Appellate
+   Judge. Per Curiam. Published. [25-1366]</subTitle><partNumber>0</partNumber></titleInfo>
+  <originInfo><dateIssued>2026-11-10</dateIssued></originInfo>
+  <relatedItem type="otherFormat"
+   xlink:href="https://www.govinfo.gov/content/pkg/USCOURTS-ca1-25-01366/pdf/USCOURTS-ca1-25-01366-0.pdf"/>
+</relatedItem>
+<relatedItem type="constituent" ID="id-USCOURTS-ca1-25-01366-1"
+ xlink:href="https://www.govinfo.gov/metadata/granule/USCOURTS-ca1-25-01366/USCOURTS-ca1-25-01366-1/mods.xml">
+  <titleInfo><title>US v. Bayron-Ramos</title><subTitle>ERRATA issued by court to opinion (published)
+   [6858981-2]. [25-1366]</subTitle><partNumber>1</partNumber></titleInfo>
+  <originInfo><dateIssued>2026-11-19</dateIssued></originInfo>
+  <relatedItem type="otherFormat"
+   xlink:href="https://www.govinfo.gov/content/pkg/USCOURTS-ca1-25-01366/pdf/USCOURTS-ca1-25-01366-1.pdf"/>
+</relatedItem>
+</mods>"""  # GovInfo's record for granule -0, as saved and trimmed: the whole case, every granule
+RULE = (
+    "https://www.federalregister.gov/documents/2026/11/05/2026-22590/medical-devices-neurological-devices"
+    "-classification-of-the-prognostic-assessment-software-of-mild"
+)
+RULE_TITLE = (
+    "Medical Devices; Neurological Devices; Classification of the Prognostic Assessment Software of Mild"
+    " Cognitive Impairment"
+)
+RULE_JSON = {  # the Federal Register API's answer for document 2026-22590, as saved, agencies trimmed
+    "title": RULE_TITLE,
+    "action": "Final amendment; final order.",
+    "agencies": [
+        {"name": "Food and Drug Administration", "parent_id": 221, "slug": "food-and-drug-administration"}
+    ],
+    "publication_date": "2026-11-05",
+    "html_url": RULE,
+    "body_html_url": "https://www.federalregister.gov/documents/full_text/html/2026/11/05/2026-22590.html",
+}
+PDF_ROWS = {
+    b"opinion": [
+        row("BARRON, Chief Judge.", y1=200),
+        row("Carlos Bayron-Ramos appeals his sentence. We", y1=228),
+        row("affirm.", x1=200, y1=256),
+    ],
+    b"amended": [row("AMENDED OPINION", y1=200), row("BARRON, Chief Judge.", y1=228)],
+}
+
+
+def offline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pdf: bytes) -> None:
+    """law's downloads answered from the saved responses (query strings aside), cached under tmp_path;
+    pdf is the opinion's PDF, whose printed lines PDF_ROWS gives."""
+    granule = (
+        "https://www.govinfo.gov/metadata/granule/USCOURTS-ca1-25-01366/USCOURTS-ca1-25-01366-{}/mods.xml"
+    )
+    pages = {
+        granule.format(0): RECORD,
+        granule.format(2): RECORD,
+        OPINION: pdf,
+        OPINION.replace("-0.pdf", "-2.pdf"): pdf,
+        "https://www.federalregister.gov/api/v1/documents/2026-22590.json": json.dumps(RULE_JSON).encode(),
+        RULE_JSON["body_html_url"]: FR_HTML.encode(),
+    }
+    monkeypatch.setattr(collect, "CACHE", tmp_path)
+    monkeypatch.setattr(collect, "http_get", lambda url: pages[url.split("?")[0]])
+    monkeypatch.setattr(law, "pdf_rows", lambda data: [PDF_ROWS[data]])
+
+
+def test_fetch_dates_an_opinion_by_its_granule(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    offline(monkeypatch, tmp_path, b"opinion")
+    assert law.fetch(OPINION) == Item(
+        "law",
+        "law",
+        OPINION,
+        datetime(2026, 11, 10, tzinfo=UTC),
+        "public-domain",
+        "US v. Bayron-Ramos",
+        "Carlos Bayron-Ramos appeals his sentence. We affirm.",
+    )
+    assert law.fetch(OPINION.replace("-0.pdf", "-2.pdf")) == "not in its GovInfo record"
+    assert law.fetch("https://www.govinfo.gov/app/details/USCOURTS-ca1-25-01366") == (
+        "not a GovInfo opinion PDF or a Federal Register document"
+    )
+
+
+def test_fetch_refuses_an_amended_opinion(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    offline(monkeypatch, tmp_path, b"amended")
+    assert law.fetch(OPINION) == "an amended or reissued opinion"
+
+
+def test_fetch_reads_a_rule_through_the_federal_register_api(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    offline(monkeypatch, tmp_path, b"opinion")
+    assert law.fetch(RULE) == Item(
+        "law",
+        "law",
+        RULE,
+        datetime(2026, 11, 5, tzinfo=UTC),
+        "public-domain",
+        RULE_TITLE,
+        "## Summary\n\nThe Board amends its rule.\n\n## I. Background\n\nThe rule began in 2011.\n",
+    )
+
+
+def test_find_takes_three_fifths_opinions_then_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(law, "rules", lambda _month: iter(["r1", "r2", "r3", "r4", "r5"]))
+    monkeypatch.setattr(law, "opinions", lambda _month: iter(["o1", "o2", "o3", "o4"]))
+    assert list(law.find("2026-11", 5)) == ["o1", "o2", "o3", "r1", "r2"]
+    monkeypatch.setattr(law, "opinions", lambda _month: iter(["o1"]))
+    assert list(law.find("2026-11", 5)) == ["o1", "r1", "r2", "r3", "r4"]

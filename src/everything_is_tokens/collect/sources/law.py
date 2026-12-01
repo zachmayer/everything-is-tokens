@@ -12,8 +12,10 @@ supplementary information, without the header block, contacts, footnotes, regula
 signatures. Corrections, extensions and templated series (airworthiness directives, safety zones,
 airspace, SIP approvals, fishery actions) are skipped; at most 2 per agency and per title series.
 
-collect() yields opinions until limit * 3 // 5 of them pass check(), then rules until the caller
-stops. Candidates are ordered by sha1(url). Raw downloads are cached under outputs/cache/law/.
+find() lists opinions until limit * 3 // 5 of them pass check(), then rules up to limit in all.
+Candidates are ordered by sha1(url). fetch(url) takes an opinion's title and date from its granule's
+GovInfo record, and a rule's from the Federal Register API. Raw downloads are cached under
+outputs/cache/law/.
 """
 
 import json
@@ -23,7 +25,7 @@ import tempfile
 from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from itertools import pairwise
+from itertools import islice, pairwise
 from typing import NamedTuple
 from urllib.parse import urlencode
 
@@ -37,6 +39,7 @@ from everything_is_tokens.collect import (
     html_to_markdown,
     http_get,
     month_bounds,
+    skip,
     url_hash,
 )
 
@@ -56,6 +59,9 @@ CENTERED = 12.0  # points between a centered line's midpoint and the text block'
 MODS = "{http://www.loc.gov/mods/v3}"
 XLINK = "{http://www.w3.org/1999/xlink}"
 FR_API = "https://www.federalregister.gov/api/v1/documents.json"
+FR_DOCUMENT = "https://www.federalregister.gov/api/v1/documents/{}.json"
+OPINION_URL = re.compile(r"https://www\.govinfo\.gov/content/pkg/([^/]+)/pdf/([^/]+)\.pdf")
+RULE_URL = re.compile(r"https://www\.federalregister\.gov/documents/\d{4}/\d{2}/\d{2}/([^/]+)/[^/]+")
 FR_FIELDS = ("title", "action", "agencies", "publication_date", "html_url", "body_html_url")
 DATED = re.compile(r"\s*(Dated|Signed|Issued|Done)\b.{0,80}\d{4}\.?\s*$")
 FR_SKIP_ACTION = re.compile(
@@ -72,16 +78,24 @@ FR_SKIP_TITLE = re.compile(
 )
 
 
-def collect(month: str, limit: int) -> Iterator[Item]:
-    quota = limit * 3 // 5
-    passed = 0
-    for item in opinions(month):
-        if passed == quota:
-            break
-        if check(item, month) is None:
-            passed += 1
-        yield item
-    yield from rules(month)
+def find(month: str, limit: int) -> Iterator[str]:
+    found = list(islice(opinions(month), limit * 3 // 5))
+    yield from found
+    yield from islice(rules(month), limit - len(found))
+
+
+def fetch(url: str) -> Item | str:
+    if match := OPINION_URL.fullmatch(url):
+        return opinion(url, *match.groups())
+    if match := RULE_URL.fullmatch(url):
+        return rule(match[1])
+    return "not a GovInfo opinion PDF or a Federal Register document"
+
+
+def refusal(url: str, month: str) -> str | None:
+    """Why fetch(url) gives no document for the month, or None."""
+    item = fetch(url)
+    return item if isinstance(item, str) else check(item, month)
 
 
 # Court opinions
@@ -173,22 +187,32 @@ def opinion_candidates(month: str) -> list[tuple[str, dict[str, str]]]:
     return sorted(found.values(), key=lambda pair: url_hash(pair[0]))
 
 
-def opinions(month: str) -> Iterator[Item]:
+def opinions(month: str) -> Iterator[str]:
     per_court: Counter[str] = Counter()
     per_author: Counter[str] = Counter()
     for url, meta in opinion_candidates(month):
         judge = author(meta["subtitle"])
         if per_court[meta["court"]] >= MAX_PER_COURT or (judge and per_author[judge] >= MAX_PER_KEY):
             continue
-        pages = pdf_rows(cached_get(url, SOURCE))
-        if reissued(" ".join(row.text for page in pages[:2] for row in page)):
+        if (reason := refusal(url, month)) is not None:
+            skip(url, reason)
             continue
-        published = datetime.strptime(meta["date"], "%Y-%m-%d").replace(tzinfo=UTC)
-        item = Item(DOMAIN, SOURCE, url, published, LICENSE, meta["title"], opinion_markdown(pages))
-        if check(item, month) is None:
-            per_court[meta["court"]] += 1
-            per_author[judge] += 1
-        yield item
+        per_court[meta["court"]] += 1
+        per_author[judge] += 1
+        yield url
+
+
+def opinion(url: str, package: str, granule: str) -> Item | str:
+    """A court opinion PDF, titled and dated by its granule's GovInfo record."""
+    record = cached_get(f"{GOVINFO}/metadata/granule/{package}/{granule}/mods.xml", SOURCE)
+    meta = next((g for g in granules(record) if g["pdf"] == url), None)
+    if meta is None:
+        return "not in its GovInfo record"
+    pages = pdf_rows(cached_get(url, SOURCE))
+    if reissued(" ".join(row.text for page in pages[:2] for row in page)):
+        return "an amended or reissued opinion"
+    published = datetime.strptime(meta["date"], "%Y-%m-%d").replace(tzinfo=UTC)
+    return Item(DOMAIN, SOURCE, url, published, LICENSE, meta["title"], opinion_markdown(pages))
 
 
 def reissued(head: str) -> bool:
@@ -510,18 +534,26 @@ def agency(doc: dict) -> str:
     return (sub or agencies)[0].get("slug") or agencies[0].get("raw_name", "")
 
 
-def rules(month: str) -> Iterator[Item]:
+def rules(month: str) -> Iterator[str]:
     seen: Counter[str] = Counter()
     for url, doc in fr_candidates(month):
         keys = (f"agency:{agency(doc)}", f"series:{doc['title'].split(';')[0].strip().lower()}")
         if any(seen[key] >= MAX_PER_KEY for key in keys):
             continue
-        body = clean_rule(cached_get(doc["body_html_url"], SOURCE).decode("utf-8"))
-        published = datetime.strptime(doc["publication_date"], "%Y-%m-%d").replace(tzinfo=UTC)
-        item = Item(DOMAIN, SOURCE, url, published, LICENSE, doc["title"], body)
-        if check(item, month) is None:
-            seen.update(keys)
-        yield item
+        if (reason := refusal(url, month)) is not None:
+            skip(url, reason)
+            continue
+        seen.update(keys)
+        yield url
+
+
+def rule(number: str) -> Item:
+    """A Federal Register document, titled and dated by the Federal Register API."""
+    query = urlencode([("fields[]", field) for field in FR_FIELDS])
+    doc = json.loads(cached_get(f"{FR_DOCUMENT.format(number)}?{query}", SOURCE))
+    body = clean_rule(cached_get(doc["body_html_url"], SOURCE).decode("utf-8"))
+    published = datetime.strptime(doc["publication_date"], "%Y-%m-%d").replace(tzinfo=UTC)
+    return Item(DOMAIN, SOURCE, doc["html_url"], published, LICENSE, doc["title"], body)
 
 
 def clean_rule(html: str) -> str:

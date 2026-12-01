@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from everything_is_tokens.collect import Item
 from everything_is_tokens.collect.sources import github
 from everything_is_tokens.collect.sources.github import (
     ai_reason,
@@ -213,3 +214,70 @@ def test_a_new_month_searches_for_namesakes_again(monkeypatch: pytest.MonkeyPatc
     assert github.namesakes("o/r", "src/parser.py", "2026-11") == ["nov/parser.py"]
     assert github.namesakes("o/r", "src/parser.py", "2026-11") == ["nov/parser.py"]
     assert github.namesakes("o/r", "src/parser.py", "2026-12") == ["dec/parser.py"]
+
+
+URL = "https://github.com/FreeRDP/FreeRDP/blob/52075207e3fb114caa441f22afe12d0b94d30565/server/shadow/shadow_autodetect.c"
+RUST_URL = "https://github.com/rust-lang/rust/blob/e231e211e55651a30bebb1f34101a0d6c59b92b3/library/alloc/src/collections/retain.rs"
+# PRs as GitHub's search for a commit names them (saved answers to MERGED)
+FREERDP_PR = {  # FreeRDP/FreeRDP#14125, merged as URL's commit
+    "mergedAt": "2026-11-10T18:49:29Z",
+    "baseRefOid": "7e8f117206c268b7c366beeb0b8cd6b4c7a2b65b",
+    "mergeCommit": {"oid": "52075207e3fb114caa441f22afe12d0b94d30565"},
+}
+ROLLUP_PR = {  # rust-lang/rust#166588, the rollup that merged RUST_URL's commit
+    "mergedAt": "2026-11-26T17:46:20Z",
+    "baseRefOid": "86e8c946f12c16ad26be9e4813cec57232290d99",
+    "mergeCommit": {"oid": "b3d5b3ffa10b2a162f2a2b001378d46e32ec3980"},
+}
+RETAIN_PR = {  # rust-lang/rust#164252, merged as RUST_URL's commit
+    "mergedAt": "2026-11-26T17:46:21Z",
+    "baseRefOid": "137d1d49458b73b7b85d2c1599d8730886d65e47",
+    "mergeCommit": {"oid": "e231e211e55651a30bebb1f34101a0d6c59b92b3"},
+}
+
+
+def merged(language: str, *prs: dict, spdx: str = "Apache-2.0") -> dict:
+    """GitHub's answer to MERGED: the repo's license and language, and the PRs the search found."""
+    repository = {"licenseInfo": {"spdxId": spdx}, "primaryLanguage": {"name": language}}
+    return {"data": {"repository": repository, "search": {"nodes": list(prs)}}}
+
+
+def blob_pair(before: dict | None = None) -> dict:
+    """GitHub's answer for the file at the merge commit and at the PR's base."""
+    new = {"text": SOURCE + "\n", "isBinary": False, "byteSize": len(SOURCE) + 1}
+    return {"data": {"repository": {"b0": new, "b1": before}}}
+
+
+def test_fetch_reads_the_pr_merged_as_the_commit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    answers = [merged("C", FREERDP_PR), blob_pair(), merged("Rust", ROLLUP_PR, RETAIN_PR), blob_pair()]
+    offline(monkeypatch, tmp_path, answers)
+    assert github.fetch(URL) == Item(
+        "code",
+        "github",
+        URL,
+        datetime(2026, 11, 10, 18, 49, 29, tzinfo=UTC),
+        "Apache-2.0",
+        "FreeRDP/FreeRDP:server/shadow/shadow_autodetect.c",
+        f"```c\n{SOURCE}\n```",
+    )
+    rust = github.fetch(RUST_URL)
+    assert not isinstance(rust, str)
+    assert rust.published == datetime(2026, 11, 26, 17, 46, 21, tzinfo=UTC)
+
+
+def test_fetch_refuses_files_it_cannot_date_or_license(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    assert github.fetch("https://github.com/FreeRDP/FreeRDP/blob/main/server/x.c") == (
+        "not a file at a commit on GitHub"
+    )
+    offline(monkeypatch, tmp_path / "gpl", [merged("C", FREERDP_PR, spdx="GPL-3.0")])
+    assert github.fetch(URL) == "license GPL-3.0"
+    offline(monkeypatch, tmp_path / "rollup", [merged("Rust", ROLLUP_PR)])
+    assert github.fetch(RUST_URL) == "no pull request merged as this commit"
+    offline(
+        monkeypatch,
+        tmp_path / "base",
+        [merged("C", FREERDP_PR), blob_pair({"text": "old", "isBinary": False})],
+    )
+    assert github.fetch(URL) == "already at the PR's base"
