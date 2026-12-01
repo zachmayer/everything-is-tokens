@@ -45,6 +45,7 @@ class Item:
     license: str  # SPDX id (CC-BY-4.0, CC-BY-SA-4.0, CC0-1.0), "public-domain", or the license URL
     title: str
     body: str  # Markdown, without the title line
+    authors: tuple[str, ...] = ()  # names the license asks us to credit (CC BY 3.0 and BY-SA 3.0 do)
 
 
 DOMAINS = {
@@ -310,9 +311,10 @@ def doc_id(item: Item) -> str:
 
 def render(item: Item) -> str:
     """The document file: front matter (not scored), then "# Title" and the body."""
+    authors = f"authors: {'; '.join(item.authors)}\n" if item.authors else ""
     front = (
         f"---\nurl: {item.url}\npublished: {item.published.isoformat()}\nsource: {item.source}\n"
-        f"domain: {item.domain}\nlicense: {item.license}\n---\n\n"
+        f"domain: {item.domain}\nlicense: {item.license}\n{authors}---\n\n"
     )
     title = normalize(item.title).replace("\n", " ")
     return front + f"# {title}\n\n{normalize(item.body)}\n"
