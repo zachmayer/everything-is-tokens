@@ -12,7 +12,7 @@ text from arxiv.org/html/<id>v1, converted by latexml.py.
 Skipped: papers with a journal reference (published before), papers without HTML or with LaTeXML
 errors, papers that disclose AI help, and bodies still showing an author's full name or an email
 address after cleaning.
-Raw downloads are cached under outputs/cache/arxiv/; requests are spaced 3 s apart.
+Raw downloads are cached under outputs/cache/arxiv/; requests are SPACING seconds apart.
 """
 
 import itertools
@@ -210,9 +210,8 @@ def select(papers: list[Paper], domain: str) -> list[Paper]:
 
 
 def _full(paper: Paper, domain: str, limit: int, taken: Counter[str]) -> str | None:
-    """Why the spread caps rule paper out, or None. taken counts categories, groups and authors:
-    at most limit // 10 per primary category and PER_AUTHOR per author; in science at most 7/50
-    of limit from cs.AI, cs.CL and cs.LG together and limit // 5 per archive."""
+    """Why the spread caps rule paper out, or None. taken counts the papers already taken per primary
+    category, archive group and author."""
     group = group_of(paper.category)
     if taken[paper.category] >= max(1, limit // 10):
         return "category full"
@@ -220,7 +219,7 @@ def _full(paper: Paper, domain: str, limit: int, taken: Counter[str]) -> str | N
     if domain == "science" and taken[f"group:{group}"] >= group_cap:
         return "archive full"
     if any(taken[f"author:{author}"] >= PER_AUTHOR for author in paper.authors):
-        return "author has 2"
+        return "author full"
     return None
 
 

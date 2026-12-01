@@ -6,9 +6,9 @@ outputs/cache/fiction/) and cleans it to Markdown.
 Eligible: a story (tale, GoI-format, Wanderers' Library entry) or an in-universe article (SCP, Backrooms
 level or entity) created in the month, not a translation or rewrite, rated 0 or more. fetch() turns away
 other kinds of page, translations, rewrites and pages with no author to credit; the rating, which moves
-with every vote, is find()'s alone. Order: pages rated 10 or more (past the deletion vote) before the
-rest, each tier by sha1(url). At most 2 documents per author and at most 15 SCP articles; the rest are
-stories and Backrooms articles."""
+with every vote, is find()'s alone. Order: pages rated SURVIVED or more (past the deletion vote) before
+the rest, each tier by sha1(url). At most PER_AUTHOR documents per author and MAX_SCP_ARTICLES SCP
+articles; the rest are stories and Backrooms articles."""
 
 import json
 import re
@@ -178,7 +178,7 @@ def ordered(pages: list[dict]) -> list[dict]:
     eligible = [page for page in pages if kind(page) and (page["wikidotInfo"]["rating"] or 0) >= 0]
 
     def key(page: dict) -> tuple[bool, str]:
-        return (page["wikidotInfo"]["rating"] < SURVIVED, url_hash(page["url"]))
+        return ((page["wikidotInfo"]["rating"] or 0) < SURVIVED, url_hash(page["url"]))
 
     return sorted(eligible, key=key)
 
@@ -238,6 +238,7 @@ def drop_placeholders(markdown: str) -> str:
 
 
 def parse(html: str) -> lxml.html.HtmlElement:
+    """lxml.html.fromstring, typed as the HtmlElement it returns for a page."""
     return lxml.html.fromstring(html)
 
 

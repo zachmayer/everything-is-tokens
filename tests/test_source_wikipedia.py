@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
+import lxml.html
 import pytest
 
 from everything_is_tokens import collect
@@ -50,6 +51,13 @@ def test_clean_keeps_prose_and_drops_the_rest() -> None:
         "## Legacy\n\n"
         "It lives on, c. 1950."
     )
+
+
+def test_a_table_with_block_content_is_not_plain() -> None:
+    plain = '<table class="wikitable"><tr><td>1</td></tr></table>'
+    listed = '<table class="wikitable"><tr><td><ul><li>1</li></ul></td></tr></table>'
+    assert wikipedia.plain_table(lxml.html.fromstring(plain))
+    assert not wikipedia.plain_table(lxml.html.fromstring(listed))
 
 
 def test_clean_drops_back_matter_in_other_languages() -> None:

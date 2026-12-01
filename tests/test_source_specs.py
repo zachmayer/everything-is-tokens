@@ -171,13 +171,19 @@ def test_find_fills_the_limit_with_proposals(monkeypatch: pytest.MonkeyPatch) ->
     assert list(specs.find("2026-11", 3)) == ["p0"]
 
 
-def test_a_commit_from_before_the_month_means_an_earlier_draft(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_commit_from_before_the_month_means_an_earlier_draft() -> None:
     pr = {"state": "open", "merged_at": None, "created_at": "2026-11-22T17:04:33Z"}
-    dates = iter([["2026-11-22T10:00:00Z"], ["2026-10-27T09:00:00Z", "2026-11-22T10:00:00Z"]])
 
-    def commits(_path: str, **_params: str) -> str:
-        return json.dumps([{"commit": {"author": {"date": date}}} for date in next(dates)])
+    def commits(*dates: str) -> list[dict]:
+        return [{"commit": {"author": {"date": date}}} for date in dates]
 
-    monkeypatch.setattr(specs, "pull_request", commits)
-    assert specs.pr_problem(pr, "bitcoin/bips", 2360) is None
-    assert specs.pr_problem(pr, "bitcoin/bips", 2360) == "a commit from before the month: an earlier draft"
+    assert specs.pr_problem(pr, commits("2026-11-22T10:00:00Z")) is None
+    earlier = commits("2026-10-27T09:00:00Z", "2026-11-22T10:00:00Z")
+    assert specs.pr_problem(pr, earlier) == "a commit from before the month: an earlier draft"
+    assert specs.pr_problem(pr, commits(*["2026-11-22T10:00:00Z"] * 100)) == "100 or more commits"
+
+
+def test_level_one_headings_shift_down_outside_code_only() -> None:
+    body = "# Summary\n\nRun:\n\n```sh\n# a comment\nmake\n```\n\n## Details"
+    shifted = "## Summary\n\nRun:\n\n```sh\n# a comment\nmake\n```\n\n### Details"
+    assert specs.shift_headings(body) == shifted

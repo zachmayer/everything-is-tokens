@@ -1,4 +1,4 @@
-"""The README's chart: each model's score against its cost per 1,000 documents, with the Pareto
+"""The cost chart: each model's score against its cost per 1,000 documents, with the Pareto
 frontier (the models no other model beats on both)."""
 
 from pathlib import Path
@@ -54,11 +54,11 @@ def cost_chart(models: DataFrame, path: Path) -> None:
         zorder=1,
         label="Pareto frontier",
     )
-    for name, (cost, loss) in points.items():
+    for name, (cost, score) in points.items():
         on_frontier = name in frontier
         axes.plot(
             cost,
-            loss,
+            score,
             "o",
             markersize=8,
             color=FRONTIER if on_frontier else DOMINATED,
@@ -67,8 +67,8 @@ def cost_chart(models: DataFrame, path: Path) -> None:
             zorder=2,
         )
     texts = [
-        axes.text(cost, loss, name, fontsize=8, color=INK if name in frontier else MUTED)
-        for name, (cost, loss) in points.items()
+        axes.text(cost, score, name, fontsize=8, color=INK if name in frontier else MUTED)
+        for name, (cost, score) in points.items()
     ]
     adjust_text(  # labels move off the points too, not just off each other
         texts,

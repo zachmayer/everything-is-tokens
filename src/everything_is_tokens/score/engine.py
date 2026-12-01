@@ -29,18 +29,16 @@ from everything_is_tokens.score import (
 DUPLICATE_WEIGHTS = ["original/*", "metal/*", "consolidated*"]
 
 
-def download(spec: ModelSpec) -> float:
-    """Put a model's weights in the Hugging Face cache; the seconds it took. Every file is checked against
-    the pinned revision, so an interrupted download is finished rather than mistaken for a complete one."""
-    started = time.monotonic()
+def download(spec: ModelSpec) -> None:
+    """Put a model's weights in the Hugging Face cache. Every file is checked against the pinned revision,
+    so an interrupted download is finished rather than mistaken for a complete one."""
     retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)(snapshot_download)(
         spec["hf"], revision=spec["revision"], ignore_patterns=DUPLICATE_WEIGHTS
     )
-    return time.monotonic() - started
 
 
 def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
-    """Each text's scores, in order. The weights must already be downloaded."""
+    """Each text's scores, in the texts' order. The weights must already be downloaded."""
     if spec["start_token"] is None:
         msg = f"{spec['hf']} has no start_token; calibrate it first"
         raise ValueError(msg)
@@ -52,15 +50,13 @@ def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
 
     call_id = uuid.uuid4().hex
     try:
-        for index, text in enumerate(
-            texts
-        ):  # one document per generate call: its score can't depend on others
+        # one document per generate call: its score can't depend on others
+        for text in texts:
             text_started = time.monotonic()
             logprobs = document_scores(llm, start, encode(tokenizer, text))
             yield TextResult(
                 call_id=call_id,
                 load_seconds=load_seconds,
-                index=index,
                 seconds=time.monotonic() - text_started,
                 logprobs=logprobs,
             )

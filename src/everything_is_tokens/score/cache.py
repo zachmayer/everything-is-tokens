@@ -1,5 +1,5 @@
 """outputs/scores/: one JSON file per (document, model) pair, kept until the document's text, the model's
-entry or SCORING changes. Scoring writes here wherever it runs, on your GPU or on Modal."""
+spec or SCORING changes. Scoring writes here wherever it runs, on your GPU or on Modal."""
 
 import csv
 import functools
@@ -15,7 +15,8 @@ from everything_is_tokens.score import SCORING, ModelSpec, TextResult
 SCORES = Path("outputs/scores")
 COMMITTED = Path("outputs/results/pairs.csv")
 
-# Scores a model's texts, in order: the engine on this machine, or the same engine on Modal.
+# Scores a model's texts, yielding a result per text in their order: the engine on this machine, or the
+# same engine on Modal.
 Scorer = Callable[[ModelSpec, list[str]], Iterator[TextResult]]
 
 
@@ -25,14 +26,14 @@ def path(doc_id: str, model_name: str) -> Path:
 
 def cached(document: Document, model: Model) -> dict | None:
     """The pair's cached score, or None if there is none made from this exact text, this exact model
-    entry and the current SCORING."""
+    spec and the current SCORING."""
     file = path(document.doc_id, model.name)
     if not file.exists():
         return None
     record = json.loads(file.read_text())
     current = (
         record["text_sha256"] == document.sha256
-        and record["config_sha256"] == model.config_sha256
+        and record["model_config"] == model.spec
         and record["scoring"] == SCORING
     )
     return record if current else None
@@ -47,8 +48,7 @@ def missing(models: list[Model], documents: list[Document]) -> dict[Model, list[
 def score(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[str]:
     """Score the documents with the model, saving each pair as its result arrives; yields a line per
     pair, beside the committed result."""
-    for result in scorer(model.spec, [doc.text for doc in documents]):
-        document = documents[result["index"]]
+    for document, result in zip(documents, scorer(model.spec, [doc.text for doc in documents]), strict=True):
         save(model, document, result)
         yield describe(model, document, result["logprobs"])
 
@@ -56,8 +56,8 @@ def score(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[s
 def check(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[str]:
     """Score the documents with the model without saving anything, so a check never stands in for the
     benchmark's own scores; yields a line per pair, beside the committed result."""
-    for result in scorer(model.spec, [doc.text for doc in documents]):
-        yield describe(model, documents[result["index"]], result["logprobs"])
+    for document, result in zip(documents, scorer(model.spec, [doc.text for doc in documents]), strict=True):
+        yield describe(model, document, result["logprobs"])
 
 
 def save(model: Model, document: Document, result: TextResult) -> None:
@@ -70,7 +70,6 @@ def save(model: Model, document: Document, result: TextResult) -> None:
         "text_sha256": document.sha256,
         "model": model.name,
         "model_config": model.spec,
-        "config_sha256": model.config_sha256,
         "scoring": SCORING,
         "call_id": result["call_id"],
         "call_load_seconds": result["load_seconds"],

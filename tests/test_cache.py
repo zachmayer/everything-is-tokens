@@ -21,8 +21,8 @@ def model(start_token: str = "<bos>") -> Model:
     )
 
 
-def result(index: int, nats: float) -> TextResult:
-    return TextResult(call_id="c", load_seconds=100.0, index=index, seconds=0.5, logprobs=[-nats])
+def result(nats: float) -> TextResult:
+    return TextResult(call_id="c", load_seconds=100.0, seconds=0.5, logprobs=[-nats])
 
 
 def test_a_score_counts_only_for_the_same_text_model_entry_and_scoring(
@@ -30,7 +30,7 @@ def test_a_score_counts_only_for_the_same_text_model_entry_and_scoring(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     document = Document("doc", "# A\n\nbody")
-    cache.save(model(), document, result(0, 2.0))
+    cache.save(model(), document, result(2.0))
     assert cache.cached(document, model()) is not None
     assert cache.cached(Document("doc", "# A\n\nedited body"), model()) is None
     assert cache.cached(document, model(start_token="<eos>")) is None
@@ -52,7 +52,7 @@ def test_score_saves_each_result_and_missing_then_skips_it(
     assert list(cache.missing([model()], documents)) == [model()]
 
     def scorer(_spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
-        yield from (result(index, 1.0) for index in range(len(texts)))
+        yield from (result(1.0) for _ in texts)
 
     assert len(list(cache.score(model(), documents, scorer))) == len(documents)
     assert cache.missing([model()], documents) == {}
@@ -63,7 +63,7 @@ def test_check_scores_without_saving(tmp_path: Path, monkeypatch: pytest.MonkeyP
     documents = [Document("a", "# A\n\nx")]
 
     def scorer(_spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
-        yield from (result(index, 1.0) for index in range(len(texts)))
+        yield from (result(1.0) for _ in texts)
 
     assert len(list(cache.check(model(), documents, scorer))) == 1
     assert list(cache.missing([model()], documents)) == [model()]

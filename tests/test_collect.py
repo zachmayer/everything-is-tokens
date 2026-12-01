@@ -19,7 +19,7 @@ from everything_is_tokens.collect import (
     transient,
     unescape,
 )
-from everything_is_tokens.inputs import scored_text
+from everything_is_tokens.inputs import split_front_matter
 
 
 def item(body: str, published: datetime = datetime(2026, 11, 15, tzinfo=UTC)) -> Item:
@@ -43,7 +43,7 @@ def test_normalize_collapses_blank_lines_and_trailing_space() -> None:
 
 
 def test_rendered_document_scores_from_the_title() -> None:
-    text = scored_text(render(item("Body text.")))
+    _, text = split_front_matter(render(item("Body text.")))
     assert text == "# Example\n\nBody text.\n"
 
 
@@ -234,7 +234,7 @@ def test_find_lists_documents_and_collect_writes_each_one_listed(
     collect.fetch("2026-11", ["wikipedia"])
     written = (tmp_path / "documents" / file).read_text(encoding="utf-8")
     assert "\ndomain: multilingual\n" in written
-    assert scored_text(written).startswith("# Example\n")
+    assert split_front_matter(written)[1].startswith("# Example\n")
     (tmp_path / "documents" / file).write_text("kept", encoding="utf-8")
     collect.fetch("2026-11", ["wikipedia"])  # a rerun leaves a written document alone
     assert (tmp_path / "documents" / file).read_text(encoding="utf-8") == "kept"

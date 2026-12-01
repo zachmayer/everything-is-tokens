@@ -53,7 +53,7 @@ def score_command(names: tuple[str, ...], limit: int | None) -> None:
     """Score every (document, model) pair not yet in outputs/scores/ on this machine's NVIDIA GPU, printing
     each beside the committed result. modal/app.py does the same on Modal."""
     engine = gpu_engine(saves=True)
-    models, documents = load(names, limit)
+    models, documents = inputs.load(names, limit)
     todo = cache.missing(models, documents)
     if not todo:
         click.echo(
@@ -73,7 +73,7 @@ def check_command(name: str, limit: int) -> None:
     committed result, saving no scores: the quick way to confirm your setup reproduces the published
     numbers. The weights stay in your Hugging Face cache."""
     engine = gpu_engine(saves=False)
-    (model,), documents = load((name,), limit)
+    (model,), documents = inputs.load((name,), limit)
     engine.download(model.spec)
     for line in cache.check(model, documents, engine.score):
         click.echo(line)
@@ -92,10 +92,7 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
     """Pick a new model's start token on this machine's GPU, save its calibration to
     inputs/calibrations/NAME.json and print its inputs/models.toml entry."""
     engine = gpu_engine(saves=True)
-    try:
-        spec, committed = inputs.new_spec(name, hf, revision, gpu, trust_remote_code=trust_remote_code)
-    except ValueError as error:  # a bad name or GPU: a message, not a traceback
-        raise click.ClickException(str(error)) from error
+    spec, committed = inputs.new_spec(name, hf, revision, gpu, trust_remote_code=trust_remote_code)
     engine.download(spec)
     candidates = engine.calibrate(spec, inputs.read_document(inputs.CALIBRATION).text)
     gated = inputs.gated_on_hub(hf)
@@ -105,23 +102,12 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
 @main.command("report")
 def report_command() -> None:
     """Rebuild outputs/results/, the README's ranking and docs/index.html from the cached scores."""
-    try:
-        results.report()
-    except ValueError as error:  # missing scores, or inputs that fail their checks
-        raise click.ClickException(str(error)) from error
-
-
-def load(names: tuple[str, ...], limit: int | None) -> tuple[list[inputs.Model], list[inputs.Document]]:
-    try:
-        return inputs.load(names, limit)
-    except ValueError as error:  # inputs that fail their checks: a message, not a traceback
-        raise click.ClickException(str(error)) from error
+    results.report()
 
 
 def gpu_engine(*, saves: bool) -> ModuleType:
-    """score/engine.py, imported only by the commands that run it: it needs vLLM, which only the gpu extra
-    installs. A command that saves runs only on Linux, so every saved score and
-    calibration comes from an NVIDIA GPU; a Mac (vLLM on Metal) can check a score but not save one."""
+    """score/engine.py, which needs vLLM (the gpu extra). Commands that save run only on Linux, so every
+    saved score and calibration comes from an NVIDIA GPU; a Mac can check a score, not save one."""
     run_it = "Run it with the gpu extra, as `make one` does: uv run --locked --extra gpu et <command>"
     if saves and sys.platform != "linux":
         msg = "Saved scores all come from NVIDIA GPUs: run this on Linux or Modal. On a Mac, make one checks."

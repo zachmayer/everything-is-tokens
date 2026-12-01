@@ -63,7 +63,7 @@ figure img{display:block;width:100%;height:auto}
       <figure id="figure"><img id="chart" alt="" width="900" height="700"></figure>
       <section class="weights" id="weights" hidden>
         <h2>Weights by domain</h2>
-        <p>How many documents each domain counts for. They start at the real counts, which gives the All table.</p>
+        <p>How many documents each domain counts for. The real counts give the All table's scores; ranks here have no ranges.</p>
         <div class="sliders" id="sliders"></div>
         <div class="actions"><button type="button" id="counts">Real counts</button><button type="button" id="equal">Equal weights</button></div>
       </section>
@@ -166,7 +166,7 @@ function show() {
     all ? "Scores by domain" : isCustom ? "Your own mix of domains" : `Scores in ${view.label.toLowerCase()}`;
   document.getElementById("key").textContent = isCustom
     ? `Every domain's documents from ${month}, counted by the weights you set: the score, cross-entropy and cost of that mix.`
-    : `${view.documents} ${all ? "" : view.label.toLowerCase() + " "}documents first published in ${month}, ranked by score, with each model's GPU cost.`;
+    : `Models ranked on ${view.documents} ${all ? "" : view.label.toLowerCase() + " "}documents first published in ${month}, with each model's GPU cost.`;
   if (isCustom) {
     render(customRows());
     return;

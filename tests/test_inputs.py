@@ -1,24 +1,21 @@
-import hashlib
 import json
-import tomllib
-from collections import defaultdict
 from pathlib import Path
 
 import pytest
-from packaging.markers import Marker
 
 from everything_is_tokens import collect
 from everything_is_tokens.inputs import (
+    CALIBRATIONS,
     DOCUMENTS,
+    MODELS,
     Document,
     Model,
     check_fresh,
-    front_matter,
     parse_models,
     read_document,
     read_documents,
+    split_front_matter,
 )
-from everything_is_tokens.score import GPU_PACKAGES_SHA256, TRANSFORMERS_VERSION, VLLM_VERSION
 
 GEMMA = """
 [gemma]  # the short name
@@ -120,64 +117,9 @@ def test_read_document_keeps_the_publication_date(tmp_path: Path) -> None:
     assert (document.text, document.published) == ("# Title\nBody\n", "2026-11-05T00:00:00+00:00")
 
 
-LINUX = {  # where scores are made: Modal, or your own NVIDIA GPU
-    "sys_platform": "linux",
-    "platform_machine": "x86_64",
-    "platform_system": "Linux",
-    "os_name": "posix",
-    "python_version": "3.12",
-    "python_full_version": "3.12.12",
-    "implementation_name": "cpython",
-    "platform_python_implementation": "CPython",
-    "extra": "",
-}
-
-
-def gpu_packages_on_linux() -> list[str]:
-    """name==version of every package uv.lock's gpu extra installs on Linux: vllm, transformers and
-    everything they depend on, following each dependency that applies there."""
-    packages = defaultdict(list)
-    for package in tomllib.loads(Path("uv.lock").read_text(encoding="utf-8"))["package"]:
-        packages[package["name"]].append(package)
-
-    def applies(dependency: dict) -> bool:
-        return "marker" not in dependency or Marker(dependency["marker"]).evaluate(LINUX)
-
-    def named(dependency: dict) -> dict:  # a name locked at two versions comes with the version it means
-        (package,) = [
-            p for p in packages[dependency["name"]] if dependency.get("version", p["version"]) == p["version"]
-        ]
-        return package
-
-    (project,) = packages["everything-is-tokens"]
-    todo = [dependency for dependency in project["optional-dependencies"]["gpu"] if applies(dependency)]
-    seen: dict[tuple[str, str], set[str]] = {}
-    while todo:
-        dependency = todo.pop()
-        package = named(dependency)
-        key, extras = (package["name"], package["version"]), set(dependency.get("extra", []))
-        if key in seen and extras <= seen[key]:
-            continue
-        seen[key] = seen.get(key, set()) | extras
-        todo += [d for d in package.get("dependencies", []) if applies(d)]
-        todo += [d for e in extras for d in package.get("optional-dependencies", {}).get(e, []) if applies(d)]
-    return sorted(f"{name}=={version}" for name, version in seen)
-
-
-def test_the_gpu_extra_pins_the_versions_in_the_cache_key() -> None:
-    assert {f"vllm=={VLLM_VERSION}", f"transformers=={TRANSFORMERS_VERSION}"} <= set(gpu_packages_on_linux())
-
-
 def test_parse_models_wants_a_full_commit_hash() -> None:
     with pytest.raises(ValueError, match="full commit hash"):
         parse_models(GEMMA.replace("a" * 40, "main"))
-
-
-def test_the_gpu_packages_are_the_ones_the_scores_were_made_with() -> None:
-    """A changed version in uv.lock (a Dependabot bump of torch, say) can change every score without
-    changing SCORING: bump SCORER_VERSION, which redoes every score, and update GPU_PACKAGES_SHA256."""
-    locked = "\n".join(gpu_packages_on_linux()).encode("utf-8")
-    assert hashlib.sha256(locked).hexdigest() == GPU_PACKAGES_SHA256, hashlib.sha256(locked).hexdigest()
 
 
 def test_every_document_is_listed_with_its_domain_source_and_url() -> None:
@@ -185,6 +127,19 @@ def test_every_document_is_listed_with_its_domain_source_and_url() -> None:
     paths = sorted(DOCUMENTS.glob("*.md"))
     assert sorted(listed) == [path.name for path in paths]
     for path in paths:
-        front = front_matter(path.read_text(encoding="utf-8"))
+        front, _ = split_front_matter(path.read_text(encoding="utf-8"))
         row = listed[path.name]
         assert (front["domain"], front["source"], front["url"]) == (row.domain, row.source, row.url)
+
+
+def test_models_toml_matches_its_calibrations() -> None:
+    """After adding a model or changing its revision, GPU or trust_remote_code: make calibrate."""
+    for model in parse_models(MODELS.read_text()):
+        path = CALIBRATIONS / f"{model.name}.json"
+        assert path.exists(), f"{model.name}: no {path}; run make calibrate"
+        calibration = json.loads(path.read_text())
+        for key in ("hf", "revision", "gpu", "trust_remote_code"):
+            assert calibration[key] == getattr(model, key), f"{model.name}: {key} differs from {path}"
+        assert "weights_committed" in calibration, f"{model.name}: {path} has no weights_committed"
+        best = min(calibration["candidates"], key=lambda candidate: candidate["nats"])
+        assert model.start_token == best["token"], f"{model.name}: {path} picks {best['token']!r}"

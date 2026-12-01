@@ -2,20 +2,19 @@
 
 Opinions: US courts of appeals opinions filed in the month, from GovInfo's USCOURTS collection
 (the courts' own PDFs; GovInfo's sitemaps and MODS records need no API key, unlike CourtListener
-and api.govinfo.gov). Precedential opinions only, one per case, at most 4 per court and 2 per
-authoring judge; amended or reissued opinions are skipped. The Eighth Circuit is left out (see
-APPEALS_COURTS). Text comes from poppler's `pdftotext`,
-which must be on PATH.
+and api.govinfo.gov). Precedential opinions only, one per case, at most MAX_PER_COURT per court and
+MAX_PER_KEY per authoring judge; amended or reissued opinions are skipped. The Eighth Circuit is left
+out (see APPEALS_COURTS). Text comes from poppler's `pdftotext`, which must be on PATH.
 
 Rules: Federal Register documents of type RULE or PRORULE published in the month: the summary and
 supplementary information, without the header block, contacts, footnotes, regulatory text and
 signatures. Corrections, extensions and templated series (airworthiness directives, safety zones,
-airspace, SIP approvals, fishery actions) are skipped; at most 2 per agency and per title series.
+airspace, SIP approvals, fishery actions) are skipped; at most MAX_PER_KEY per agency and per title
+series.
 
 find() lists opinions until limit * 3 // 5 of them pass check(), then rules up to limit in all.
 Candidates are ordered by sha1(url). fetch(url) takes an opinion's title and date from its granule's
-GovInfo record, and a rule's from the Federal Register API. Raw downloads are cached under
-outputs/cache/law/.
+GovInfo record, and a rule's from the Federal Register API.
 """
 
 import json
@@ -35,10 +34,11 @@ import lxml.html
 from everything_is_tokens.collect import (
     Item,
     cached_get,
-    check,
+    classes,
     html_to_markdown,
     http_get,
     month_bounds,
+    refusal,
     skip,
     url_hash,
 )
@@ -88,12 +88,6 @@ def fetch(url: str) -> Item | str:
     if match := RULE_URL.fullmatch(url):
         return rule(match[1])
     return "not a GovInfo opinion PDF or a Federal Register document"
-
-
-def refusal(url: str, month: str) -> str | None:
-    """Why fetch(url) gives no document for the month, or None."""
-    item = fetch(url)
-    return item if isinstance(item, str) else check(item, month)
 
 
 # Court opinions
@@ -192,7 +186,7 @@ def opinions(month: str) -> Iterator[str]:
         judge = author(meta["subtitle"])
         if per_court[meta["court"]] >= MAX_PER_COURT or (judge and per_author[judge] >= MAX_PER_KEY):
             continue
-        if (reason := refusal(url, month)) is not None:
+        if (reason := refusal(fetch(url), month)) is not None:
             skip(url, reason)
             continue
         per_court[meta["court"]] += 1
@@ -406,10 +400,10 @@ def opinion_rows(rows: list[Row]) -> list[Row | str]:
         return []
     out: list[Row | str] = []
     in_caption = False
-    skip = False
+    skip_next = False
     for i, row in enumerate(rows[start:], start):
-        if skip:
-            skip = False
+        if skip_next:
+            skip_next = False
             continue
         if row.text.startswith("United States Court of Appeals"):
             in_caption = True
@@ -426,7 +420,7 @@ def opinion_rows(rows: list[Row]) -> list[Row | str]:
             and re.fullmatch(r".{1,30}[.:]", rows[i + 1].text)
         ):
             kind += " " + rows[i + 1].text[:-1]
-            skip = True
+            skip_next = True
         if kind and i > start:
             kind = re.sub(r",? (with whom|in which)\b.*", "", kind.strip())
             out.append("## " + kind[0].upper() + kind[1:].lower())
@@ -538,7 +532,7 @@ def rules(month: str) -> Iterator[str]:
         keys = (f"agency:{agency(doc)}", f"series:{doc['title'].split(';')[0].strip().lower()}")
         if any(seen[key] >= MAX_PER_KEY for key in keys):
             continue
-        if (reason := refusal(url, month)) is not None:
+        if (reason := refusal(fetch(url), month)) is not None:
             skip(url, reason)
             continue
         seen.update(keys)
@@ -547,9 +541,8 @@ def rules(month: str) -> Iterator[str]:
 
 # The FCC's synopsis sentence: "This is a summary of the Commission's Report and Order ... released on
 # October 1, 2026." Its text was public on that date, before the Federal Register printed it.
-SUMMARY_OF = re.compile(
-    r"This is a summary of .{0,300}?released on ([A-Z][a-z]+ \d{1,2}, \d{4})"
-)  # "No." has a dot
+# .{0,300}? rather than [^.]*: the sentence can hold a "No."
+SUMMARY_OF = re.compile(r"This is a summary of .{0,300}?released on ([A-Z][a-z]+ \d{1,2}, \d{4})")
 
 
 def rule(number: str) -> Item | str:
@@ -571,7 +564,7 @@ def clean_rule(html: str) -> str:
     everything from the list of subjects, regulatory text or signature on is dropped."""
     tree = lxml.html.fromstring(f"<div>{html}</div>")
     summary = [e for e in tree.iter("div") if e.get("id") == "summary"]
-    info = [e for e in tree.iter("div") if "supplemental-info" in (e.get("class") or "").split()]
+    info = [e for e in tree.iter("div") if "supplemental-info" in classes(e)]
     if not summary or not info:
         return ""
     info_html = lxml.html.tostring(info[0], encoding="unicode")
@@ -589,20 +582,20 @@ def clean_rule(html: str) -> str:
 
 def boilerplate(element: lxml.etree._Element) -> bool:
     """Section labels ("SUMMARY:"), footnote references, printed-page markers and signature dates."""
-    classes = (element.get("class") or "").split()
     return (
         element.tag == "h1"
         or (
             element.tag == "sup"
             and any("footnote-reference" in (a.get("class") or "") for a in element.iter("a"))
         )
-        or "unprinted-element" in classes
+        or "unprinted-element" in classes(element)
         or (element.tag == "p" and bool(DATED.match(str(element.xpath("string()")))))
     )
 
 
 def drop(element: lxml.etree._Element) -> None:
-    """Remove an element but keep the text that follows it, with one space where it stood."""
+    """collect.remove, but with one space where the element stood: pandoc keeps both of the spaces
+    around a dropped footnote reference."""
     parent = element.getparent()
     if parent is None:
         return

@@ -1,4 +1,5 @@
-"""What a run reads: the month's documents (inputs/documents/*.md) and the models (inputs/models.toml)."""
+"""What a run reads, the month's documents (inputs/documents/*.md) and the models (inputs/models.toml),
+and the calibration that adds a model."""
 
 import hashlib
 import json
@@ -22,7 +23,7 @@ NAME = r"[A-Za-z0-9._-]+"  # a model's short name: its models.toml table, its fi
 @dataclass(frozen=True)
 class Document:
     doc_id: str
-    text: str
+    text: str  # what's scored: everything from the "# Title" line on
     published: str = ""  # the front matter's first-publication timestamp
     domain: str = ""  # the front matter's domain
 
@@ -44,6 +45,7 @@ class Model:
 
     @property
     def spec(self) -> ModelSpec:
+        """Everything about the model that decides its scores: part of every cache key."""
         return ModelSpec(
             hf=self.hf,
             revision=self.revision,
@@ -51,11 +53,6 @@ class Model:
             start_token=self.start_token,
             trust_remote_code=self.trust_remote_code,
         )
-
-    @property
-    def config_sha256(self) -> str:
-        """Everything that decides the model's scores; changing any of it rescores the model."""
-        return hashlib.sha256(json.dumps(self.spec, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 # A models.toml table's keys and their types: every Model field but its name, which is the table's.
@@ -70,33 +67,24 @@ MODEL_KEYS: dict[str, type] = {
 }
 
 
-def front_matter(markdown: str) -> dict[str, str]:
-    """The leading front-matter block's "key: value" lines, or {} if there is none."""
-    lines = markdown.splitlines()
-    if not lines or lines[0] != "---":
-        return {}
-    return dict(line.split(": ", 1) for line in lines[1 : lines.index("---", 1)] if ": " in line)
-
-
-def scored_text(markdown: str) -> str:
-    """Everything from the "# Title" line on, exactly. A leading front-matter block (between --- lines)
-    and the blank lines after it aren't scored."""
+def split_front_matter(markdown: str) -> tuple[dict[str, str], str]:
+    """A document file's front matter (the "key: value" lines between its leading --- lines, if any) and
+    its scored text: everything from the "# Title" line on, exactly."""
     lines = markdown.splitlines(keepends=True)
-    if lines and lines[0].rstrip("\n") == "---":
-        closing = next(i for i, line in enumerate(lines[1:], start=1) if line.rstrip("\n") == "---")
-        lines = lines[closing + 1 :]
-    return "".join(lines).lstrip("\n")
+    if not lines or lines[0].rstrip("\n") != "---":
+        return {}, markdown.lstrip("\n")
+    closing = [line.rstrip("\n") for line in lines].index("---", 1)
+    front = dict(line.rstrip("\n").split(": ", 1) for line in lines[1:closing] if ": " in line)
+    return front, "".join(lines[closing + 1 :]).lstrip("\n")
 
 
 def read_document(path: Path) -> Document:
     """A "# Title" line, then a body."""
-    markdown = path.read_text(encoding="utf-8")
-    text = scored_text(markdown)
+    front, text = split_front_matter(path.read_text(encoding="utf-8"))
     title, _, body = text.partition("\n")
     if not title.startswith("# ") or not body.strip():
         msg = f"{path}: a document is a '# Title' line, then a body"
         raise ValueError(msg)
-    front = front_matter(markdown)
     return Document(path.stem, text, front.get("published", ""), front.get("domain", ""))
 
 
@@ -146,15 +134,21 @@ def weights_committed(model: Model) -> datetime:
     return datetime.fromisoformat(record["weights_committed"])
 
 
+def check_name_and_gpu(name: str, gpu: str) -> None:
+    if not re.fullmatch(NAME, name):
+        msg = f"Model name {name!r}: use letters, digits, '.', '_' or '-'"
+        raise ValueError(msg)
+    if gpu.rstrip("!") not in GPU_USD_PER_HOUR:
+        msg = f"[{name}] gpu {gpu!r}: one of {sorted(GPU_USD_PER_HOUR)}, with an optional '!'"
+        raise ValueError(msg)
+
+
 def parse_models(text: str) -> list[Model]:
     """One TOML table per model, named by its short name, with exactly the keys in MODEL_KEYS."""
     models = []
     for name, table in tomllib.loads(text).items():
         if table and all(isinstance(value, dict) for value in table.values()):
             msg = f'[{name}...] became nested tables: quote a name with dots, as ["qwen3.8-27b"]'
-            raise ValueError(msg)
-        if not re.fullmatch(NAME, name):
-            msg = f"Model name {name!r}: use letters, digits, '.', '_' or '-'"
             raise ValueError(msg)
         if set(table) != set(MODEL_KEYS):
             msg = f"[{name}] needs exactly {sorted(MODEL_KEYS)}; has {sorted(table)}"
@@ -166,9 +160,7 @@ def parse_models(text: str) -> list[Model]:
         if not re.fullmatch(r"[0-9a-f]{40}", table["revision"]):
             msg = f"[{name}] revision {table['revision']!r}: a full commit hash, so the weights can't move"
             raise ValueError(msg)
-        if table["gpu"].rstrip("!") not in GPU_USD_PER_HOUR:
-            msg = f"[{name}] gpu {table['gpu']!r}: one of {sorted(GPU_USD_PER_HOUR)}, with an optional '!'"
-            raise ValueError(msg)
+        check_name_and_gpu(name, table["gpu"])
         models.append(Model(name=name, **table))
     if not models:
         msg = "No models"
@@ -195,12 +187,7 @@ def new_spec(
     """A model to calibrate, at the commit the given revision (a branch, tag or hash; default the main
     branch) points to now, and when its weights were committed. Checks the name and GPU, and asks
     Hugging Face, before any download or GPU time is spent."""
-    if not re.fullmatch(NAME, name):
-        msg = f"Model name {name!r}: use letters, digits, '.', '_' or '-'"
-        raise ValueError(msg)
-    if gpu.rstrip("!") not in GPU_USD_PER_HOUR:
-        msg = f"gpu {gpu!r}: one of {sorted(GPU_USD_PER_HOUR)}, with an optional '!'"
-        raise ValueError(msg)
+    check_name_and_gpu(name, gpu)
     commit = commit_of(hf, revision or "main")
     spec = ModelSpec(hf=hf, revision=commit, gpu=gpu, start_token=None, trust_remote_code=trust_remote_code)
     return spec, weights_committed_on_hub(hf, commit)

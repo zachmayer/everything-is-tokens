@@ -1,7 +1,7 @@
 """Transcribed spoken debate and questioning (domain "dialogue") from three sub-sources:
 
 - UK Parliament committee oral evidence (committees-api.parliament.uk): sessions held and published
-  in the month; at most 2 per committee.
+  in the month; at most PER_COMMITTEE per committee.
 - UK Hansard (hansard-api.parliament.uk): Commons Chamber, Westminster Hall and Lords Chamber debate
   items from the month's sitting days; one per title.
 - US Congressional Record (govinfo.gov package and granule files, no API key): House and Senate floor
@@ -9,11 +9,10 @@
 
 A URL's session, debate or granule is read from the same sources by the id in it.
 
-The first round yields about 40% committee evidence, 30% Hansard and 30% Congressional Record of
-`limit`; later rounds fill from whichever sub-source still has documents. Each document is one
-session or debate item, whole; one too long for a document is skipped. Material that was not
-spoken (Congressional Record bill texts and letters, Hansard divisions and column numbers,
-editorial italics, cover pages) is dropped."""
+The first round takes each sub-source's SHARES of `limit`; later rounds fill from whichever
+sub-source still has documents. Each document is one session or debate item, whole; one too long
+for a document is skipped. Material that was not spoken (Congressional Record bill texts and
+letters, Hansard divisions and column numbers, editorial italics, cover pages) is dropped."""
 
 import base64
 import json

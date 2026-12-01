@@ -1,29 +1,26 @@
-"""Humanities and social-science research and review articles for the social domain, first published
-in the month under CC BY, CC BY-SA or CC0, from structured full text (never PDF):
+"""Humanities and social-science articles first published in the month under CC BY, CC BY-SA or CC0,
+from structured full text, never PDF:
 
-- Europe PMC JATS (fullTextXML) for the journals in JOURNALS, each with a fixed discipline, and for
-  PLOS ONE articles that the PLOS search API files mostly under Social sciences or Humanities; their
-  discipline is the PLOS subject most of those terms fall under.
-- arXiv HTML (LaTeXML) for papers whose primary category is econ.*, listed by OAI-PMH; v1 must be
-  dated in the month and no journal reference recorded. The title is v1's, from arXiv's export API.
-- Humanities and Social Sciences Communications (HSSC) pages on nature.com, listed by Crossref; the
-  page's subject tags give the discipline. Accelerated Article Previews (PDF only) are skipped.
+- Europe PMC JATS: the journals in JOURNALS, and PLOS ONE articles that PLOS's search files mostly
+  under Social sciences or Humanities (their discipline is the PLOS subject most of those terms fall
+  under).
+- arXiv: econ.* papers, v1's LaTeXML HTML, v1 dated in the month and no journal reference. The title
+  is v1's, from arXiv's export API.
+- Humanities and Social Sciences Communications (HSSC): nature.com pages listed by Crossref, their
+  subject tags giving the discipline. Accelerated Article Previews (PDF only) are skipped.
 
 Skipped: articles Europe PMC links to a preprint, non-research types (editorials, comments, book
-reviews, corrections), arXiv papers with LaTeXML errors, articles whose statements declare
-generative-AI use, and arXiv papers that disclose AI help as the arxiv source's screen reads them.
-JATS and arXiv HTML are converted by the jats and latexml modules;
-HSSC pages keep the same parts: title, abstract, body sections, appendices, acknowledgements, tables,
-figure captions as text, and footnotes as a final "Notes" section. Dropped: authors, references,
-and the funding, ethics, data and contribution statements.
+reviews, corrections), arXiv papers with LaTeXML errors or that disclose AI help as the arxiv source
+reads them, and articles whose statements declare generative-AI use. Every document keeps the title,
+abstract, body sections, appendices, acknowledgements, tables, figure captions and footnotes (as a
+closing "Notes" section), and drops the authors, references and the funding, ethics, data and
+contribution statements.
 
-find() lists the month's candidates from those services, orders them by sha1(url) and takes them under
-caps: 12 per discipline, 12 per journal (the megajournals here publish one issue per month or year, so
-the journal stands in for the issue), and 2 per author. fetch(url) takes the URL find() lists (the DOI,
-https://europepmc.org/article/PMC/<pmcid> for an article without one, or https://arxiv.org/abs/<id>v1)
-and reads that article's own record from the same service; find() takes each candidate through the
-same path, so a listed URL makes the document find() checked. Raw downloads and single-article records
-are cached under outputs/cache/social/; listings are always refetched.
+find() takes candidates in sha1(url) order under PER_DISCIPLINE, PER_JOURNAL and PER_AUTHOR.
+fetch(url) takes the URL find() lists (the DOI, https://europepmc.org/article/PMC/<pmcid> for an
+article without one, or https://arxiv.org/abs/<id>v1) and reads that article's own record, as find()
+did. Downloads and single-article records are cached under outputs/cache/social/; listings are
+always refetched.
 """
 
 import html
@@ -61,6 +58,8 @@ from everything_is_tokens.collect import (
     text_of,
     url_hash,
 )
+from everything_is_tokens.collect.sources.arxiv import OAI as ARXIV_OAI
+from everything_is_tokens.collect.sources.arxiv import SPACING as ARXIV_SPACING
 from everything_is_tokens.collect.sources.arxiv import ai_disclosure, first_version
 
 SOURCE = "social"
@@ -74,11 +73,11 @@ HSSC_ISSN = "2662-9992"
 HSSC_DOI = "10.1057/s41599-"
 HSSC = "Humanit Soc Sci Commun"
 HSSC_FIELDS = "DOI,title,license,published-online,author"
-ARXIV_OAI = "https://oaipmh.arxiv.org/oai"
-ARXIV_SPACING = 3.0  # seconds between arXiv requests, as arXiv asks
 ARXIV_NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "a": "http://arxiv.org/OAI/arXivRaw/"}
 PER_DISCIPLINE = 12
-PER_JOURNAL = 12
+PER_JOURNAL = (
+    12  # the megajournals here publish one issue a month or a year, so the journal stands in for the issue
+)
 PER_AUTHOR = 2
 
 JOURNALS = {  # Europe PMC journal abbreviation: discipline ("" = from PLOS subjects)
@@ -179,7 +178,10 @@ def find(month: str, limit: int) -> Iterator[str]:
             skip(candidate.url, parsed)
             continue
         item, discipline = parsed
-        if disciplines[discipline] >= PER_DISCIPLINE or check(item, month) is not None:
+        if disciplines[discipline] >= PER_DISCIPLINE:
+            continue
+        if (reason := check(item, month)) is not None:
+            skip(candidate.url, reason)
             continue
         disciplines[discipline] += 1
         journals[candidate.journal] += 1
@@ -287,6 +289,9 @@ def epmc_candidate(record: dict, plos: dict[str, str]) -> Candidate | str:
     doi = record.get("doi")
     return Candidate(
         url=f"https://doi.org/{doi}" if doi else f"https://europepmc.org/article/PMC/{record['pmcid']}",
+        # Europe PMC's fullTextXML failed with HTTP 500s on 2026-11-30, so the europepmc source reads
+        # NCBI's efetch (europepmc.FULL_TEXT) instead. If it fails here too, do the same: on November's
+        # articles, efetch's JATS marks interview speech up in a way jats.py doesn't yet convert.
         fetch_url=f"{EPMC}/{record['pmcid']}/fullTextXML",
         kind="jats",
         published=day(record["firstPublicationDate"]),

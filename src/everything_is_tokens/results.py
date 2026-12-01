@@ -151,19 +151,18 @@ def rank_ranges(
 ) -> tuple[list[int], list[int]]:
     """Each model's rank as the middle 95% of its ranks over bootstrap resamples (documents drawn with
     replacement within each domain, every model scored on the same draws): (low, high), the same when
-    every resample agrees. It treats documents as independent, though several come from one source."""
+    every resample agrees. Within a draw every model shares the baseline, so the lowest summed
+    cross-entropy is the best score. It treats documents as independent, though several come from one
+    source."""
     entropy = pairs.pivot(index="doc_id", columns="model", values="cross_entropy")[order]
-    by_document = pairs.groupby("doc_id")[["baseline", "domain"]].first().loc[entropy.index]
-    domains = by_document["domain"].to_numpy()
+    domains = pairs.groupby("doc_id")["domain"].first().loc[entropy.index].to_numpy()
     rng = np.random.default_rng(0)
-    model_loss, baseline_loss = np.zeros((resamples, len(order))), np.zeros(resamples)
+    loss = np.zeros((resamples, len(order)))
     for domain in sorted(set(domains)):  # every resample keeps each domain's document count
         rows = np.flatnonzero(domains == domain)
         draws = rows[rng.integers(len(rows), size=(resamples, len(rows)))]
-        model_loss += entropy.to_numpy()[draws].sum(axis=1)
-        baseline_loss += by_document["baseline"].to_numpy()[draws].sum(axis=1)
-    scores = 1 - model_loss / baseline_loss[:, None]  # sums over the same documents: pooled()
-    ranks = (-scores).argsort(axis=1).argsort(axis=1) + 1
+        loss += entropy.to_numpy()[draws].sum(axis=1)
+    ranks = loss.argsort(axis=1).argsort(axis=1) + 1
     low, high = np.quantile(ranks, [0.025, 0.975], axis=0, method="inverted_cdf")
     return low.astype(int).tolist(), high.astype(int).tolist()
 
@@ -177,18 +176,46 @@ def replace_table(readme: str, table: str) -> str:
 
 def domain_page(tables: dict[str, pd.DataFrame], pairs: pd.DataFrame, models: list[Model], month: str) -> str:
     """The domain page: the template with each view's ranking filled in, and for its Custom view each
-    domain's means, from which the page recomputes the All table's numbers under any domain weights."""
-    base = {model.name: model.base for model in models}
+    domain's means, from which the page recomputes the All table's numbers under any domain weights.
+    Numbers go in unrounded; the page rounds them as the README does."""
+    chat = {model.name: not model.base for model in models}
     documents = pairs.drop_duplicates("doc_id").groupby("domain")
     means = pairs.groupby(["model", "domain"])[["cross_entropy", "seconds"]].mean()
     domains = [str(domain) for domain in documents.groups]
+    views = [
+        {
+            "key": key,
+            "label": "All" if key == "all" else key.capitalize(),
+            "documents": int(table["documents"].iloc[0]),
+            "rows": [
+                {
+                    "rank": rank_label(int(low), int(high)),
+                    "model": str(name),
+                    "chat": chat[str(name)],
+                    "score": float(score),
+                    "cross_entropy": float(cross_entropy),
+                    "usd": float(usd),
+                }
+                for name, low, high, score, cross_entropy, usd in zip(
+                    table.index,
+                    table["rank_low"],
+                    table["rank_high"],
+                    table["score"],
+                    table["cross_entropy"],
+                    table["usd_per_1000"],
+                    strict=True,
+                )
+            ],
+        }
+        for key, table in tables.items()
+    ]
     custom = {
         "domains": [
             {
                 "key": domain,
                 "label": domain.capitalize(),
                 "documents": int(documents.size()[domain]),
-                "baseline": round(float(documents["baseline"].mean()[domain]), 6),
+                "baseline": float(documents["baseline"].mean()[domain]),
             }
             for domain in domains
         ],
@@ -196,45 +223,13 @@ def domain_page(tables: dict[str, pd.DataFrame], pairs: pd.DataFrame, models: li
             {
                 "model": model.name,
                 "chat": not model.base,
-                "load_seconds": round(float(tables["all"].loc[model.name, "load_seconds"]), 3),
+                "load_seconds": float(tables["all"].loc[model.name, "load_seconds"]),
                 "usd_per_hour": gpu_usd_per_hour(model.gpu),
-                "cross_entropy": {
-                    d: round(float(means.loc[(model.name, d), "cross_entropy"]), 6) for d in domains
-                },
-                "seconds": {d: round(float(means.loc[(model.name, d), "seconds"]), 4) for d in domains},
+                "cross_entropy": {d: float(means.loc[(model.name, d), "cross_entropy"]) for d in domains},
+                "seconds": {d: float(means.loc[(model.name, d), "seconds"]) for d in domains},
             }
             for model in models
         ],
     }
-    data = {
-        "month": month,
-        "views": [
-            {
-                "key": key,
-                "label": "All" if key == "all" else key.capitalize(),
-                "documents": int(table["documents"].iloc[0]),
-                "rows": [
-                    {
-                        "rank": rank_label(int(low), int(high)),
-                        "model": str(name),
-                        "chat": not base[str(name)],
-                        "score": round(float(score), 4),
-                        "cross_entropy": round(float(cross_entropy), 4),
-                        "usd": round(float(usd), 2),
-                    }
-                    for name, low, high, score, cross_entropy, usd in zip(
-                        table.index,
-                        table["rank_low"],
-                        table["rank_high"],
-                        table["score"],
-                        table["cross_entropy"],
-                        table["usd_per_1000"],
-                        strict=True,
-                    )
-                ],
-            }
-            for key, table in tables.items()
-        ],
-        "custom": custom,
-    }
+    data = {"month": month, "views": views, "custom": custom}
     return PAGE_TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", json.dumps(data))

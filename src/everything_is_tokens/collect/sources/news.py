@@ -1,21 +1,20 @@
 """News: original reporting and explainers from three openly licensed English-language outlets.
 
-- Global Voices (CC BY 3.0): the WordPress API's posts for the month. The license asks us to credit
-  the author, whose name the API hides, so it comes from the author meta tag of the article's page.
-- 360info (CC BY 4.0): the WordPress API.
+- Global Voices (CC BY 3.0): the WordPress API's posts for the month, each read by its URL's slug. The
+  license asks us to credit the author, whose name the API hides, so it comes from the author meta
+  tag of the article's page.
+- 360info (CC BY 4.0): the WordPress API, each post read by its URL's slug.
 - EFF's Deeplinks blog (CC BY 4.0 for material original to EFF): the posts in EFF's updates listing,
   each read from its page. Skipped too: guest posts, and posts noting other terms for some of their
   material. Calls to action, pull quotes and closing lists of related posts are dropped.
-
-Global Voices' and 360info's posts are read from their WordPress APIs by the URL's slug.
 
 Each outlet's candidates are ordered by sha1(url); outlets take turns, one document each, at most
 PER_OUTLET documents per outlet and PER_KEY per author or series (Global Voices' Spotlights). Leading
 and trailing editor's notes, bylines, author bios, credits and tip requests are dropped, and so are
 images and captions; a table inside a figure stays. Skipped: posts republished from another outlet,
 translations, newsletters, the outlets' own announcements. Raw downloads are cached under
-outputs/cache/news/, except EFF's listing, which moves as EFF posts; eff.org's robots.txt asks for 30
-seconds between requests.
+outputs/cache/news/, except EFF's listing, which moves as EFF posts; requests to eff.org wait
+EFF_PAUSE, as its robots.txt asks.
 """
 
 import copy
@@ -100,7 +99,7 @@ HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 type Built = tuple[Item, list[str]] | str  # the item and its author/series keys, or why it was skipped
 
 
-def text_of(fragment: str) -> str:
+def plain_text(fragment: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
 
 
@@ -142,15 +141,15 @@ def kept_blocks(root: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
     for element in root:
         if not isinstance(element.tag, str):
             continue
-        classes = element.get("class") or ""
+        names = element.get("class") or ""
         if (
             element.tag == "blockquote"
-            and "translation" in classes.split()
+            and "translation" in names.split()
             and blocks
             and blocks[-1].tag == "blockquote"
         ):
             blocks[-1] = element  # Global Voices quotes the original language, then its translation
-        elif element.tag in KEEP and "twitter-tweet" not in classes and "instagram-media" not in classes:
+        elif element.tag in KEEP and "twitter-tweet" not in names and "instagram-media" not in names:
             blocks.append(element)
         elif element.tag == "figure":
             blocks += nodes(element, ".//table")
@@ -212,9 +211,9 @@ def wordpress_post(api: str, fields: str, url: str) -> dict | str:
 
 
 def wordpress_item(post: dict, license_id: str) -> Item | str:
-    if republished(OWN_LICENSE_LINE.sub("", text_of(post["content"]["rendered"]))):
+    if republished(OWN_LICENSE_LINE.sub("", plain_text(post["content"]["rendered"]))):
         return "republished, translated or a newsletter"
-    title = text_of(post["title"]["rendered"])
+    title = plain_text(post["title"]["rendered"])
     body = body_from_html(post["content"]["rendered"])
     return Item(DOMAIN, SOURCE, post["link"], utc(post["date_gmt"]), license_id, title, body)
 
@@ -252,7 +251,7 @@ def global_voices(url: str) -> Built:
     if not (authors := named_authors(page)):
         return "no author named on its page"
     keys = [f"globalvoices-author:{post['author']}"]
-    if series := re.search(r"Spotlight series, “([^”]+)”", text_of(post["content"]["rendered"])):
+    if series := re.search(r"Spotlight series, “([^”]+)”", plain_text(post["content"]["rendered"])):
         keys.append(f"globalvoices-series:{series.group(1)}")
     return replace(item, authors=authors), keys
 

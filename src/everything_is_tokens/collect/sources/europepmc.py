@@ -11,9 +11,9 @@ must be CC BY or CC0, the article must not be retracted, and its back matter mus
 generative-AI writing. Full text comes from NCBI E-utilities (efetch, db=pmc): Europe PMC's own
 fullTextXML endpoint took 30 s an article and then failed with HTTP 500s (2026-11-30).
 
-find() lists case reports and research articles in a 2:3 mix, at most 2 per journal and 2 per
-author, each list ordered by sha1(url), and lists only articles whose fetch() passes check(). Raw
-downloads are cached under outputs/cache/europepmc/.
+find() lists case reports (CASE_SHARE of them) and research articles, at most PER_JOURNAL per journal
+and PER_AUTHOR per author, each list ordered by sha1(url), and lists only articles whose fetch()
+passes check().
 """
 
 import json
@@ -29,10 +29,10 @@ from everything_is_tokens.collect import (
     Item,
     ai_declared,
     cached_get,
-    check,
     in_month,
     jats,
     month_days,
+    refusal,
     skip,
     text_of,
     url_hash,
@@ -255,7 +255,7 @@ def find(month: str, limit: int) -> Iterator[str]:
             continue
         url = url_of(record)
         item = fetch(url)
-        if (reason := item if isinstance(item, str) else check(item, month)) is not None:
+        if (reason := refusal(item, month)) is not None:
             skip(url, reason)
             continue
         journals[record["journalTitle"]] += 1

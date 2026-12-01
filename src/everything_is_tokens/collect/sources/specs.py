@@ -7,7 +7,7 @@ ended. Skipped: PRs closed without merging, and bots'. At most PER_KEY documents
 find() lists a proposal by its pull request URL. It screens pull requests by author and applies the
 cap; fetch() makes every other check from the document's own records. fetch() keeps each answer it
 reads under outputs/cache/specs/ as first given, so a rerun is offline; find()'s month-wide lists are
-asked afresh.
+always refetched.
 """
 
 import json
@@ -28,11 +28,11 @@ from everything_is_tokens import collect
 from everything_is_tokens.collect import (
     Item,
     cached_get,
-    check,
     html_to_markdown,
     month_bounds,
     month_days,
     normalize,
+    refusal,
     skip,
     url_hash,
 )
@@ -117,9 +117,7 @@ def fetch(url: str) -> Item | str:
 
 def accepted(url: str, month: str) -> bool:
     """Whether fetch() makes the URL a document that passes check(); if not, say why."""
-    item = fetch(url)
-    reason = item if isinstance(item, str) else check(item, month)
-    if reason is not None:
+    if (reason := refusal(fetch(url), month)) is not None:
         skip(url, reason)
     return reason is None
 
@@ -143,7 +141,9 @@ def to_markdown(html: str) -> str:
         classes = f"{pre.get('class', '')} {inner.get('class', '') if inner is not None else ''}".split()
         language = next((name.removeprefix("language-") for name in classes if name != "sourceCode"), "text")
         text = lxml.etree.tostring(pre, method="text", encoding="unicode", with_tail=False)
+        tail = pre.tail  # the text after the block, which clear() drops too
         pre.clear()
+        pre.tail = tail
         code = lxml.html.Element("code", {"class": f"language-{language}"})
         code.text = text
         pre.append(code)
@@ -227,10 +227,11 @@ def proposal_item(url: str, project: Project, repo: str, number: int) -> Item | 
     if (filename := proposal_file(repo, number, project)) is None:
         return "adds no proposal file"
     pr = json.loads(pull_request(f"repos/{repo}/pulls/{number}"))
-    if (problem := pr_problem(pr, repo, number)) is not None:
+    commits = json.loads(pull_request(f"repos/{repo}/pulls/{number}/commits", per_page="100"))
+    if (problem := pr_problem(pr, commits)) is not None:
         return problem
     posted = datetime.fromisoformat(pr["created_at"])
-    if (text := text_in_month(repo, number, filename, f"{posted:%Y-%m}")) is None:
+    if (text := text_in_month(repo, commits, filename, f"{posted:%Y-%m}")) is None:
         return "no commit of the file before the month ended"
     title, body, own_license = proposal_markdown(filename, text, pr["title"])
     if not project.license and own_license not in BIP_LICENSES:
@@ -240,24 +241,24 @@ def proposal_item(url: str, project: Project, repo: str, number: int) -> Item | 
     return Item(DOMAIN, SOURCE, url, posted, project.license or own_license, title, body)
 
 
-def pr_problem(pr: dict, repo: str, number: int) -> str | None:
+def pr_problem(pr: dict, commits: list[dict]) -> str | None:
     """Why the pull request can't carry a document of the month it was opened in, or None. A commit
     written before that month means the proposal existed before it was posted, as the code source
     also asks."""
     if pr["state"] == "closed" and not pr["merged_at"]:
         return "closed without merging"
+    if len(commits) >= 100:  # noqa: PLR2004 -- one page of the commit list: any later commits go unread
+        return "100 or more commits"
     start = month_bounds(f"{datetime.fromisoformat(pr['created_at']):%Y-%m}")[0]
-    commits = json.loads(pull_request(f"repos/{repo}/pulls/{number}/commits", per_page="100"))
     if any(datetime.fromisoformat(c["commit"]["author"]["date"]) < start for c in commits):
         return "a commit from before the month: an earlier draft"
     return None
 
 
-def text_in_month(repo: str, number: int, filename: str, month: str) -> str | None:
+def text_in_month(repo: str, commits: list[dict], filename: str, month: str) -> str | None:
     """The file as of the pull request's last commit before the month ended, so recollecting a past
     month doesn't pick up later edits; None if the file isn't in that commit."""
     end = month_bounds(month)[1]
-    commits = json.loads(pull_request(f"repos/{repo}/pulls/{number}/commits", per_page="100"))
     shas = [c["sha"] for c in commits if datetime.fromisoformat(c["commit"]["committer"]["date"]) < end]
     if not shas:
         return None
@@ -353,10 +354,16 @@ def drop_contacts(markdown: str) -> str:
 
 
 def shift_headings(body: str) -> str:
-    """Body headings start at ##: if the body still has a level-1 heading, every heading goes down one."""
+    """Body headings start at ##: if the body still has a level-1 heading, every heading goes down one.
+    Lines in code blocks stay as they are."""
     if not re.search(r"^# ", outside_code(body), re.MULTILINE):
         return body
-    return re.sub(r"^(#{1,5}) ", r"#\1 ", body, flags=re.MULTILINE)
+    lines, fenced = [], False
+    for line in body.split("\n"):
+        if line.startswith("```"):
+            fenced = not fenced
+        lines.append(line if fenced else re.sub(r"^(#{1,5}) ", r"#\1 ", line))
+    return "\n".join(lines)
 
 
 def outside_code(markdown: str) -> str:

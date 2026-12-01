@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The scoring stack, which the cache key and tests/test_inputs.py freeze: vLLM's CUDA build on Linux
+# The scoring stack, which the cache key and tests/test_score.py freeze: vLLM's CUDA build on Linux
 # (Modal, or your own NVIDIA GPU), its macOS build with vllm-metal on a Mac (make one only).
 gpu = [
     "transformers==5.22.2",

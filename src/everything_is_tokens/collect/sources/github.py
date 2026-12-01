@@ -1,19 +1,20 @@
 """Code: whole source files newly added by pull requests merged in the month, from a fixed pool of
-mature (1,000+ stars, created before 2024), permissively licensed GitHub repositories.
+mature (MIN_STARS or more stars, created before 2024), permissively licensed GitHub repositories.
 
 Every merged PR of every pool repo is listed through the GraphQL search API. A file is a candidate
 when the PR added it, its extension names a language below, its path isn't vendored, generated, a
 fixture, snapshot, data or translation, and the PR merged into the default branch, wasn't authored
-by a bot, isn't a revert or backport, has no AI label, and touched at most 100 files.
+by a bot, isn't a revert or backport, has no AI label, and touched at most MAX_PR_FILES files.
 
 Candidates are taken in sha1(url) order within each language group, one group at a time in turn.
 Each is then checked: no commit before the month, no AI co-author trailer or AI disclosure, the path
 absent at the PR's base, no generated header, minified or data-like text, and at most half its lines
 taken from files the PR deleted or cut down.
 
-At most 3 files per repo, 2 per PR author, 1 per PR and 10 per language. The URL is the file's blob at
-the merge commit. fetch(url) reads the rest from GitHub: published is the mergedAt of the PR merged as
-that commit, which must have added the file; the license is the repo's SPDX id, one of LICENSES.
+At most PER_REPO files per repo, PER_AUTHOR per PR author, one per PR and PER_LANGUAGE per language.
+The URL is the file's blob at the merge commit. fetch(url) reads the rest from GitHub: published is
+the mergedAt of the PR merged as that commit, which must have added the file; the license is the
+repo's SPDX id, one of LICENSES.
 GraphQL responses are cached under outputs/cache/github/.
 """
 
@@ -35,7 +36,15 @@ import click
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from everything_is_tokens.collect import CACHE as CACHE_ROOT
-from everything_is_tokens.collect import USER_AGENT, Item, check, in_month, month_bounds, skip, url_hash
+from everything_is_tokens.collect import (
+    USER_AGENT,
+    Item,
+    in_month,
+    month_bounds,
+    refusal,
+    skip,
+    url_hash,
+)
 
 CACHE = CACHE_ROOT / "github"
 GRAPHQL = "https://api.github.com/graphql"
@@ -424,10 +433,9 @@ def removed_paths(files: list[dict], path: str) -> list[str]:
     return [f["path"] for f in sorted(cut, key=lambda f: -f["deletions"])[:10]]
 
 
-def copy_reason(candidate: dict, text: str, month: str) -> str | None:
+def copy_reason(repo: str, pr: dict, path: str, text: str, month: str) -> str | None:
     """Why the file looks copied from one already in the repo, or None: most of its lines are in the
     files the PR deleted or cut, or in one file of the same name."""
-    repo, pr, path = candidate["repo"], candidate["pr"], candidate["path"]
     files = [f for f in pr["files"]["nodes"] if f is not None]
     removed = blobs(repo, [f"{pr['baseRefOid']}:{other}" for other in removed_paths(files, path)])
     if copied_fraction(text, [old["text"] for old in removed if old and old["text"]]) > COPIED:
@@ -466,7 +474,7 @@ def file_reason(repo: str, pr: dict, default_branch: str, path: str, month: str)
     if (reason := commits_reason(detail["repository"]["pullRequest"], month)) is not None:
         return reason
     reason, text = added(repo, pr["mergeCommit"]["oid"], pr["baseRefOid"], path)
-    return reason or content_reason(text) or copy_reason({"repo": repo, "pr": pr, "path": path}, text, month)
+    return reason or content_reason(text) or copy_reason(repo, pr, path, text, month)
 
 
 def interleave(found: list[dict]) -> list[dict]:
@@ -506,12 +514,6 @@ def fetch(url: str) -> Item | str:
     return Item("code", "github", url, published, spdx, f"{repo}:{path}", body(text, lang[0]))
 
 
-def refusal(url: str, month: str) -> str | None:
-    """Why fetch(url) gives no document for the month, or None."""
-    item = fetch(url)
-    return item if isinstance(item, str) else check(item, month)
-
-
 def find(month: str, limit: int) -> Iterator[str]:
     eligible = repos(month)
     rejected: Counter = Counter()
@@ -530,7 +532,7 @@ def find(month: str, limit: int) -> Iterator[str]:
                 continue
             if per_author[author] >= PER_AUTHOR or per_language[group] >= PER_LANGUAGE:
                 continue
-            reason = refusal(candidate["url"], month)
+            reason = refusal(fetch(candidate["url"]), month)
             if reason is not None:
                 rejected["size out of bounds" if "bytes" in reason else reason] += 1
                 skip(candidate["url"], reason)

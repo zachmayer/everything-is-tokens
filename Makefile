@@ -1,10 +1,11 @@
-# Everything is Tokens Benchmark. `make` lists the targets; each wraps one command, run through uv.
+# Everything is Tokens Benchmark. `make` lists the targets; each runs through uv.
 .DEFAULT_GOAL := help
 .PHONY: help install one modal-one all prune collect report calibrate lint test check
 
 MODEL ?= apertus-8b
 OS := $(shell uname -s)
-export PATH := $(HOME)/.local/bin:$(PATH)  # where uv's installer puts uv
+# uv's installer puts uv in ~/.local/bin
+export PATH := $(HOME)/.local/bin:$(PATH)
 
 help: ## This list
 	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -31,11 +32,11 @@ all: ## Score every missing (document, model) pair on Modal, then rebuild the re
 	uv run --locked modal run modal/app.py::score
 	uv run --locked et report
 
-prune: ## After a month's run, delete the models' weights from Modal, keeping its Volume under the free 1 TiB
-	uv run --locked modal run modal/app.py::prune
+prune: ## After a month's run, delete the models' weights from Modal, keeping its storage under the free 1 TiB
+	uv run --locked modal volume delete everything-is-tokens-weights --yes --allow-missing
 
 ##@ The monthly update (.claude/skills/monthly-run/SKILL.md walks through it)
-collect: ## MONTH's documents: lists them in inputs/documents.csv, then writes them to an empty inputs/documents/ (needs gh auth login): make collect MONTH=YYYY-MM
+collect: ## MONTH's documents: lists them in inputs/documents.csv, then writes the ones not yet in inputs/documents/ (needs gh auth login): make collect MONTH=YYYY-MM
 	uv run --locked et find --month $(MONTH)
 	uv run --locked et collect --month $(MONTH)
 

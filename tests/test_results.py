@@ -24,7 +24,7 @@ def save(model: Model, document: Document, nats: float, seconds: float) -> None:
     cache.save(
         model,
         document,
-        TextResult(call_id=model.name, load_seconds=100.0, index=0, seconds=seconds, logprobs=[-nats]),
+        TextResult(call_id=model.name, load_seconds=100.0, seconds=seconds, logprobs=[-nats]),
     )
 
 

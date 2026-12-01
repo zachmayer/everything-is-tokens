@@ -261,7 +261,7 @@ def plain_table(table: Element) -> bool:
     for cell in table.iter("td", "th"):
         if cell.get("rowspan", "1") != "1" or cell.get("colspan", "1") != "1":
             return False
-    return next(table.iter("table", "ul", "ol", "dl", "p", "div"), table) is table
+    return next(table.iterdescendants("table", "ul", "ol", "dl", "p", "div"), None) is None
 
 
 def math_text(element: Element) -> str:

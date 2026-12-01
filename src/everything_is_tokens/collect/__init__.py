@@ -1,9 +1,13 @@
-"""Gathering a month's documents. Each module in sources/ finds one kind of document: find(month, limit)
-lists the month's documents as URLs, and fetch(url) turns one URL into a document. find() below lists
-them in inputs/documents.csv, one row per document (domain, source, URL, file), and fetch() below
-writes each row's document to inputs/documents/, so adding a row adds a document. The rest is shared by
-the sources: fetching with a cache, and turning HTML (pandoc), JATS XML (jats.py) and arXiv's LaTeXML
-HTML (latexml.py) into Markdown."""
+"""Gathering a month's documents.
+
+- Each module in sources/ finds one kind of document. Its find(month, limit) yields the URLs of up to
+  limit documents per domain first published in the month, each one its fetch() and check() accept;
+  its fetch(url) returns the document at a URL as an Item, or why it can't be one.
+- find() below lists each source's documents in inputs/documents.csv (domain, source, URL, file), and
+  fetch() below writes each listed document to inputs/documents/. Adding a row adds a document.
+- The rest is shared by the sources: fetching through a cache (outputs/cache/), turning HTML (pandoc),
+  JATS XML (jats.py) and arXiv's LaTeXML HTML (latexml.py) into Markdown, and check(), which every
+  document passes."""
 
 import csv
 import hashlib
@@ -53,6 +57,19 @@ DOMAINS = {
     "code", "math", "science", "biomed", "social", "law", "finance",
     "reference", "news", "dialogue", "fiction", "specs", "multilingual",
 }  # fmt: skip
+
+SOURCES = tuple(module.name for module in pkgutil.iter_modules(sources.__path__))
+MANIFEST = Path("inputs/documents.csv")  # the month's documents, one row each
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A row of inputs/documents.csv: the document at url, fetched by source, is file in domain."""
+
+    domain: str  # one of DOMAINS
+    source: str  # the module in everything_is_tokens.collect.sources that fetches it
+    url: str
+    file: str  # its name in inputs/documents/
 
 
 def month_bounds(month: str) -> tuple[datetime, datetime]:
@@ -148,6 +165,7 @@ MARKDOWN = (
     "commonmark_x-smart-raw_html-attributes-bracketed_spans-fenced_divs-superscript-subscript-strikeout"
 )
 PANDOC_ARGS = ["--wrap=none", "--quiet", f"--lua-filter={Path(__file__).with_name('flat_tables.lua')}"]
+NO_LANGUAGE = "nolanguage"  # the class fence_code gives a <pre> with no language, dropped after
 
 
 def html_to_markdown(html: str) -> str:
@@ -160,7 +178,7 @@ def html_to_markdown(html: str) -> str:
         fence_code(pre)
     html = lxml.html.tostring(tree, encoding="unicode")
     markdown = pandoc(html, "html+tex_math_dollars-native_divs-native_spans")
-    return re.sub(rf"^(```+) ?{NO_LANGUAGE}$", r"\1", markdown, flags=re.MULTILINE)
+    return re.sub(rf"^([ \t]*```+) ?{NO_LANGUAGE}$", r"\1", markdown, flags=re.MULTILINE)
 
 
 def pandoc(text: str, source_format: str, *args: str) -> str:
@@ -194,9 +212,6 @@ def cc_license(url: str) -> str:
     if "creativecommons.org/publicdomain/zero/1.0" in url:
         return "CC0-1.0"
     return ""
-
-
-NO_LANGUAGE = "nolanguage"
 
 
 def fence_code(pre: lxml.html.HtmlElement) -> None:
@@ -313,8 +328,9 @@ def doc_id(item: Item) -> str:
 def render(item: Item) -> str:
     """The document file: front matter (not scored), then "# Title" and the body."""
     authors = f"authors: {'; '.join(item.authors)}\n" if item.authors else ""
+    published = item.published.astimezone(UTC).isoformat()
     front = (
-        f"---\nurl: {item.url}\npublished: {item.published.isoformat()}\nsource: {item.source}\n"
+        f"---\nurl: {item.url}\npublished: {published}\nsource: {item.source}\n"
         f"domain: {item.domain}\nlicense: {item.license}\n{authors}---\n\n"
     )
     title = normalize(item.title).replace("\n", " ")
@@ -340,6 +356,11 @@ def check(item: Item, month: str) -> str | None:  # noqa: PLR0911 -- one return 
     return None
 
 
+def refusal(item: Item | str, month: str) -> str | None:
+    """Why a source's fetch() answer can't be one of the month's documents: its own reason, or check()'s."""
+    return item if isinstance(item, str) else check(item, month)
+
+
 def repeated_share(text: str) -> float:
     """The share of the text's bytes in paragraphs of 200 or more characters that repeat an earlier one:
     a model can copy those from its context."""
@@ -350,20 +371,6 @@ def repeated_share(text: str) -> float:
             repeated += len(paragraph.encode("utf-8"))
         seen.add(paragraph)
     return repeated / len(text.encode("utf-8"))
-
-
-SOURCES = tuple(module.name for module in pkgutil.iter_modules(sources.__path__))
-MANIFEST = Path("inputs/documents.csv")  # the month's documents, one row each
-
-
-@dataclass(frozen=True)
-class Listing:
-    """A row of inputs/documents.csv: the document at url, fetched by source, is file in domain."""
-
-    domain: str  # one of DOMAINS
-    source: str  # the module in everything_is_tokens.collect.sources that fetches it
-    url: str
-    file: str  # its name in inputs/documents/
 
 
 def read_manifest() -> list[Listing]:
@@ -380,9 +387,8 @@ def write_manifest(listings: list[Listing]) -> None:
 
 
 def find(month: str, names: Iterable[str], limit: int) -> None:
-    """List each named source's documents in inputs/documents.csv, in place of its earlier rows: up to
-    limit documents per domain first published in the month, each one fetch() turns into a document
-    passing check()."""
+    """List each named source's documents in inputs/documents.csv, in place of its earlier rows. A URL
+    goes in only if fetch() alone makes it a document, as `et collect` will."""
     for name in names:
         module, found = source(name), []
         for url in module.find(month, limit):
@@ -421,7 +427,5 @@ def fetch(month: str, names: Iterable[str]) -> None:
 
 
 def source(name: str) -> ModuleType:
-    """A module in sources/. Each has find(month, limit), which yields the URLs of up to limit documents
-    per domain first published in the month, and fetch(url), which returns the document at a URL as an
-    Item, or why it can't be one."""
+    """The module in sources/ named name."""
     return importlib.import_module(f"everything_is_tokens.collect.sources.{name}")

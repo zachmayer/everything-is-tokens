@@ -21,7 +21,7 @@ def page(
     *,
     url: str = "http://scp-wiki.wikidot.com/a-tale",
     tags: tuple[str, ...] = ("tale",),
-    rating: int = 20,
+    rating: int | None = 20,
     translation_of: str | None = None,
     roles: tuple[tuple[str, str], ...] = (("SUBMITTER", "Someone"),),
 ) -> dict:
@@ -69,7 +69,9 @@ def test_ordered_puts_survivors_first_and_drops_negative() -> None:
     low = page(url="http://scp-wiki.wikidot.com/low", rating=3)
     high = page(url="http://scp-wiki.wikidot.com/high", rating=12)
     negative = page(url="http://scp-wiki.wikidot.com/neg", rating=-4)
+    unrated = page(url="http://scp-wiki.wikidot.com/unrated", rating=None)
     assert [p["url"] for p in ordered([low, negative, high])] == [high["url"], low["url"]]
+    assert ordered([unrated]) == [unrated]
 
 
 HTML = """<html><body><div id="page-content">

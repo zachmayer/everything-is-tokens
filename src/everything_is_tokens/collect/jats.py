@@ -241,10 +241,12 @@ def table_notes(table_wrap: lxml.etree._Element) -> list[lxml.etree._Element]:
 
 
 def bodied(table: lxml.etree._Element) -> lxml.etree._Element:
-    """The table as pandoc's JATS reader needs it: rows in a tbody; each cell on its own column, as
-    the reader ignores merged cells' spans and would shift the cells after one; every row as wide as
-    the widest, as it cuts a table to its first body row's width; and a header row, the first row if
-    the table has none, as it would write an empty one."""
+    """The table as pandoc's JATS reader needs it:
+    - rows in a tbody;
+    - a merged cell's span filled with empty cells, as the reader ignores spans and would shift the
+      cells after one;
+    - every row as wide as the widest, as the reader cuts a table to its first body row's width;
+    - a header row (the first row, if the table has none), as the reader would write an empty one."""
     if loose := table.findall("tr"):
         lxml.etree.SubElement(table, "tbody").extend(loose)
     rows = table.findall(".//tr")
@@ -304,8 +306,8 @@ def move_labels(tree: lxml.etree._Element) -> None:
 
 
 def drop_footnote_markers(article: lxml.etree._Element) -> None:
-    """Footnote cross-references go, with any superscript left empty by their going: the notes
-    close the article. A table's markers stay, as superscripts, beside the table's notes."""
+    """Remove footnote cross-references, and any superscript they leave empty: the notes close the
+    article. A table's markers stay, as superscripts beside the table's notes."""
     for xref in list(article.iter("xref")):
         parent = xref.getparent()
         unraised = xref.find("sup") is None and parent is not None and parent.tag != "sup"

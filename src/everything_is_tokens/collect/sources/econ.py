@@ -17,8 +17,8 @@ A document's title, date and speaker or authors come from its own page (a CRS re
 EveryCRSReport's record of it). Fed pages give a date but no time; FOMC minutes are dated by the press release
 that published them, in the Board's press feed (about two months of releases).
 
-Candidates from every source are ordered by sha1(url), and at most 2 documents come from any one
-speaker or author. Footnotes that are prose (not citations or disclaimers) become a final "Notes"
+Candidates from every source are ordered by sha1(url), and at most MAX_PER_AUTHOR documents come
+from any one speaker or author. Footnotes that are prose (not citations or disclaimers) become a final "Notes"
 section. Raw article downloads are cached under outputs/cache/econ/; feeds and listings are always refetched.
 """
 

@@ -10,7 +10,7 @@ TRANSFORMERS_VERSION = "5.22.2"
 SCORER_VERSION = 6  # bump when a change alters scores, so every cached score is redone
 # Every package the scores ran with: vllm, transformers and their dependencies on Linux, as uv.lock's gpu
 # extra pins them, hashed. A change to any of them can change scores, so it needs SCORER_VERSION bumped
-# (every score redone) and this updated; tests/test_inputs.py holds the two together.
+# (every score redone) and this updated; tests/test_score.py holds the two together.
 GPU_PACKAGES_SHA256 = "74e7e8081b7889bf46e46e67448f6c40c89bef8ff02cf6f1aee3caf65eb4026a"
 MAX_MODEL_LEN = 4096  # fixed for every model and document; every model here supports at least this
 # Text tokens per prompt: the start token comes first, and vLLM needs room for the one generated token.
@@ -37,7 +37,6 @@ class ModelSpec(TypedDict):
 class TextResult(TypedDict):
     call_id: str  # one per model load: its load time is shared by its texts
     load_seconds: float  # tokenizer, model startup and one full-window warm-up pass
-    index: int  # which of the call's texts
     seconds: float  # scoring time for this text
     logprobs: list[float]  # each of the text's tokens: ln p(actual token | the real text before it)
 
