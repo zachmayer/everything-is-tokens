@@ -39,10 +39,10 @@ The November 2026 papers predate some of this: their arXiv papers lack footnotes
 
 ## Models
 
-- **One GPU each:** every model fits on one H100 or H200 in bfloat16. Marin's float32 weights are rounded to bfloat16; gpt-oss-120b keeps its 4-bit MXFP4 experts. The biggest, kimi-linear-48b-a3b-base, has 96 GB of weights and needs an H200.
+- **One GPU each:** every model fits on one H100 or H200 in bfloat16. Marin's float32 weights are rounded to bfloat16; gpt-oss-120b keeps its 4-bit MXFP4 experts. The biggest, joyai-llm-flash-base, has 99 GB of weights and needs an H200.
 - **Base models first:** a model's pretrained base checkpoint is used when there is one. A chat-tuned model gets in only when there's no base, and the results mark it "(chat)".
 - **Fresh:** a model's weights must have been committed to Hugging Face before the month began. `et calibrate` records that date in `inputs/calibrations/`, and scoring refuses a model committed later.
-- **Model code:** kimi-linear-48b-a3b-base and ling-3.0-tiny-base run Python from their Hugging Face repos, at the pinned commit. On Modal, their GPU containers see the weights read-only and have no network.
+- **Model code:** joyai-llm-flash-base, k2-horizon-32b-base, kimi-linear-48b-a3b-base and ling-3.0-tiny-base run Python from their Hugging Face repos, at the pinned commit. On Modal, their GPU containers see the weights read-only and have no network.
 
 ## Scoring
 
