@@ -5,13 +5,14 @@ in the month under CC BY, CC BY-SA or CC0, from structured full text (never PDF)
   PLOS ONE articles that the PLOS search API files mostly under Social sciences or Humanities; their
   discipline is the PLOS subject most of those terms fall under.
 - arXiv HTML (LaTeXML) for papers whose primary category is econ.*, listed by OAI-PMH; v1 must be
-  dated in the month and no journal reference recorded. The OAI-PMH record gives the title.
+  dated in the month and no journal reference recorded. The title is v1's, from arXiv's export API.
 - Humanities and Social Sciences Communications (HSSC) pages on nature.com, listed by Crossref; the
   page's subject tags give the discipline. Accelerated Article Previews (PDF only) are skipped.
 
 Skipped: articles Europe PMC links to a preprint, non-research types (editorials, comments, book
-reviews, corrections), arXiv papers with LaTeXML errors, and articles whose statements declare
-generative-AI use. JATS and arXiv HTML are converted by the jats and latexml modules;
+reviews, corrections), arXiv papers with LaTeXML errors, articles whose statements declare
+generative-AI use, and arXiv papers that disclose AI help as the arxiv source's screen reads them.
+JATS and arXiv HTML are converted by the jats and latexml modules;
 HSSC pages keep the same parts: title, abstract, body sections, appendices, acknowledgements, tables,
 figure captions as text, and footnotes as a final "Notes" section. Dropped: authors, references,
 and the funding, ethics, data and contribution statements.
@@ -32,7 +33,7 @@ import time
 import urllib.parse
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
@@ -59,6 +60,7 @@ from everything_is_tokens.collect import (
     text_of,
     url_hash,
 )
+from everything_is_tokens.collect.sources.arxiv import ai_disclosure, first_version
 
 SOURCE = "social"
 DOMAIN = "social"
@@ -549,11 +551,16 @@ def arxiv_records(root: Element, month: str) -> list[Candidate]:
 
 
 def arxiv_lookup(paper: str) -> Candidate | str:
-    """The candidate for one arXiv paper, from its OAI-PMH arXivRaw record."""
+    """The candidate for one arXiv paper, from its OAI-PMH arXivRaw record, titled as v1 was: the record
+    carries the latest version's title."""
     params = {"verb": "GetRecord", "metadataPrefix": "arXivRaw", "identifier": f"oai:arXiv.org:{paper}"}
     xml = cached_get(f"{ARXIV_OAI}?{urllib.parse.urlencode(params)}", SOURCE, spacing=ARXIV_SPACING)
     record = lxml.etree.fromstring(xml).find(".//a:arXivRaw", ARXIV_NS)
-    return "no arXiv record" if record is None else arxiv_candidate(record)
+    candidate = "no arXiv record" if record is None else arxiv_candidate(record)
+    if isinstance(candidate, str):
+        return candidate
+    version = first_version(paper)
+    return "no v1 in arXiv's export API" if version is None else replace(candidate, title=version[1])
 
 
 def arxiv_candidate(record: Element) -> Candidate | str:
@@ -586,13 +593,14 @@ def arxiv_candidate(record: Element) -> Candidate | str:
 
 
 def parse_arxiv(raw: bytes, license_: str) -> tuple[str, str, str] | str:
-    """("", Markdown body, license) of a LaTeXML arXiv page, or why it is skipped. The title is left
-    to the OAI-PMH record's, whose TeX reads better than the page's rendered heading."""
+    """("", Markdown body, license) of a LaTeXML arXiv page, or why it is skipped: its acknowledgements
+    declare generative-AI use, or its text discloses AI help as the arxiv source's screen reads it. The
+    title is left to the export API's, whose TeX reads better than the page's rendered heading."""
     page = lxml.html.document_fromstring(raw.decode("utf-8"))
     acknowledgements = [text_of(e) for e in page.iter() if "ltx_acknowledgements" in classes(e)]
-    if declares_ai(" ".join(acknowledgements)):
-        return "declares generative-AI use"
     body, errors = latexml.clean(raw)
+    if declares_ai(" ".join(acknowledgements)) or ai_disclosure(body):
+        return "declares generative-AI use"
     if errors > latexml.MAX_ERRORS:
         return f"LaTeXML errors: {errors}"
     return "", body, license_

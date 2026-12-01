@@ -32,10 +32,13 @@ GET_RECORD = b"""<?xml version="1.0" encoding="UTF-8"?>
 <header><identifier>oai:arXiv.org:2611.00001</identifier><datestamp>2026-11-03</datestamp></header>
 <metadata><arXiv xmlns="http://arxiv.org/OAI/arXiv/"><id>2611.00001</id><created>2026-11-01</created>
 <authors><author><keyname>Noether</keyname><forenames>Emmy</forenames></author></authors>
-<title>Rings
-  and  ideals</title><categories>math.RA math.AC</categories>
+<title>Rings, ideals and modules</title><categories>math.RA math.AC</categories>
 <license>http://creativecommons.org/licenses/by/4.0/</license></arXiv></metadata></record>
 </GetRecord></OAI-PMH>"""
+V1_FEED = b"""<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/2611.00001v1</id>
+<title>Rings
+  and  ideals</title><published>2026-11-01T18:00:01Z</published></entry></feed>"""
 GET_RECORD_URL = (
     "https://oaipmh.arxiv.org/oai?verb=GetRecord&metadataPrefix=arXiv&identifier=oai%3AarXiv.org%3A2611.00001"
 )
@@ -95,7 +98,6 @@ def test_parse_records_keeps_new_cc_papers() -> None:
     assert papers == [
         arxiv.Paper(
             id="2611.00001",
-            title="Rings and ideals",
             category="math.RA",
             license="CC-BY-4.0",
             authors=("Emmy Noether",),
@@ -159,7 +161,7 @@ def test_clean_keeps_text_math_and_tables() -> None:
 def test_fetch_reads_the_papers_own_records(monkeypatch: pytest.MonkeyPatch) -> None:
     responses = {
         GET_RECORD_URL: GET_RECORD,
-        "https://export.arxiv.org/api/query?id_list=2611.00001&max_results=1": FEED,
+        "https://export.arxiv.org/api/query?id_list=2611.00001v1&max_results=1": V1_FEED,
         "https://arxiv.org/html/2611.00001v1": ARTICLE,
     }
     monkeypatch.setattr(arxiv, "cached_get", lambda url, *_, **__: responses[url])
@@ -169,7 +171,7 @@ def test_fetch_reads_the_papers_own_records(monkeypatch: pytest.MonkeyPatch) -> 
         url="https://arxiv.org/abs/2611.00001v1",
         published=datetime(2026, 11, 1, 18, 0, 1, tzinfo=UTC),
         license="CC-BY-4.0",
-        title="Rings and ideals",
+        title="Rings and ideals",  # v1's: the record carries the latest version's
         body=latexml.clean(ARTICLE)[0],
     )
     assert arxiv.fetch("https://arxiv.org/abs/2611.00001v1") == paper
@@ -186,7 +188,7 @@ def test_fetch_reads_the_papers_own_records(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_find_domain_caps_authors_and_categories(monkeypatch: pytest.MonkeyPatch) -> None:
     papers = [
-        arxiv.Paper(id=f"2611.0000{n}", title=f"T{n}", category=category, license="CC0-1.0", authors=authors)
+        arxiv.Paper(id=f"2611.0000{n}", category=category, license="CC0-1.0", authors=authors)
         for n, (category, authors) in enumerate(
             [
                 ("math.CO", ("A",)),
@@ -205,6 +207,7 @@ def test_find_domain_caps_authors_and_categories(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr(arxiv, "select", in_order)
     monkeypatch.setattr(arxiv, "first_published", lambda ids: dict.fromkeys(ids, november))
+    monkeypatch.setattr(arxiv, "first_version", lambda paper_id: (november, paper_id))
     monkeypatch.setattr(arxiv, "lookup", {paper.url: paper for paper in papers}.get)
     long_article = ARTICLE.replace(b"a claim.", b"a claim. " * 800)
     monkeypatch.setattr(arxiv, "cached_get", lambda *_, **__: long_article)
@@ -224,6 +227,45 @@ def test_find_domain_caps_authors_and_categories(monkeypatch: pytest.MonkeyPatch
         ("Spectra were taken with Gemini North and used in this paper.", False),
         ("Claude Shannon's paper used entropy to measure text.", False),
         ("We fine-tune large language models on text.", False),
+        # November papers that disclosed AI help and passed the screen before
+        (
+            "During the preparation of this work, the authors used OpenAI Prism to assist in the preparation"
+            " and editing of this manuscript, and Google Gemini to improve the clarity and style of the"
+            " English, as well as to double-check the mathematical computations and ensure accuracy.",
+            True,
+        ),
+        (
+            "As my first serious test of *Claude* [https://claude.ai], I fed Claude Opus 5.5 everything in"
+            " this note up to the statement of Proposition 12 and asked it for a proof using the method of"
+            " Sierpiński cones rather than the universal Kripke model of Bellissima [4].",
+            True,
+        ),
+        (
+            "## Declaration of generative AI and AI-assisted technologies in the manuscript preparation"
+            " process\n\nDuring the preparation of this work, the authors used ChatGPT and Claude to"
+            " support data visualisation code and language proofing.",
+            True,
+        ),
+        (
+            "*Declaration on the use of AI.* In the preparation of this paper the author used LLM tools for"
+            " drawing the figures in TikZ from the author\u2019s own diagrams, and for editing the text to"
+            " improve the presentation.",
+            True,
+        ),
+        # November papers that study or run LLMs, and pass
+        ("We use gpt-5.4-nano OpenAI (2026) as the backbone for all agents in the main experiments.", False),
+        (
+            "Five-agent heterogeneous ensembles paired three Claude models (claude-sonnet-5-5,"
+            " claude-haiku-5-5, claude-opus-5-5) with two GPT instances (openai.gpt-5.6-sol), while"
+            " single-agent and homogeneous runs used Claude Sonnet.",
+            False,
+        ),
+        (
+            "Locally authenticated agent runners were used throughout; GPT token billing is uncaptured"
+            " (reported dollar costs cover Claude usage only), and runner harness overhead adds roughly"
+            " $18$\u2013$21\\mathrm{k}$ input tokens per call.",
+            False,
+        ),
     ],
 )
 def test_ai_disclosure(body: str, *, disclosed: bool) -> None:

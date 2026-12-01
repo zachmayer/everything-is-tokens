@@ -5,9 +5,10 @@ Two domains: math (primary category math.* or stat.*) and science (physics archi
 cond-mat, quant-ph, eess, q-bio, cs). find() lists up to `limit` papers per domain, alternating
 domains, each one fetch() makes a document passing check().
 
-fetch(url) takes an abstract URL, https://arxiv.org/abs/<id>v1. Metadata, titles and licenses come
-from OAI-PMH (find() harvests the month's records, fetch() reads the paper's own), exact v1
-timestamps from the export API, full text from arxiv.org/html/<id>v1, converted by latexml.py.
+fetch(url) takes an abstract URL, https://arxiv.org/abs/<id>v1. Metadata and licenses come from
+OAI-PMH (find() harvests the month's records, fetch() reads the paper's own), v1's exact timestamp
+and title from the export API pinned to v1 (the OAI record carries the latest version's title), full
+text from arxiv.org/html/<id>v1, converted by latexml.py.
 Skipped: papers with a journal reference (published before), papers without HTML or with LaTeXML
 errors, papers that disclose AI help, and bodies still showing an author's full name or an email
 address after cleaning.
@@ -55,8 +56,9 @@ SPACING = 3.0  # seconds between requests to arXiv
 OAI_NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "a": "http://arxiv.org/OAI/arXiv/"}
 ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
 AI_TOOL = re.compile(
-    r"ChatGPT|GPT-\d|(?<!\w)(?<!Jean-)Claude\b(?! Shannon)|Anthropic|Gemini (?:\d|Pro|Flash|Ultra)"
-    r"|Copilot|DeepSeek|(?i:generative AI|GAI tools?|AI[- ]assist\w*|LLM assistants?)"
+    r"ChatGPT|GPT-\d|(?<!\w)(?<!Jean-)Claude\b(?! Shannon)|Anthropic|OpenAI|Google Gemini"
+    r"|Gemini (?:\d|Pro|Flash|Ultra)|Copilot|DeepSeek"
+    r"|(?i:generative AI|GAI tools?|AI[- ]assist\w*|LLM (?:assistants?|tools?))"
     r"|AI(?:-based)? (?:tools?|assistants?|systems?|utilities|products?)"
 )
 AI_HEADING = re.compile(
@@ -67,7 +69,7 @@ AI_HEADING = re.compile(
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 AI_VERB = re.compile(
     r"\b(?:(?:was|were) used|used|employed|use of|assist\w*|help\w*|suggested|prepar\w*|polish\w*|revis\w*"
-    r"|refin\w*|generated|produced|found by)\b",
+    r"|refin\w*|generated|produced|found by|asked|fed|prompted|queried)\b",
     re.IGNORECASE,
 )
 AI_OBJECT = re.compile(
@@ -81,7 +83,6 @@ AI_OBJECT = re.compile(
 @dataclass(frozen=True)
 class Paper:
     id: str  # without version
-    title: str
     category: str  # primary
     license: str
     authors: tuple[str, ...]
@@ -118,9 +119,8 @@ def parse_paper(meta: lxml.etree._Element) -> Paper | str:
         " ".join(f"{a.findtext('a:forenames', '', OAI_NS)} {a.findtext('a:keyname', '', OAI_NS)}".split())
         for a in meta.iterfind("a:authors/a:author", OAI_NS)
     )
-    title = " ".join(meta.findtext("a:title", "", OAI_NS).split())
     category = meta.findtext("a:categories", "", OAI_NS).split()[0]
-    return Paper(meta.findtext("a:id", "", OAI_NS), title, category, license_, authors)
+    return Paper(meta.findtext("a:id", "", OAI_NS), category, license_, authors)
 
 
 def parse_records(xml: bytes, month: str) -> tuple[list[Paper], str | None]:
@@ -172,6 +172,17 @@ def parse_published(xml: bytes) -> dict[str, datetime]:
 def first_published(ids: list[str]) -> dict[str, datetime]:
     query = urllib.parse.urlencode({"id_list": ",".join(ids), "max_results": len(ids)})
     return parse_published(cached_get(f"{API}?{query}", "arxiv", spacing=SPACING))
+
+
+def first_version(paper_id: str) -> tuple[datetime, str] | None:
+    """v1's submission time and title, from the export API pinned to v1, or None without a v1."""
+    query = urllib.parse.urlencode({"id_list": f"{paper_id}v1", "max_results": 1})
+    feed = lxml.etree.fromstring(cached_get(f"{API}?{query}", "arxiv", spacing=SPACING))
+    entry = feed.find("atom:entry[atom:published]", ATOM_NS)  # an error entry has no published
+    if entry is None:
+        return None
+    published = datetime.fromisoformat(entry.findtext("atom:published", "", ATOM_NS))
+    return published, " ".join(entry.findtext("atom:title", "", ATOM_NS).split())
 
 
 def ai_disclosure(body: str) -> bool:
@@ -227,13 +238,13 @@ def fetch(url: str) -> Item | str:
     domain = domain_of(paper.category)
     if domain is None:
         return f"primary category {paper.category}: neither math nor science"
-    when = first_published([paper.id]).get(paper.id)
-    if when is None:
-        return "no v1 date from the export API"
-    return _item(paper, domain, when)
+    version = first_version(paper.id)
+    if version is None:
+        return "no v1 in the export API"
+    return _item(paper, domain, *version)
 
 
-def _item(paper: Paper, domain: str, when: datetime) -> Item | str:
+def _item(paper: Paper, domain: str, when: datetime, title: str) -> Item | str:
     """The paper's document from its v1 HTML, or why it can't be one."""
     html = cached_get(f"https://arxiv.org/html/{paper.id}v1", "arxiv", spacing=SPACING, missing_ok=True)
     if not html:
@@ -241,7 +252,7 @@ def _item(paper: Paper, domain: str, when: datetime) -> Item | str:
     body, errors = latexml.clean(html)
     if (problem := _body_problem(paper, body, errors)) is not None:
         return problem
-    return Item(domain, "arxiv", paper.url, when, paper.license, paper.title, body)
+    return Item(domain, "arxiv", paper.url, when, paper.license, title, body)
 
 
 def _document(paper: Paper, month: str, published: dict[str, datetime]) -> Item | str:
