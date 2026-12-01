@@ -51,7 +51,7 @@ That suggests a simple, effective benchmark for open-weight LLMs: give a model o
 
 The easiest way to get out-of-sample texts is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a set of models from October 2026 or before on documents first published in November 2026. 
 
-# Loss
+## Loss
 
 Cross-entropy is the same thing as logloss, which is the same thing as log perplexity. I had heard these three terms in various contexts for almost a decade before I realized they all measure the *same thing*.
 
