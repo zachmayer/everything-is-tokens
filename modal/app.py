@@ -2,8 +2,8 @@
 GPUs. Weights stay in a Modal Volume between runs; scores land in outputs/scores/ on your machine. Setup
 and costs: README.md beside this file.
 
-    uv run modal run modal/app.py                                  every missing pair
-    uv run modal run modal/app.py --model apertus-8b --limit 1     one model, one document
+    uv run modal run modal/app.py::score                                every missing pair
+    uv run modal run modal/app.py::score --model apertus-8b --limit 1   one model, one document
     uv run modal run modal/app.py::calibrate --name NAME --hf ORG/REPO
 """
 
@@ -48,7 +48,7 @@ def calibrate_on_gpu(spec: ModelSpec, text: str) -> list[Candidate]:
 
 
 @app.local_entrypoint()
-def main(model: str = "", limit: int = 0) -> None:
+def score(model: str = "", limit: int = 0) -> None:
     """Score every (document, model) pair not yet in outputs/scores/: all downloads first, then one GPU
     per model, all at once. A model that fails leaves the others' scores in place."""
     models, documents = inputs.load([model] if model else [], limit or None)

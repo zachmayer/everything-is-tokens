@@ -1,24 +1,24 @@
 ---
 name: monthly-run
-description: Runs Everything is Tokens Bench's monthly update - collects the documents first published in the month just ended, audits them against last month's, proposes newly eligible models, scores on Modal, and lands the results. Use when the user says "monthly run", "run December", "update the benchmark", or a month has ended since the documents' month. Do NOT use to change the score or the method (edit the code and METHOD_DETAILS.md by PR), or to add one model between runs (make calibrate, then make).
+description: Runs Everything is Tokens Bench's monthly update - lists and collects the documents first published in the month just ended, checks them, proposes newly eligible models, scores on Modal, and lands the results. Use when the user says "monthly run", "run December", "update the benchmark", or a month has ended since the documents' month. Do NOT use to change the score or the method (edit the code and METHOD_DETAILS.md by PR), or to add one model between runs (make calibrate, then make all).
 ---
 
 # Monthly run
 
-Every month the benchmark scores the panel on documents first published in the month just ended. Code fetches and converts every document. You run that code, judge what it produces, and repair it when a source drifts.
+Every month the benchmark scores the panel on documents first published in the month just ended. Code finds, fetches and converts every document. You run that code, judge what it produces, and repair it when a source drifts.
 
-**No model writes or edits document text, ever.** Model-written text is easier for models to predict, which is the contamination this benchmark exists to avoid. A wrong document is fixed in its collector, or dropped (`trash` the file); its text is never touched by hand or by an LLM.
+**No model writes or edits document text, ever.** Model-written text is easier for models to predict, which is the contamination this benchmark exists to avoid. A wrong document is fixed in its collector, or dropped (delete its URL from `inputs/urls/`, then collect again); its text is never touched by hand or by an LLM.
 
 ## Steps
 
-1. **Start.** On or after the 1st, `git pull --rebase` on `main`. MONTH is the month that just ended, as YYYY-MM.
-2. **Models.** Look for open-weight releases since the last run that fit one H100 or H200 in bfloat16 and that the pinned vLLM runs (`src/everything_is_tokens/modal-requirements.txt`). Base checkpoints beat chat ones. A model's weights must be committed before MONTH began; `make report` refuses one that isn't. Propose candidates to Zach with one line each; for each he picks, `make calibrate NAME=short-name HF=org/name` (`ARGS='--gpu H200'` above about 32B parameters; `make help` lists the other flags) and paste the printed entry into `inputs/models.toml`. Upgrading vLLM or transformers rescores everything: Zach's call.
-3. **Collect.** `make collect MONTH=YYYY-MM`. Each source prints its count per domain; the target is 50. Rerun one source with `SOURCES=name`.
-4. **Audit the documents.** `make audit` compares each source's count and median size with last month's (git `HEAD`). Investigate a domain short of 50 or a median that moved by a third. Then open ten documents across sources beside their live `url:`: each should start and end where the source does, with no navigation, banners, cookie notices, or truncation.
-5. **Repair.** A source that fails or drifts gets a code fix in `src/everything_is_tokens/sources/`, with a test built from a saved raw response and its expected Markdown (see `tests/test_source_*.py`). Never loosen `check()` in `collect.py`, or another source's test, to make a source pass: a checker change is its own commit, and Zach reviews it.
-6. **Score.** `make` (Modal GPUs, about $20 for the panel). If Modal preempts a model, run `make` again; finished pairs are cached in `outputs/scores/`.
-7. **Audit the scores.** `make audit` again: it now lists the five lowest- and highest-scoring documents. Very low suggests garbled text; very high suggests boilerplate, generated text, or text the models have already seen. Open each; repair or drop, then `make` again.
-8. **Land.** The README's opening names the models' cutoff and the documents' month: move both on a month. `make check`, then commit `inputs/`, `outputs/results/` and `README.md`, and push to `main`.
+1. **Start.** On or after the 1st, `git pull --rebase` on `main`. MONTH is the month that just ended, as YYYY-MM. Clear last month's documents: `trash inputs/documents inputs/urls`.
+2. **Models.** Look for open-weight releases since the last run that fit one H100 or H200 in bfloat16 and that the pinned vLLM runs (`src/everything_is_tokens/score/requirements.txt`). Base checkpoints beat chat ones. A model's weights must be committed before MONTH began; scoring refuses one that isn't. Propose candidates to Zach with one line each; for each he picks, `make calibrate NAME=short-name HF=org/name` (`ARGS='--gpu H200'` above about 32B parameters; `--chat` for a chat-tuned model) and paste the printed entry into `inputs/models.toml`. Upgrading vLLM or transformers rescores everything: Zach's call.
+3. **Collect.** `make collect MONTH=YYYY-MM`: `et find` writes each source's URL list to `inputs/urls/`, then `et collect` writes the documents. Each source prints its count; the target is 50 per domain. Rerun one source with `uv run et find --month YYYY-MM <source>`, then `uv run et collect --month YYYY-MM <source>` after trashing that source's documents.
+4. **Check the documents.** Compare each domain's count with last month's: `ls inputs/documents | cut -d_ -f1 | uniq -c` now, `git ls-tree --name-only HEAD inputs/documents/ | cut -d/ -f3 | cut -d_ -f1 | uniq -c` before. Investigate a domain short of 50. Then open ten documents across sources beside their live `url:`: each should start and end where the source does, with no navigation, banners, cookie notices, or truncation.
+5. **Repair.** A source that fails or drifts gets a code fix in `src/everything_is_tokens/collect/sources/`, with a test built from a saved raw response and its expected Markdown (see `tests/test_source_*.py`). Never loosen `check()` in `collect/__init__.py`, or another source's test, to make a source pass: a checker change is its own commit, and Zach reviews it.
+6. **Score.** `make all` (Modal GPUs, about $20 for the panel), which ends with `et report`. If Modal preempts a model, run `make all` again; finished pairs are cached in `outputs/scores/`.
+7. **Check the scores.** Open the five lowest- and highest-scoring documents by median score over models: `uv run python -c "import pandas as pd; s = pd.read_csv('outputs/results/pairs.csv').groupby('doc_id').score.median().sort_values(); print(s.head(), s.tail())"`. Very low suggests garbled text; very high suggests boilerplate, generated text, or text the models have already seen. Repair or drop, then `make all` again.
+8. **Land.** The README's opening names the models' cutoff and the documents' month: move both on a month. `make check`, then commit `inputs/`, `outputs/results/`, `docs/` and `README.md`, and push to `main`.
 
 ## Report
 

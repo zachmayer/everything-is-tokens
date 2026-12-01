@@ -14,10 +14,10 @@ one: ## Score the first document with MODEL (default apertus-8b), beside the com
 
 ##@ Run on Modal (set it up first: modal/README.md)
 modal-one: ## The same check on Modal, for a few cents
-	uv run --locked modal run modal/app.py --model $(MODEL) --limit 1
+	uv run --locked modal run modal/app.py::score --model $(MODEL) --limit 1
 
 all: ## Score every missing (document, model) pair on Modal, then rebuild the results (about $20 a month)
-	uv run --locked modal run modal/app.py
+	uv run --locked modal run modal/app.py::score
 	uv run --locked et report
 
 ##@ The monthly update (.claude/skills/monthly-run/SKILL.md walks through it)
