@@ -1,10 +1,8 @@
 # Everything is Tokens Benchmark
 
-LLMs are fundamentally next-token predictors. This is their core capability, and it is remarkably powerful. All of an LLM's capabilities come from its ability to put together long sequences of tokens. String together the right sequence of tokens, and you can prove the Riemann hypothesis (which is, itself, a sequence of perplexing tokens).
+Simple, effective benchmark for local LLMs, runable on a single workstation or a high-memory laptop.
 
-That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each token, and score its predicted probabilities against the actual tokens with cross-entropy.
-
-The easiest way to get out-of-sample tokens is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a set of models from October 2026 or before on documents first published in November 2026. Most of these models could be run on a laptop with 96 GB of memory.
+Higher scores = more intelligent model, across many domains.
 
 <!-- results:start -->
 |   Rank | Model                               |   Score |   Cost per 1,000 documents |
@@ -47,6 +45,14 @@ The easiest way to get out-of-sample tokens is to collect them [in the future](h
 
 ## Details
 
+LLMs are fundamentally next-token predictors. This is their core skill, and it is remarkably powerful. All of an LLM's capabilities come from its ability to put together long sequences of tokens. String together the right sequence of tokens, and you can prove the Riemann hypothesis (which is, itself, a sequence of perplexing tokens).
+
+That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each token, and score its predicted probabilities against the actual tokens with cross-entropy.
+
+The easiest way to get out-of-sample texts is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a set of models from October 2026 or before on documents first published in November 2026. 
+
+# Loss
+
 Cross-entropy is the same thing as logloss, which is the same thing as log perplexity. I had heard these three terms in various contexts for almost a decade before I realized they all measure the *same thing*.
 
 [Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure AI labs target in pretraining, in the sense that it is exactly what they minimize when they run a large backpropagation run. Most labs believe that lower pretraining perplexity is what enables reinforcement learning (RL) fine-tuning for things like "conversational assistant", "AI coding agent" or "paperclip maximizer".
@@ -62,8 +68,7 @@ I then sum the cross-entropy over the document and divide by the document's byte
 Cross-entropy ranges from 0 (a perfect model) to infinity, and I've never found that range intuitive. So I normalize by the cross-entropy of a baseline model: the distribution of tokens in English (from Wikipedia, in OpenAI's `cl100k_base` tokens), with unknown tokens given a very small probability. The score is 1 − mean(model cross-entropy) / mean(baseline cross-entropy) over all the documents. 0 is the same as randomly guessing likely English tokens, and 1 is a perfect model.
 
 ## Compute
-
-I run the experiments on [Modal](https://modal.com), limiting them to models that fit on a single H100 or H200. Cost is the GPU time to load a model and score 1,000 documents, at Modal's list prices.
+I run the experiments on [Modal](https://modal.com), limiting them to models that fit on a single H100 or H200. Cost is the GPU time to load a model and score 1,000 documents, at Modal's list prices. Most of these models would run on a workstation/laptop with sufficient GPU RAM.
 
 ## Run it yourself
 
