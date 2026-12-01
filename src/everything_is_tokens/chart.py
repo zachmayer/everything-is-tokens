@@ -76,6 +76,7 @@ def cost_chart(models: DataFrame, path: Path) -> None:
         y=[score for _, score in points.values()],
         ax=axes,
         expand=(1.2, 1.5),
+        iter_lim=500,  # a fixed number of passes, not adjust_text's default one second, so the SVG repeats
         arrowprops={"arrowstyle": "-", "color": DOMINATED, "linewidth": 0.5},
     )
     axes.set_xlabel("Cost per 1,000 documents (US$ of GPU time at Modal list prices)", color=INK)

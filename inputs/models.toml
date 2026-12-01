@@ -2,6 +2,7 @@
 # start_token: from `make calibrate`, the start or end-of-text token giving calibrations/calibration.md the lowest cross-entropy.
 # gpu: one Modal GPU, "H100!" (no substitution) or "H200".
 # base: a pretrained checkpoint; false for chat-tuned models, which score raw text worse.
+# gated: its Hugging Face repo needs an accepted licence; Modal downloads it with the huggingface secret.
 
 [apertus-8b]
 hf = "swiss-ai/Apertus-8B-2509"
@@ -10,6 +11,7 @@ gpu = "H100!"
 start_token = "<s>"
 trust_remote_code = false
 base = true
+gated = false
 
 [falcon-h1-34b-base]
 hf = "tiiuae/Falcon-H1-34B-Base"
@@ -18,6 +20,25 @@ gpu = "H200"
 start_token = "<|end_of_text|>"
 trust_remote_code = false
 base = true
+gated = false
+
+["gemma-3-12b"]
+hf = "google/gemma-3-12b-pt"
+revision = "295efb63d01a7017928f273a94ebb86105c9526f"
+gpu = "H100!"
+start_token = "<bos>"
+trust_remote_code = false
+base = true
+gated = true
+
+["gemma-3-27b"]
+hf = "google/gemma-3-27b-pt"
+revision = "9fe3c4ebc93fbadb14913801536d022054ef11cc"
+gpu = "H100!"
+start_token = "<bos>"
+trust_remote_code = false
+base = true
+gated = true
 
 [gemma-4-26b-a4b]
 hf = "google/gemma-4-26B-A4B"
@@ -26,6 +47,7 @@ gpu = "H100!"
 start_token = "<bos>"
 trust_remote_code = false
 base = true
+gated = false
 
 [gemma-4-31b]
 hf = "google/gemma-4-31B"
@@ -34,6 +56,7 @@ gpu = "H100!"
 start_token = "<bos>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["glm-4.7-flash"]
 hf = "zai-org/GLM-4.7-Flash"
@@ -42,6 +65,7 @@ gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = false
+gated = false
 
 [gpt-oss-120b]
 hf = "openai/gpt-oss-120b"
@@ -50,6 +74,7 @@ gpu = "H100!"
 start_token = "<|return|>"
 trust_remote_code = false
 base = false
+gated = false
 
 ["granite-4.1-30b-base"]
 hf = "ibm-granite/granite-4.1-30b-base"
@@ -58,6 +83,7 @@ gpu = "H100!"
 start_token = "<|end_of_text|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["joyai-llm-flash-base"]
 hf = "jdopensource/JoyAI-LLM-Flash-Base"
@@ -66,6 +92,7 @@ gpu = "H200"
 start_token = "<|begin\u2581of\u2581sentence|>"
 trust_remote_code = true
 base = true
+gated = false
 
 ["k2-horizon-32b-base"]
 hf = "IFM/K2-Horizon-32B"
@@ -74,6 +101,7 @@ gpu = "H200"
 start_token = "<|begin_of_text|>"
 trust_remote_code = true
 base = true
+gated = false
 
 [kimi-linear-48b-a3b-base]
 hf = "moonshotai/Kimi-Linear-48B-A3B-Base"
@@ -82,6 +110,7 @@ gpu = "H200"
 start_token = "[BOS]"
 trust_remote_code = true
 base = true
+gated = false
 
 ["lfm2.5-24b-a2b-base"]
 hf = "LiquidAI/LFM2.5-24B-A2B-Base"
@@ -90,6 +119,7 @@ gpu = "H100!"
 start_token = "<|startoftext|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["ling-3.0-tiny-base"]
 hf = "inclusionAI/Ling-3.0-tiny-base"
@@ -98,6 +128,7 @@ gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = true
 base = true
+gated = false
 
 [marin-32b-base]
 hf = "marin-community/marin-32b-base"
@@ -106,6 +137,7 @@ gpu = "H100!"
 start_token = "<|begin_of_text|>"
 trust_remote_code = false
 base = true
+gated = false
 
 [ministral-3-14b-base]
 hf = "mistralai/Ministral-3-14B-Base-2512"
@@ -114,6 +146,7 @@ gpu = "H100!"
 start_token = "<s>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["mistral-nemo-12b-base"]
 hf = "mistralai/Mistral-Nemo-Base-2407"
@@ -122,6 +155,7 @@ gpu = "H100!"
 start_token = "<s>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["mistral-small-3.1-24b-base"]
 hf = "mistralai/Mistral-Small-3.1-24B-Base-2503"
@@ -130,6 +164,7 @@ gpu = "H100!"
 start_token = "<s>"
 trust_remote_code = false
 base = true
+gated = false
 
 [muse-glimmer-30b]
 hf = "meta-models/Muse-Glimmer-30B"
@@ -138,6 +173,7 @@ gpu = "H100!"
 start_token = "<|begin_of_text|>"
 trust_remote_code = false
 base = false
+gated = false
 
 ["nemotron-3-nano-30b-a3b-base"]
 hf = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16"
@@ -146,6 +182,7 @@ gpu = "H100!"
 start_token = "</s>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["nemotron-3.5-lightning-30b-a3b-base"]
 hf = "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16"
@@ -154,6 +191,7 @@ gpu = "H100!"
 start_token = "</s>"
 trust_remote_code = false
 base = true
+gated = false
 
 [olmo-3-32b]
 hf = "allenai/Olmo-3-1125-32B"
@@ -162,6 +200,7 @@ gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["qwen2.5-14b"]
 hf = "Qwen/Qwen2.5-14B"
@@ -170,6 +209,7 @@ gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["qwen2.5-32b"]
 hf = "Qwen/Qwen2.5-32B"
@@ -178,6 +218,7 @@ gpu = "H200"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["qwen3-14b-base"]
 hf = "Qwen/Qwen3-14B-Base"
@@ -186,6 +227,7 @@ gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["qwen3-30b-a3b-base"]
 hf = "Qwen/Qwen3-30B-A3B-Base"
@@ -194,6 +236,7 @@ gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["qwen3.5-35b-a3b-base"]
 hf = "Qwen/Qwen3.5-35B-A3B-Base"
@@ -202,6 +245,7 @@ gpu = "H200"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["qwen3.5-9b-base"]
 hf = "Qwen/Qwen3.5-9B-Base"
@@ -210,6 +254,7 @@ gpu = "H100!"
 start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
+gated = false
 
 ["qwen3.8-27b"]
 hf = "Qwen/Qwen3.8-27B"
@@ -218,6 +263,7 @@ gpu = "H100!"
 start_token = "<|im_end|>"
 trust_remote_code = false
 base = false
+gated = false
 
 [seed-oss-36b-base]
 hf = "ByteDance-Seed/Seed-OSS-36B-Base"
@@ -226,3 +272,4 @@ gpu = "H200"
 start_token = "<seed:eos>"
 trust_remote_code = false
 base = true
+gated = false

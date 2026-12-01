@@ -10,7 +10,14 @@ from everything_is_tokens.score import SCORING, ModelSpec, TextResult, cache
 
 def model(start_token: str = "<bos>") -> Model:
     return Model(
-        "gemma", "google/gemma-4-31B", "abc123", "H100!", start_token, trust_remote_code=False, base=True
+        "gemma",
+        "google/gemma-4-31B",
+        "abc123",
+        "H100!",
+        start_token,
+        trust_remote_code=False,
+        base=True,
+        gated=False,
     )
 
 

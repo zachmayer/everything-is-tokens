@@ -1,0 +1,18 @@
+{
+  "hf": "google/gemma-3-27b-pt",
+  "revision": "9fe3c4ebc93fbadb14913801536d022054ef11cc",
+  "gpu": "H100!",
+  "start_token": "<bos>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-03-12T05:29:14.000Z",
+  "candidates": [
+    {
+      "token": "<bos>",
+      "nats": 720.2968216555673
+    },
+    {
+      "token": "<eos>",
+      "nats": 1842.5352872624317
+    }
+  ]
+}

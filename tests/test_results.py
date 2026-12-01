@@ -11,7 +11,7 @@ from everything_is_tokens.score import TextResult, cache
 
 
 def model(name: str) -> Model:
-    return Model(name, f"org/{name}", "rev", "H100!", "<s>", trust_remote_code=False, base=True)
+    return Model(name, f"org/{name}", "rev", "H100!", "<s>", trust_remote_code=False, base=True, gated=False)
 
 
 def work_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

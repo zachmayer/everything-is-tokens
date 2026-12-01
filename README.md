@@ -12,31 +12,33 @@ The easiest way to get out-of-sample tokens is to collect them [in the future](h
 |      1 | gemma-4-31b                         |   0.871 |                      $2.38 |
 |      2 | muse-glimmer-30b (chat)             |   0.868 |                      $2.14 |
 |      3 | mistral-small-3.1-24b-base          |   0.867 |                      $1.56 |
-|      4 | gemma-4-26b-a4b                     |   0.865 |                      $0.89 |
-|      5 | falcon-h1-34b-base                  |   0.864 |                      $3.28 |
-|    6–7 | qwen3.5-35b-a3b-base                |   0.863 |                      $1.18 |
-|    6–7 | qwen3.8-27b (chat)                  |   0.863 |                      $1.99 |
-|    8–9 | ministral-3-14b-base                |   0.862 |                      $1.08 |
-|   8–11 | joyai-llm-flash-base                |   0.862 |                      $0.99 |
-|   9–11 | qwen2.5-32b                         |   0.862 |                      $2.60 |
-|  10–12 | seed-oss-36b-base                   |   0.861 |                      $3.06 |
-|  10–12 | mistral-nemo-12b-base               |   0.861 |                      $0.97 |
-|  13–14 | nemotron-3.5-lightning-30b-a3b-base |   0.861 |                      $1.00 |
-|  13–15 | nemotron-3-nano-30b-a3b-base        |   0.861 |                      $0.94 |
-|  13–16 | kimi-linear-48b-a3b-base            |   0.861 |                      $1.02 |
-|  15–16 | k2-horizon-32b-base                 |   0.860 |                      $2.58 |
-|  17–19 | qwen2.5-14b                         |   0.858 |                      $1.21 |
-|  17–19 | granite-4.1-30b-base                |   0.858 |                      $2.02 |
-|  18–20 | qwen3-30b-a3b-base                  |   0.858 |                      $1.02 |
-|  19–20 | marin-32b-base                      |   0.858 |                      $2.24 |
-|     21 | olmo-3-32b                          |   0.857 |                      $2.34 |
-|     22 | qwen3.5-9b-base                     |   0.854 |                      $0.79 |
-|     23 | qwen3-14b-base                      |   0.852 |                      $1.17 |
-|     24 | apertus-8b                          |   0.847 |                      $1.00 |
-|  25–26 | lfm2.5-24b-a2b-base                 |   0.845 |                      $0.75 |
-|  25–26 | gpt-oss-120b (chat)                 |   0.845 |                      $1.24 |
-|     27 | ling-3.0-tiny-base                  |   0.843 |                      $1.06 |
-|     28 | glm-4.7-flash (chat)                |   0.840 |                      $1.14 |
+|    4–5 | gemma-4-26b-a4b                     |   0.865 |                      $0.89 |
+|    4–5 | gemma-3-27b                         |   0.865 |                      $2.51 |
+|      6 | falcon-h1-34b-base                  |   0.864 |                      $3.28 |
+|    7–8 | qwen3.5-35b-a3b-base                |   0.863 |                      $1.18 |
+|    7–8 | qwen3.8-27b (chat)                  |   0.863 |                      $1.99 |
+|   9–10 | ministral-3-14b-base                |   0.862 |                      $1.08 |
+|   9–12 | joyai-llm-flash-base                |   0.862 |                      $0.99 |
+|  10–12 | qwen2.5-32b                         |   0.862 |                      $2.60 |
+|  11–13 | seed-oss-36b-base                   |   0.861 |                      $3.06 |
+|  11–13 | mistral-nemo-12b-base               |   0.861 |                      $0.97 |
+|  14–15 | nemotron-3.5-lightning-30b-a3b-base |   0.861 |                      $1.00 |
+|  14–16 | nemotron-3-nano-30b-a3b-base        |   0.861 |                      $0.94 |
+|  14–17 | kimi-linear-48b-a3b-base            |   0.861 |                      $1.02 |
+|  16–17 | k2-horizon-32b-base                 |   0.860 |                      $2.58 |
+|     18 | gemma-3-12b                         |   0.860 |                      $1.34 |
+|  19–21 | qwen2.5-14b                         |   0.858 |                      $1.21 |
+|  19–21 | granite-4.1-30b-base                |   0.858 |                      $2.02 |
+|  20–22 | qwen3-30b-a3b-base                  |   0.858 |                      $1.02 |
+|  21–22 | marin-32b-base                      |   0.858 |                      $2.24 |
+|     23 | olmo-3-32b                          |   0.857 |                      $2.34 |
+|     24 | qwen3.5-9b-base                     |   0.854 |                      $0.79 |
+|     25 | qwen3-14b-base                      |   0.852 |                      $1.17 |
+|     26 | apertus-8b                          |   0.847 |                      $1.00 |
+|  27–28 | lfm2.5-24b-a2b-base                 |   0.845 |                      $0.75 |
+|  27–28 | gpt-oss-120b (chat)                 |   0.845 |                      $1.24 |
+|     29 | ling-3.0-tiny-base                  |   0.843 |                      $1.06 |
+|     30 | glm-4.7-flash (chat)                |   0.840 |                      $1.14 |
 <!-- results:end -->
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](docs/charts/all.svg)

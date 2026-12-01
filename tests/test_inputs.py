@@ -28,6 +28,7 @@ gpu = "H100!"
 start_token = "<bos>"
 trust_remote_code = false
 base = true
+gated = false
 """
 
 
@@ -40,6 +41,7 @@ def model(start_token: str = "<bos>") -> Model:
         start_token,
         trust_remote_code=False,
         base=True,
+        gated=False,
     )
 
 

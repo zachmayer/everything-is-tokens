@@ -43,6 +43,12 @@ def download(spec: ModelSpec) -> float:
     return seconds
 
 
+def downloader(*, gated: bool) -> modal.Function:
+    """download, carrying the Hugging Face token (the Modal secret "huggingface", key HF_TOKEN) for a gated
+    repo such as Gemma 3. Only gated models need that secret, so a run without them never asks for it."""
+    return download.with_options(secrets=[modal.Secret.from_name("huggingface")]) if gated else download
+
+
 @app.function(timeout=4 * 3600, volumes={HF_HOME: weights.read_only()}, env=GPU_ENV, block_network=True)
 def score_texts(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
     """engine.score on a GPU (the model's own, set per call)."""
@@ -63,10 +69,16 @@ def score(model: str = "", limit: int = 0) -> None:
     if not todo:
         print("Every pair is already scored.")
         return
-    downloads = download.map([model.spec for model in todo], return_exceptions=True)
-    failed: dict[inputs.Model, BaseException] = {
-        model: error for model, error in zip(todo, downloads, strict=True) if isinstance(error, Exception)
-    }
+    failed: dict[inputs.Model, BaseException] = {}
+    for gated in (False, True):
+        group = [model for model in todo if model.gated is gated]
+        if group:
+            downloads = downloader(gated=gated).map([model.spec for model in group], return_exceptions=True)
+            failed |= {
+                model: error
+                for model, error in zip(group, downloads, strict=True)
+                if isinstance(error, Exception)
+            }
     with ThreadPoolExecutor(max_workers=len(todo)) as pool:
         futures = {
             pool.submit(score_on_modal, model, docs): model
@@ -90,7 +102,7 @@ def check(model: str, limit: int = 1) -> None:
     """et check on Modal: score one model on the first documents and print each beside the committed
     result, saving no scores."""
     (chosen,), documents = inputs.load([model], limit)
-    download.remote(chosen.spec)
+    downloader(gated=chosen.gated).remote(chosen.spec)
     for line in cache.check(chosen, documents, score_texts.with_options(gpu=chosen.gpu).remote_gen):
         print(line)
 
@@ -107,11 +119,12 @@ def calibrate(  # noqa: PLR0913 -- one parameter per command-line option, as et 
 ) -> None:
     """et calibrate on Modal: a new model's start token, calibration file and models.toml entry."""
     spec, committed = inputs.new_spec(name, hf, revision or None, gpu, trust_remote_code=trust_remote_code)
-    download.remote(spec)
+    gated = inputs.gated_on_hub(hf)
+    downloader(gated=gated).remote(spec)
     candidates = calibrate_on_gpu.with_options(gpu=gpu).remote(
         spec, inputs.read_document(inputs.CALIBRATION).text
     )
-    print(inputs.save_calibration(name, spec, committed, candidates, base=not chat))
+    print(inputs.save_calibration(name, spec, committed, candidates, base=not chat, gated=gated))
 
 
 @app.function(volumes={HF_HOME: weights}, cpu=1.0, timeout=3600)

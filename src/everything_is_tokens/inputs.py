@@ -40,6 +40,7 @@ class Model:
     start_token: str
     trust_remote_code: bool
     base: bool  # a pretrained checkpoint, not chat-tuned; for reports only, not part of the cache key
+    gated: bool  # its download needs an accepted licence and a Hugging Face token; not part of the cache key
 
     @property
     def spec(self) -> ModelSpec:
@@ -65,6 +66,7 @@ MODEL_KEYS: dict[str, type] = {
     "start_token": str,
     "trust_remote_code": bool,
     "base": bool,
+    "gated": bool,
 }
 
 
@@ -204,8 +206,8 @@ def new_spec(
     return spec, weights_committed_on_hub(hf, commit)
 
 
-def save_calibration(
-    name: str, spec: ModelSpec, committed: str, candidates: list[Candidate], *, base: bool
+def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's two flags
+    name: str, spec: ModelSpec, committed: str, candidates: list[Candidate], *, base: bool, gated: bool
 ) -> str:
     """Write inputs/calibrations/<name>.json: the best start token, every candidate's loss and when the
     weights were committed. Returns the candidates and the models.toml entry, to print."""
@@ -219,8 +221,15 @@ def save_calibration(
     (CALIBRATIONS / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n")
     lines = [f"{candidate['nats']:10.2f} nats  {candidate['token']!r}" for candidate in candidates]
     lines += ["", f"[{json.dumps(name)}]"]
-    lines += [f"{key} = {json.dumps(base if key == 'base' else record[key])}" for key in MODEL_KEYS]
+    flags = {"base": base, "gated": gated}
+    lines += [f"{key} = {json.dumps(flags[key] if key in flags else record[key])}" for key in MODEL_KEYS]
     return "\n".join(lines)
+
+
+def gated_on_hub(hf: str) -> bool:
+    """Whether the Hugging Face repo asks for an accepted licence before its files download."""
+    with urllib.request.urlopen(f"https://huggingface.co/api/models/{hf}", timeout=30) as response:
+        return json.load(response)["gated"] is not False
 
 
 def commit_of(hf: str, revision: str) -> str:
