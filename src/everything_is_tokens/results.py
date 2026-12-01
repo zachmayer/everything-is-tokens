@@ -17,12 +17,13 @@ README = Path("README.md")
 PAGE_TEMPLATE = Path(__file__).with_name("domains.html")
 PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
 START, END = "<!-- results:start -->", "<!-- results:end -->"
-PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "nats", "tokens", "seconds"]
+PAIR_COLUMNS = ["doc_id", "model", "cross_entropy", "seconds"]
+DOCUMENT_COLUMNS = ["doc_id", "domain", "bytes", "baseline"]
 
 
 def report() -> None:
-    """Write pairs.csv, models.csv and the cost chart to outputs/results/, the ranking into README.md,
-    and the sortable domain page to docs/index.html."""
+    """Write documents.csv, pairs.csv, models.csv and the cost chart to outputs/results/, the ranking
+    into README.md, and the sortable domain page to docs/index.html."""
     models, documents = inputs.load()
     month = documents[0].published[:7]  # inputs.load checked that every document shares it
     scored = pairs(models, documents)
@@ -32,6 +33,7 @@ def report() -> None:
     domains = domain_table(scored).loc[ranked.index]
 
     RESULTS.mkdir(exist_ok=True)
+    scored.drop_duplicates("doc_id")[DOCUMENT_COLUMNS].to_csv(RESULTS / "documents.csv", index=False)
     scored[PAIR_COLUMNS].to_csv(RESULTS / "pairs.csv", index=False)
     ranked.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
     cost_chart(ranked.rename(index=labels), RESULTS / "cost_vs_score.svg")
@@ -43,8 +45,9 @@ def report() -> None:
 
 
 def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
-    """One row per (document, model): its score, its cross-entropy per byte and the baseline's, and its
-    timing. Raises, naming them, if any pair has no current cached score."""
+    """One row per (document, model): the document's domain, bytes and baseline cross-entropy per byte,
+    the model's cross-entropy per byte, and its timing. Raises, naming them, if any pair has no current
+    cached score."""
     rows, unscored = [], []
     for document in documents:
         baseline = analysis.baseline_cross_entropy(document.text)
@@ -58,12 +61,10 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
                 {
                     "doc_id": document.doc_id,
                     "domain": document.domain,
-                    "model": model.name,
-                    "score": analysis.score(cross_entropy, baseline),
-                    "cross_entropy": cross_entropy,
+                    "bytes": len(document.text.encode("utf-8")),
                     "baseline": baseline,
-                    "nats": -sum(record["logprob"]),
-                    "tokens": len(record["logprob"]),
+                    "model": model.name,
+                    "cross_entropy": cross_entropy,
                     "seconds": record["seconds"],
                     "call_id": record["call_id"],
                     "call_load_seconds": record["call_load_seconds"],
@@ -82,7 +83,7 @@ def pooled(pairs: pd.DataFrame, by: str | list[str]) -> pd.Series:
     """Each group's score: 1 - its mean cross-entropy / its mean baseline, every document weighing the
     same (McFadden's pseudo-R2, pooled)."""
     means = pairs.groupby(by)[["cross_entropy", "baseline"]].mean()
-    return 1 - means["cross_entropy"] / means["baseline"]  # analysis.score, over the group's means
+    return 1 - means["cross_entropy"] / means["baseline"]
 
 
 def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:

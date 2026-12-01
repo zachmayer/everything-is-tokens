@@ -1,4 +1,4 @@
-"""From token log-probs to a document's cross-entropy, and to a 0-1 score against a naive baseline."""
+"""From token log-probs to a document's cross-entropy per byte, and the same for a naive baseline."""
 
 import json
 import math
@@ -35,9 +35,3 @@ def baseline_cross_entropy(text: str) -> float:
     frequency, ignoring context: an old-school Markov chain of order zero."""
     encoding, surprisal = english_unigram()
     return sum(surprisal[token] for token in encoding.encode_ordinary(text)) / len(text.encode("utf-8"))
-
-
-def score(model_cross_entropy: float, baseline: float) -> float:
-    """1 - model / baseline: 0 is no better than English token frequencies, 1 is perfect prediction.
-    Negative if the model does worse than the baseline."""
-    return 1 - model_cross_entropy / baseline
