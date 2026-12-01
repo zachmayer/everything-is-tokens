@@ -13,14 +13,23 @@ def main() -> None:
     """Everything is Tokens Bench: how well open-weight LLMs predict text written after they were trained."""
 
 
-@main.command("collect")
+@main.command("find")
 @click.argument("sources", nargs=-1)
 @click.option("--month", required=True, help="YYYY-MM: documents first published that month.")
 @click.option("--limit", default=50, show_default=True, help="Most documents per domain.")
-def collect_command(sources: tuple[str, ...], month: str, limit: int) -> None:
-    """Write MONTH's documents to inputs/documents/: every source, or just SOURCES (module names in
-    everything_is_tokens/collect/sources/). Start from an empty inputs/documents/."""
-    collect.run(month, sources or collect.SOURCES, limit)
+def find_command(sources: tuple[str, ...], month: str, limit: int) -> None:
+    """List MONTH's documents as URLs in inputs/urls/<source>.txt: every source, or just SOURCES (module
+    names in src/everything_is_tokens/collect/sources/)."""
+    collect.find(month, sources or collect.SOURCES, limit)
+
+
+@main.command("collect")
+@click.argument("sources", nargs=-1)
+@click.option("--month", required=True, help="YYYY-MM: documents first published that month.")
+def collect_command(sources: tuple[str, ...], month: str) -> None:
+    """Write a document to inputs/documents/ for every URL in inputs/urls/: every source, or just SOURCES.
+    Start from an empty inputs/documents/."""
+    collect.fetch(month, sources or collect.SOURCES)
 
 
 @main.command("score")

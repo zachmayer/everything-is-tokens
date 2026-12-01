@@ -1,7 +1,9 @@
-"""Gathering a month's documents. Each module in sources/ finds one kind of document: its DOMAINS are the
-domains it serves, and collect(month, limit) yields up to limit items per domain. run() checks each item
-and writes it to inputs/documents/. The rest is shared by the sources: fetching with a cache, and
-turning HTML (pandoc), JATS XML (jats.py) and arXiv's LaTeXML HTML (latexml.py) into Markdown."""
+"""Gathering a month's documents. Each module in sources/ finds one kind of document: DOMAINS are the
+domains it serves, find(month, limit) lists the month's documents as URLs, and fetch(url) turns one URL
+into a document. find() below writes each source's list to inputs/urls/, and fetch() below writes a
+document to inputs/documents/ for every URL listed, so adding a URL to a list adds a document. The rest
+is shared by the sources: fetching with a cache, and turning HTML (pandoc), JATS XML (jats.py) and
+arXiv's LaTeXML HTML (latexml.py) into Markdown."""
 
 import hashlib
 import importlib
@@ -16,6 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
+from types import ModuleType
 
 import click
 import lxml.etree
@@ -283,19 +286,45 @@ def write(item: Item, directory: Path) -> Path:
 
 
 SOURCES = tuple(module.name for module in pkgutil.iter_modules(sources.__path__))
+URLS = Path("inputs/urls")  # the month's documents: one <source>.txt per source, one URL per line
 
 
-def run(month: str, names: Iterable[str], limit: int) -> None:
-    """Each named source's documents for the month, up to limit per domain, into inputs/documents/."""
+def find(month: str, names: Iterable[str], limit: int) -> None:
+    """Write inputs/urls/<source>.txt for each named source: up to limit documents per domain first
+    published in the month, each one that fetch() turns into a document passing check()."""
+    URLS.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        urls = list(source(name).find(month, limit))
+        (URLS / f"{name}.txt").write_text("".join(f"{url}\n" for url in urls))
+        click.echo(f"{name}: {len(urls)} URLs in {URLS / name}.txt")
+
+
+def fetch(month: str, names: Iterable[str]) -> None:
+    """Write a document to inputs/documents/ for every URL in each named source's list, skipping (and
+    saying why) any that can't be one."""
     DOCUMENTS.mkdir(parents=True, exist_ok=True)
     for name in names:
-        module = importlib.import_module(f"everything_is_tokens.collect.sources.{name}")
-        written: dict[str, list[Path]] = {domain: [] for domain in module.DOMAINS}
-        for item in module.collect(month, limit):
-            if (reason := check(item, month)) is not None:
-                skip(item.url, reason)
-            elif (DOCUMENTS / f"{doc_id(item)}.md") in written[item.domain]:
-                skip(item.url, "already written")
-            elif len(written[item.domain]) < limit:
-                written[item.domain].append(write(item, DOCUMENTS))
-        click.echo(f"{name}: " + ", ".join(f"{len(paths)} {domain}" for domain, paths in written.items()))
+        module, written = source(name), 0
+        for url in listed(name):
+            item = module.fetch(url)
+            if isinstance(item, str):
+                skip(url, item)
+            elif (reason := check(item, month)) is not None:
+                skip(url, reason)
+            else:
+                write(item, DOCUMENTS)
+                written += 1
+        click.echo(f"{name}: {written} documents")
+
+
+def listed(name: str) -> list[str]:
+    """The URLs in inputs/urls/<name>.txt; blank lines and lines starting with # don't count."""
+    lines = (URLS / f"{name}.txt").read_text().splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+def source(name: str) -> ModuleType:
+    """A module in sources/. Each has DOMAINS, the domains it serves; find(month, limit), which yields
+    the URLs of up to limit documents per domain first published in the month; and fetch(url), which
+    returns the document at a URL as an Item, or why it can't be one."""
+    return importlib.import_module(f"everything_is_tokens.collect.sources.{name}")
