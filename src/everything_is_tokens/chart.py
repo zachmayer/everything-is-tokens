@@ -121,5 +121,5 @@ def heatmap(rows: list[str], columns: list[str], values: list[list[float]], titl
 def save(figure: Figure, path: Path) -> None:
     """The same SVG bytes for the same figure."""
     figure.tight_layout()
-    with mpl.rc_context({"svg.hashsalt": "blackbox-bpb", "svg.fonttype": "none"}):
+    with mpl.rc_context({"svg.hashsalt": "everything-is-tokens", "svg.fonttype": "none"}):
         figure.savefig(path, format="svg", metadata={"Date": None})

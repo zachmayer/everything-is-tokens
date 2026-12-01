@@ -1,5 +1,5 @@
 [project]
-name = "blackbox-bpb"
+name = "everything-is-tokens"
 version = "0.1.0"
 description = "Log loss of open models on fresh documents, scored with vLLM on Modal."
 requires-python = ">=3.12"
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-bpb = "blackbox_bpb.cli:main"
+et = "everything_is_tokens.cli:main"
 
 [dependency-groups]
 dev = [

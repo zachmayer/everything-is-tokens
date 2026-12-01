@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from blackbox_bpb import collect
-from blackbox_bpb.sources import law
-from blackbox_bpb.sources.law import (
+from everything_is_tokens import collect
+from everything_is_tokens.sources import law
+from everything_is_tokens.sources.law import (
     Row,
     author,
     clean_rule,

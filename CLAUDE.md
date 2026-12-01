@@ -1,4 +1,4 @@
-# blackbox-bpb
+# everything-is-tokens
 
 - **Merge level: push to main** (global CLAUDE.md, Git rule 3; Zach, 2026-11-28). Claude may push its own work to `main` after `make check` passes.
 - **`make check`** (ruff, ty, pytest) before every push. No CI: the local run is the gate.

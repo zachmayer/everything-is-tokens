@@ -18,7 +18,7 @@ from datetime import datetime
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import (
+from everything_is_tokens.collect import (
     Item,
     check,
     html_to_markdown,
@@ -272,7 +272,7 @@ def collect(month: str, limit: int) -> Iterator[Item]:
         title = page["wikidotInfo"]["title"] or url.rsplit("/", 1)[-1]
         item = Item(DOMAIN, SOURCE, url, published, LICENSE, title, body)
         if check(item, month) is not None:
-            yield item  # bpb collect reports why and skips it
+            yield item  # et collect reports why and skips it
             continue
         by_author.update(names)
         scp_articles += is_scp_article

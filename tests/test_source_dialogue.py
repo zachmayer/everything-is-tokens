@@ -1,6 +1,6 @@
 from typing import Any
 
-from blackbox_bpb.sources.dialogue import (
+from everything_is_tokens.sources.dialogue import (
     Turn,
     committee_turns,
     crec_turns,

@@ -3,8 +3,8 @@ import math
 import click
 import pytest
 
-from blackbox_bpb.cli import build_results, by_source, describe, replace_table
-from blackbox_bpb.inputs import Document, Model
+from everything_is_tokens.cli import build_results, by_source, describe, replace_table
+from everything_is_tokens.inputs import Document, Model
 
 
 def model(name: str) -> Model:

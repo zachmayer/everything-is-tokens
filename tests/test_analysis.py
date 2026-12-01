@@ -1,6 +1,12 @@
 import math
 
-from blackbox_bpb.analysis import baseline_cross_entropy, cross_entropy, english_unigram, pooled_score, score
+from everything_is_tokens.analysis import (
+    baseline_cross_entropy,
+    cross_entropy,
+    english_unigram,
+    pooled_score,
+    score,
+)
 
 
 def test_cross_entropy_divides_total_surprisal_by_utf8_bytes() -> None:

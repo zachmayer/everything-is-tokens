@@ -3,7 +3,7 @@ or changing its revision, GPU or trust_remote_code."""
 
 import json
 
-from blackbox_bpb.inputs import CALIBRATIONS, MODELS, parse_models
+from everything_is_tokens.inputs import CALIBRATIONS, MODELS, parse_models
 
 
 def test_every_model_starts_from_its_best_calibrated_token() -> None:

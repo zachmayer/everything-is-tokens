@@ -8,7 +8,7 @@ import re
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import classes, html_to_markdown, notes_html, plain_label, remove
+from everything_is_tokens.collect import classes, html_to_markdown, notes_html, plain_label, remove
 
 MAX_ERRORS = 5  # LaTeXML error marks a paper may have before its HTML counts as broken
 FRONT_MATTER_CHARS = 300  # loose paragraphs shorter than this outside the sections are dropped

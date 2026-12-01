@@ -29,7 +29,7 @@ import lxml.etree
 import lxml.html
 import pypandoc
 
-from blackbox_bpb.collect import (
+from everything_is_tokens.collect import (
     Item,
     check,
     html_to_markdown,

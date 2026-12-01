@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 import lxml.html
 import pytest
 
-from blackbox_bpb.collect import Item
-from blackbox_bpb.sources import news
+from everything_is_tokens.collect import Item
+from everything_is_tokens.sources import news
 
 LONG = "<p>" + "Reporting that runs long enough to pass the size check. " * 90 + "</p>"
 

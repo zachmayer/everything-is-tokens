@@ -208,51 +208,6 @@ wheels = [
 ]
 
 [[package]]
-name = "blackbox-bpb"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "adjusttext" },
-    { name = "click" },
-    { name = "lxml" },
-    { name = "matplotlib" },
-    { name = "modal" },
-    { name = "pypandoc-binary" },
-    { name = "tenacity" },
-    { name = "tiktoken" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "hypothesis" },
-    { name = "lxml-stubs" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "ty" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "adjusttext", specifier = "==1.4.0" },
-    { name = "click", specifier = "==8.5.1" },
-    { name = "lxml", specifier = "==6.1.3" },
-    { name = "matplotlib", specifier = "==3.11.2" },
-    { name = "modal", specifier = "==1.6.4" },
-    { name = "pypandoc-binary", specifier = "==1.17" },
-    { name = "tenacity", specifier = "==9.2.1" },
-    { name = "tiktoken", specifier = "==0.14.0" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "hypothesis", specifier = "==6.170.24" },
-    { name = "lxml-stubs", specifier = "==0.5.1" },
-    { name = "pytest", specifier = "==9.2.0" },
-    { name = "ruff", specifier = "==0.17.6" },
-    { name = "ty", specifier = "==0.0.113" },
-]
-
-[[package]]
 name = "cbor2"
 version = "6.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -554,6 +509,51 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/a9/95/a3dbbb5028f35eafb79008e7522a75244477d2838f38cbb722248dabc2a8/cycler-0.12.1.tar.gz", hash = "sha256:88bb128f02ba341da8ef447245a9e138fae777f6a23943da4540077d3601eb1c", size = 7615, upload-time = "2023-10-07T05:32:18.335Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl", hash = "sha256:85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30", size = 8321, upload-time = "2023-10-07T05:32:16.783Z" },
+]
+
+[[package]]
+name = "everything-is-tokens"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "adjusttext" },
+    { name = "click" },
+    { name = "lxml" },
+    { name = "matplotlib" },
+    { name = "modal" },
+    { name = "pypandoc-binary" },
+    { name = "tenacity" },
+    { name = "tiktoken" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "hypothesis" },
+    { name = "lxml-stubs" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "ty" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "adjusttext", specifier = "==1.4.0" },
+    { name = "click", specifier = "==8.5.1" },
+    { name = "lxml", specifier = "==6.1.3" },
+    { name = "matplotlib", specifier = "==3.11.2" },
+    { name = "modal", specifier = "==1.6.4" },
+    { name = "pypandoc-binary", specifier = "==1.17" },
+    { name = "tenacity", specifier = "==9.2.1" },
+    { name = "tiktoken", specifier = "==0.14.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "hypothesis", specifier = "==6.170.24" },
+    { name = "lxml-stubs", specifier = "==0.5.1" },
+    { name = "pytest", specifier = "==9.2.0" },
+    { name = "ruff", specifier = "==0.17.6" },
+    { name = "ty", specifier = "==0.0.113" },
 ]
 
 [[package]]

@@ -1,6 +1,6 @@
-"""bpb score: score uncached (document, model) pairs on Modal. bpb report: outputs/results/ and the
-README table. bpb collect: a month's documents; bpb audit: how they compare with last month's.
-bpb calibrate: a new model's models.toml entry."""
+"""et score: score uncached (document, model) pairs on Modal. et report: outputs/results/ and the
+README table. et collect: a month's documents; et audit: how they compare with last month's.
+et calibrate: a new model's models.toml entry."""
 
 import csv
 import importlib
@@ -18,10 +18,10 @@ from pathlib import Path
 import click
 import modal
 
-from blackbox_bpb import analysis, remote
-from blackbox_bpb.chart import cost_chart, heatmap
-from blackbox_bpb.collect import check, doc_id, write
-from blackbox_bpb.inputs import (
+from everything_is_tokens import analysis, remote
+from everything_is_tokens.chart import cost_chart, heatmap
+from everything_is_tokens.collect import check, doc_id, write
+from everything_is_tokens.inputs import (
     CALIBRATION,
     CALIBRATIONS,
     DOCUMENTS,
@@ -38,7 +38,7 @@ from blackbox_bpb.inputs import (
     read_documents,
     score_path,
 )
-from blackbox_bpb.remote import TextResult
+from everything_is_tokens.remote import TextResult
 
 PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "seconds"]
 MODEL_COLUMNS = [
@@ -110,8 +110,8 @@ def score_model(model: Model, documents: list[Document]) -> None:
 def collect(source: str, month: str, limit: int) -> None:
     """Write up to LIMIT documents per domain from SOURCE's MONTH to inputs/documents/, replacing SOURCE's
     documents from any earlier run once the new ones are written. SOURCE names a module in
-    blackbox_bpb.sources; its DOMAINS lists the domains it serves."""
-    module = importlib.import_module(f"blackbox_bpb.sources.{source}")
+    everything_is_tokens.sources; its DOMAINS lists the domains it serves."""
+    module = importlib.import_module(f"everything_is_tokens.sources.{source}")
     DOCUMENTS.mkdir(exist_ok=True)
     written = {domain: [] for domain in module.DOMAINS}
     for item in module.collect(month, limit):
@@ -243,7 +243,7 @@ def build_results(
                 }
             )
     if missing:
-        raise click.ClickException("Unscored pairs; run bpb score:\n" + "\n".join(missing))
+        raise click.ClickException("Unscored pairs; run et score:\n" + "\n".join(missing))
     model_rows = []
     for model in models:
         mine = [pair for pair in pairs if pair["model"] == model.name]
@@ -281,16 +281,16 @@ def report() -> None:
     write_csv(RESULTS / "models.csv", model_rows, MODEL_COLUMNS)
     cost_chart(model_rows, RESULTS / "cost_vs_score.svg")
     domains, scores = domain_scores(model_rows, pairs)
-    base = {model.name: model.base for model in models}
+    labels = {model.name: model.name if model.base else f"{model.name} (chat)" for model in models}
     heatmap(
-        [row["model"] if base[row["model"]] else f"{row['model']} (chat)" for row in model_rows],
+        [labels[row["model"]] for row in model_rows],
         ["Overall", *(domain.capitalize() for domain in domains)],
         [[row["score"], *domain_row] for row, domain_row in zip(model_rows, scores, strict=True)],
         f"Score by domain: {len(documents)} documents first published in {month}. Each column runs from its"
         " lowest score (white) to its highest (blue); its best is bold.",
         RESULTS / "domains.svg",
     )
-    ranking = ranking_table(model_rows, models, len(documents), month)
+    ranking = ranking_table(model_rows, labels)
     README.write_text(replace_table(README.read_text(), ranking))
     click.echo(f"{len(models)} models x {len(documents)} documents: outputs/results/ and README.md updated.")
 
@@ -348,18 +348,14 @@ def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
         writer.writerows(rows)
 
 
-def ranking_table(model_rows: list[dict], models: list[Model], documents: int, month: str) -> str:
-    """The README's ranking."""
-    base = {model.name: model.base for model in models}
+def ranking_table(model_rows: list[dict], labels: dict[str, str]) -> str:
+    """The README's ranking, each model under its label (chat-tuned models are marked)."""
     lines = [
-        f"{documents} documents first published in {month}.",
-        "",
-        "| Rank | Model | Base | Score | Cost per 1,000 documents |",
-        "| ---: | --- | :---: | ---: | ---: |",
+        "| Rank | Model | Score | Cost per 1,000 documents |",
+        "| ---: | --- | ---: | ---: |",
     ]
     lines += [
-        f"| {rank} | {row['model']} | {'✓' if base[row['model']] else 'chat'} | {row['score']:.3f} "
-        f"| ${1000 * row['usd_per_document']:.2f} |"
+        f"| {rank} | {labels[row['model']]} | {row['score']:.3f} | ${1000 * row['usd_per_document']:.2f} |"
         for rank, row in enumerate(model_rows, start=1)
     ]
     return "\n".join(lines)

@@ -2,8 +2,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blackbox_bpb import latexml
-from blackbox_bpb.sources import arxiv
+from everything_is_tokens import latexml
+from everything_is_tokens.sources import arxiv
 
 OAI_PAGE = b"""<?xml version="1.0" encoding="UTF-8"?>
 <OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><ListRecords>

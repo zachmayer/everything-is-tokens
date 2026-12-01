@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from blackbox_bpb.inputs import (
+from everything_is_tokens.inputs import (
     Document,
     Model,
     check_fresh,
@@ -13,7 +13,13 @@ from blackbox_bpb.inputs import (
     read_documents,
     score_path,
 )
-from blackbox_bpb.remote import REQUIREMENTS, SCORING, TENACITY_VERSION, TRANSFORMERS_VERSION, VLLM_VERSION
+from everything_is_tokens.remote import (
+    REQUIREMENTS,
+    SCORING,
+    TENACITY_VERSION,
+    TRANSFORMERS_VERSION,
+    VLLM_VERSION,
+)
 
 GEMMA = """
 [gemma]  # the short name

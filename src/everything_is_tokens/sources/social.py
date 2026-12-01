@@ -11,14 +11,14 @@ in the month under CC BY, CC BY-SA or CC0, from structured full text (never PDF)
 
 Skipped: articles Europe PMC links to a preprint, non-research types (editorials, comments, book
 reviews, corrections), arXiv papers with LaTeXML errors, and articles whose statements declare
-generative-AI use. JATS and arXiv HTML are converted by blackbox_bpb.jats and blackbox_bpb.latexml;
+generative-AI use. JATS and arXiv HTML are converted by the jats and latexml modules;
 HSSC pages keep the same parts: title, abstract, body sections, appendices, acknowledgements, tables,
 figure captions as text, and footnotes as a final "Notes" section. Dropped: authors, references,
 and the funding, ethics, data and contribution statements.
 
 Candidates are ordered by sha1(url) and yielded under caps: 10 per discipline, 10 per journal (the
 megajournals here publish one issue per month or year, so the journal stands in for the issue), and
-2 per author. Raw downloads are cached under .cache/social/; listings are always refetched.
+2 per author. Raw downloads are cached under outputs/cache/social/; listings are always refetched.
 """
 
 import html
@@ -36,8 +36,8 @@ import click
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb import jats, latexml
-from blackbox_bpb.collect import (
+from everything_is_tokens import jats, latexml
+from everything_is_tokens.collect import (
     Item,
     cached_get,
     cc_license,

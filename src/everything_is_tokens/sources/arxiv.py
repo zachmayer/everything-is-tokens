@@ -6,10 +6,10 @@ cond-mat, quant-ph, eess, q-bio, cs). collect() yields up to `limit` documents p
 alternating domains, and yields only items that pass check().
 
 Metadata, titles and licenses come from OAI-PMH, exact v1 timestamps from the export API, full text
-from arxiv.org/html/<id>v1, converted by blackbox_bpb.latexml. Skipped: papers without HTML or with
+from arxiv.org/html/<id>v1, converted by everything_is_tokens.latexml. Skipped: papers without HTML or with
 LaTeXML errors, papers that disclose AI help, and bodies still showing an author's full name or an
 email address after cleaning.
-Raw downloads are cached under .cache/arxiv/; requests are spaced 3 s apart.
+Raw downloads are cached under outputs/cache/arxiv/; requests are spaced 3 s apart.
 """
 
 import itertools
@@ -24,8 +24,8 @@ import click
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb import latexml
-from blackbox_bpb.collect import (
+from everything_is_tokens import latexml
+from everything_is_tokens.collect import (
     Item,
     cached_get,
     cc_license,

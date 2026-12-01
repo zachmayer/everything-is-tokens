@@ -1,4 +1,4 @@
-from blackbox_bpb import latexml
+from everything_is_tokens import latexml
 
 LISTS = b"""<html><body><article class="ltx_document"><section class="ltx_section"><h2>1 Cases</h2>
 <ul class="ltx_itemize"><li class="ltx_item">

@@ -1,7 +1,7 @@
 import re
 
-from blackbox_bpb.collect import normalize
-from blackbox_bpb.sources.specs import (
+from everything_is_tokens.collect import normalize
+from everything_is_tokens.sources.specs import (
     draft_markdown,
     draft_screen,
     drop_contacts,

@@ -1,5 +1,5 @@
 """Biomedical research articles and clinical case reports first published in the month, open access
-under CC BY or CC0, as Markdown from their PMC JATS full text (blackbox_bpb.jats). One domain: biomed.
+under CC BY or CC0, as Markdown from their PMC JATS full text (everything_is_tokens.jats). One domain: biomed.
 
 Candidates come from the Europe PMC search API, limited to established open-access publishers (PLOS,
 BMC/SpringerOpen, Frontiers, Wiley's Clinical Case Reports) and to articles Europe PMC links to no
@@ -12,7 +12,7 @@ fullTextXML endpoint took 30 s an article and then failed with HTTP 500s (2026-1
 
 collect() yields case reports and research articles in a 2:3 mix, at most 2 per journal and 2 per
 author, each list ordered by sha1(url), and yields only items that pass check(). Raw downloads are
-cached under .cache/europepmc/.
+cached under outputs/cache/europepmc/.
 """
 
 import json
@@ -24,8 +24,8 @@ from datetime import UTC, datetime
 
 import lxml.etree
 
-from blackbox_bpb import jats
-from blackbox_bpb.collect import (
+from everything_is_tokens import jats
+from everything_is_tokens.collect import (
     Item,
     cached_get,
     check,
@@ -38,7 +38,9 @@ from blackbox_bpb.collect import (
 
 DOMAINS = ("biomed",)
 SEARCH = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
-FULL_TEXT = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&tool=blackbox-bpb&id={pmc}"
+FULL_TEXT = (
+    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&tool=everything-is-tokens&id={pmc}"
+)
 SPACING = 0.4  # seconds between requests: NCBI allows 3 a second without a key
 CROSSREF = "https://api.crossref.org/works/{doi}"
 DOI_PREFIXES = ("10.1371/", "10.1186/", "10.3389/", "10.1002/ccr3.")

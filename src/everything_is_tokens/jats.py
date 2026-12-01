@@ -10,7 +10,7 @@ import re
 
 import lxml.etree
 
-from blackbox_bpb.collect import cc_license, pandoc, plain_label, remove, text_of
+from everything_is_tokens.collect import cc_license, pandoc, plain_label, remove, text_of
 
 MML = "{http://www.w3.org/1998/Math/MathML}"
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"

@@ -1,5 +1,5 @@
-"""Shared pieces of the monthly collectors in blackbox_bpb.sources. Each source module has DOMAINS,
-the domains it serves, and collect(month, limit) -> Iterator[Item]; bpb collect checks the items and
+"""Shared pieces of the monthly collectors in everything_is_tokens.sources. Each source module has DOMAINS,
+the domains it serves, and collect(month, limit) -> Iterator[Item]; et collect checks the items and
 writes up to limit per domain to inputs/documents/."""
 
 import hashlib
@@ -19,16 +19,16 @@ import lxml.html
 import pypandoc
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-USER_AGENT = "blackbox-bpb/0.1 (research benchmark; fetches each page once)"
+USER_AGENT = "everything-is-tokens/0.1 (research benchmark; fetches each page once)"
 MIN_BYTES = 4_000  # shorter documents are noisy; whole documents only, never truncated
 MAX_BYTES = 256_000
-CACHE = Path(".cache")  # raw downloads, one folder per source; gitignored
+CACHE = Path("outputs/cache")  # raw downloads, one folder per source; not in git
 
 
 @dataclass(frozen=True)
 class Item:
     domain: str  # one of DOMAINS
-    source: str  # the module name in blackbox_bpb.sources
+    source: str  # the module name in everything_is_tokens.sources
     url: str  # canonical, tracking stripped
     published: datetime  # first publication, timezone-aware
     license: str  # SPDX id (CC-BY-4.0, CC-BY-SA-4.0, CC0-1.0), "public-domain", or the license URL
@@ -102,7 +102,7 @@ def pace(name: str, seconds: float) -> None:
 
 
 def cached_get(url: str, folder: str, *, spacing: float = 0.0, missing_ok: bool = False) -> bytes:
-    """http_get, kept in .cache/<folder>/ (published pages don't change), `spacing` seconds after the
+    """http_get, kept in outputs/cache/<folder>/ (published pages don't change), `spacing` seconds after the
     folder's last real request. With missing_ok a 404 gives, and keeps, an empty body."""
     path = CACHE / folder / url_hash(url)
     if not path.exists():

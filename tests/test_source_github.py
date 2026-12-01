@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from blackbox_bpb.sources import github
-from blackbox_bpb.sources.github import (
+from everything_is_tokens.sources import github
+from everything_is_tokens.sources.github import (
     ai_reason,
     body,
     commits_reason,

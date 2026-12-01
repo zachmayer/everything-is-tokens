@@ -34,10 +34,10 @@ REQUIREMENTS = Path(__file__).with_name("modal-requirements.txt")
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .uv_pip_install(requirements=[str(REQUIREMENTS)])
-    .add_local_python_source("blackbox_bpb")
+    .add_local_python_source("everything_is_tokens")
 )
 hf_cache = modal.Volume.from_name("hf-cache", create_if_missing=True)
-app = modal.App("blackbox-bpb", image=image)
+app = modal.App("everything-is-tokens", image=image)
 
 with image.imports():
     from huggingface_hub import snapshot_download
@@ -76,7 +76,7 @@ def gpu_usd_per_hour(gpu: str) -> float:
 def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
     """Each text's scores, in order. The weights must already be in the volume (fetch)."""
     if spec["start_token"] is None:
-        msg = f"{spec['hf']} has no start_token; run bpb calibrate"
+        msg = f"{spec['hf']} has no start_token; run et calibrate"
         raise ValueError(msg)
     started = time.monotonic()
     tokenizer, llm = load(spec)

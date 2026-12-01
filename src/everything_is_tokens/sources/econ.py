@@ -15,7 +15,7 @@ collected: their publications are copyrighted.
 
 Candidates from every source are ordered by sha1(url), and at most 2 documents come from any one
 speaker or author. Footnotes that are prose (not citations or disclaimers) become a final "Notes"
-section. Raw article downloads are cached under .cache/econ/; feeds and listings are always refetched.
+section. Raw article downloads are cached under outputs/cache/econ/; feeds and listings are always refetched.
 """
 
 import copy
@@ -33,7 +33,16 @@ from email.utils import parsedate_to_datetime
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import Item, cached_get, check, html_to_markdown, http_get, in_month, skip, url_hash
+from everything_is_tokens.collect import (
+    Item,
+    cached_get,
+    check,
+    html_to_markdown,
+    http_get,
+    in_month,
+    skip,
+    url_hash,
+)
 
 DOMAINS = ("finance",)
 

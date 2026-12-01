@@ -26,7 +26,16 @@ from zoneinfo import ZoneInfo
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import Item, cached_get, check, http_get, in_month, month_bounds, skip, url_hash
+from everything_is_tokens.collect import (
+    Item,
+    cached_get,
+    check,
+    http_get,
+    in_month,
+    month_bounds,
+    skip,
+    url_hash,
+)
 
 DOMAINS = ("dialogue",)
 

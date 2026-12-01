@@ -1,5 +1,5 @@
-from blackbox_bpb.collect import cc_license
-from blackbox_bpb.sources.social import (
+from everything_is_tokens.collect import cc_license
+from everything_is_tokens.sources.social import (
     declares_ai,
     parse_arxiv,
     parse_hssc,

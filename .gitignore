@@ -4,7 +4,4 @@ __pycache__/
 .pytest_cache/
 .hypothesis/
 *.partial
-.cache/
-# Per-token scores: about 1.3 GB per month for five models, too big for git.
-scores/
 .claude/worktrees/

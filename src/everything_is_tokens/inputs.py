@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blackbox_bpb.remote import GPU_USD_PER_HOUR, SCORING, ModelSpec
+from everything_is_tokens.remote import GPU_USD_PER_HOUR, SCORING, ModelSpec
 
 DOCUMENTS = Path("inputs/documents")
 MODELS = Path("inputs/models.toml")

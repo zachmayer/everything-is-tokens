@@ -2,13 +2,13 @@
 `multilingual` from the French, German, Spanish, Japanese and Chinese Wikipedias.
 
 Yields up to `limit` English articles and `limit // 5` from each other wiki, interleaved
-(en, fr, en, de, en, es, en, ja, en, zh, ...), so `bpb collect wikipedia --limit N` writes N of each
+(en, fr, en, de, en, es, en, ja, en, zh, ...), so `et collect wikipedia --limit N` writes N of each
 domain. Candidates are the month's non-bot page creations in the main namespace, in sha1 order of
 their curid URL. Each is the revision current at the end of the month (or now, if sooner), rendered
 by the Action API's parse and cleaned to Markdown.
 
 Wikimedia allows 10 requests a minute to a User-Agent without contact details, so every request
-waits for its turn; parses and first revisions are cached under .cache/wikipedia/.
+waits for its turn; parses and first revisions are cached under outputs/cache/wikipedia/.
 """
 
 import json
@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import (
+from everything_is_tokens.collect import (
     Item,
     cached_get,
     check,

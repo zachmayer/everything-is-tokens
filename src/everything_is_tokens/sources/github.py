@@ -13,7 +13,7 @@ its lines taken from files the PR deleted or cut down.
 
 At most 2 files per repo and per PR author, 1 per PR, 10 per language. The URL is the file's blob at
 the merge commit; published is the PR's mergedAt; the license is the repo's SPDX id. GraphQL
-responses are cached under .cache/github/.
+responses are cached under outputs/cache/github/.
 """
 
 import hashlib
@@ -33,8 +33,8 @@ from pathlib import PurePosixPath
 import click
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from blackbox_bpb.collect import CACHE as CACHE_ROOT
-from blackbox_bpb.collect import USER_AGENT, Item, check, in_month, month_bounds, skip, url_hash
+from everything_is_tokens.collect import CACHE as CACHE_ROOT
+from everything_is_tokens.collect import USER_AGENT, Item, check, in_month, month_bounds, skip, url_hash
 
 CACHE = CACHE_ROOT / "github"
 GRAPHQL = "https://api.github.com/graphql"

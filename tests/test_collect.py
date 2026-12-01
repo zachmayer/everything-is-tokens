@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from blackbox_bpb import collect
-from blackbox_bpb.collect import (
+from everything_is_tokens import collect
+from everything_is_tokens.collect import (
     Item,
     check,
     html_to_markdown,
@@ -18,7 +18,7 @@ from blackbox_bpb.collect import (
     transient,
     unescape,
 )
-from blackbox_bpb.inputs import scored_text
+from everything_is_tokens.inputs import scored_text
 
 
 def item(body: str, published: datetime = datetime(2026, 11, 15, tzinfo=UTC)) -> Item:

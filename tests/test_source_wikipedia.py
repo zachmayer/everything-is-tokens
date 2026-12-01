@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blackbox_bpb.collect import Item
-from blackbox_bpb.sources import wikipedia
+from everything_is_tokens.collect import Item
+from everything_is_tokens.sources import wikipedia
 
 ARTICLE = """<div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr">
 <div class="shortdescription nomobile noexcerpt noprint searchaux" style="display:none">A thing</div>

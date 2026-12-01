@@ -1,5 +1,5 @@
-from blackbox_bpb.collect import normalize
-from blackbox_bpb.sources.econ import (
+from everything_is_tokens.collect import normalize
+from everything_is_tokens.sources.econ import (
     fed_math,
     parse_crs,
     parse_minutes,

@@ -13,7 +13,7 @@ signatures. Corrections, extensions and templated series (airworthiness directiv
 airspace, SIP approvals, fishery actions) are skipped; at most 2 per agency and per title series.
 
 collect() yields opinions until limit * 3 // 5 of them pass check(), then rules until the caller
-stops. Candidates are ordered by sha1(url). Raw downloads are cached under .cache/law/.
+stops. Candidates are ordered by sha1(url). Raw downloads are cached under outputs/cache/law/.
 """
 
 import json
@@ -30,7 +30,15 @@ from urllib.parse import urlencode
 import lxml.etree
 import lxml.html
 
-from blackbox_bpb.collect import Item, cached_get, check, html_to_markdown, http_get, month_bounds, url_hash
+from everything_is_tokens.collect import (
+    Item,
+    cached_get,
+    check,
+    html_to_markdown,
+    http_get,
+    month_bounds,
+    url_hash,
+)
 
 DOMAINS = ("law",)
 

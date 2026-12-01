@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from blackbox_bpb.remote import windows
+from everything_is_tokens.remote import windows
 
 
 @given(st.integers(1, 5000), st.integers(2, 600))

@@ -3,7 +3,7 @@ from pathlib import Path
 from hypothesis import given
 from hypothesis import strategies as st
 
-from blackbox_bpb.chart import cost_chart, heatmap, pareto
+from everything_is_tokens.chart import cost_chart, heatmap, pareto
 
 POINTS = st.dictionaries(
     st.text(alphabet="abcdefgh", min_size=1, max_size=3),

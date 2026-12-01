@@ -2,9 +2,9 @@ from datetime import UTC, datetime
 
 import lxml.etree
 
-from blackbox_bpb import jats
-from blackbox_bpb.collect import url_hash
-from blackbox_bpb.sources import europepmc
+from everything_is_tokens import jats
+from everything_is_tokens.collect import url_hash
+from everything_is_tokens.sources import europepmc
 
 ARTICLE = """<?xml version="1.0" encoding="UTF-8"?>
 <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
