@@ -8,7 +8,6 @@ from typing import TypedDict
 
 VLLM_VERSION = "0.34.0"
 TRANSFORMERS_VERSION = "5.22.2"
-TENACITY_VERSION = "9.2.1"
 SCORER_VERSION = 6  # bump when a change alters scores, so every cached score is redone
 # Every package the engine runs with, pinned, so a rebuilt environment scores the same way.
 REQUIREMENTS = Path(__file__).with_name("requirements.txt")

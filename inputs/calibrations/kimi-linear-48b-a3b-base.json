@@ -5,7 +5,6 @@
   "start_token": "[BOS]",
   "trust_remote_code": true,
   "weights_committed": "2025-10-30T12:51:18.000Z",
-  "scoring": "vllm 0.34.0, transformers 5.22.2, scorer 6, bfloat16, 4094-token windows",
   "candidates": [
     {
       "token": "[BOS]",

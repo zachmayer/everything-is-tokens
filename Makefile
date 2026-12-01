@@ -9,12 +9,12 @@ help: ## This list
 	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Reproduce one result on your own GPU (Linux with an NVIDIA GPU)
-one: ## Score the first document with MODEL (default apertus-8b), beside the committed result
-	uv run --locked --with-requirements $(GPU_PACKAGES) et score --model $(MODEL) --limit 1
+one: ## Score the first document with MODEL (default apertus-8b) and print it beside the committed result; saves nothing
+	uv run --locked --with-requirements $(GPU_PACKAGES) et check --model $(MODEL)
 
 ##@ Run on Modal (set it up first: modal/README.md)
-modal-one: ## The same check on Modal, for a few cents
-	uv run --locked modal run modal/app.py::score --model $(MODEL) --limit 1
+modal-one: ## The same check on Modal, for a few cents; saves nothing
+	uv run --locked modal run modal/app.py::check --model $(MODEL)
 
 all: ## Score every missing (document, model) pair on Modal, then rebuild the results (about $20 a month)
 	uv run --locked modal run modal/app.py::score
@@ -37,7 +37,7 @@ lint: ## ruff (lint, format check) and ty
 	uv run --locked ruff format --check .
 	uv run --locked ty check
 
-test: ## pytest, offline
+test: ## pytest, offline once tiktoken has downloaded cl100k_base
 	uv run --locked pytest -q
 
 check: lint test ## Everything that gates a push

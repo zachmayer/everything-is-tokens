@@ -10,7 +10,7 @@ from everything_is_tokens.inputs import (
     read_document,
     read_documents,
 )
-from everything_is_tokens.score import REQUIREMENTS, TENACITY_VERSION, TRANSFORMERS_VERSION, VLLM_VERSION
+from everything_is_tokens.score import REQUIREMENTS, TRANSFORMERS_VERSION, VLLM_VERSION
 
 GEMMA = """
 [gemma]  # the short name
@@ -74,13 +74,19 @@ def test_check_fresh_wants_one_month_and_weights_from_before_it(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "inputs" / "calibrations").mkdir(parents=True)
     calibrations = tmp_path / "inputs" / "calibrations"
-    (calibrations / "gemma.json").write_text('{"weights_committed": "2026-10-31T23:00:00.000Z"}')
+    record = (
+        '{"hf": "google/gemma-4-31B", "revision": "abc123", "weights_committed": "2026-10-31T23:00:00.000Z"}'
+    )
+    (calibrations / "gemma.json").write_text(record)
     november = [Document("a", "# A\nx", "2026-11-02T00:00:00+00:00"), Document("b", "# B\ny", "2026-11-30")]
     assert check_fresh(november, [model("<bos>")]) == "2026-11"
     with pytest.raises(ValueError, match="one month"):
         check_fresh([*november, Document("c", "# C\nz", "2026-10-30")], [model("<bos>")])
     with pytest.raises(ValueError, match="not eligible"):
         check_fresh([Document("a", "# A\nx", "2026-10-15")], [model("<bos>")])
+    (calibrations / "gemma.json").write_text(record.replace("abc123", "older"))
+    with pytest.raises(ValueError, match="recalibrate"):
+        check_fresh(november, [model("<bos>")])
 
 
 def test_read_document_keeps_the_publication_date(tmp_path: Path) -> None:
@@ -97,5 +103,4 @@ def test_the_modal_lock_pins_the_versions_in_the_cache_key() -> None:
     assert {
         f"vllm=={VLLM_VERSION}",
         f"transformers=={TRANSFORMERS_VERSION}",
-        f"tenacity=={TENACITY_VERSION}",
     } <= pins

@@ -2,8 +2,8 @@
 GPUs. Weights stay in a Modal Volume between runs; scores land in outputs/scores/ on your machine. Setup
 and costs: README.md beside this file.
 
-    uv run modal run modal/app.py::score                                every missing pair
-    uv run modal run modal/app.py::score --model apertus-8b --limit 1   one model, one document
+    uv run modal run modal/app.py::check --model apertus-8b    one document, saving nothing
+    uv run modal run modal/app.py::score                       every missing pair, saved
     uv run modal run modal/app.py::calibrate --name NAME --hf ORG/REPO
 """
 
@@ -74,9 +74,18 @@ def score(model: str = "", limit: int = 0) -> None:
 
 
 def score_on_modal(model: inputs.Model, documents: list[inputs.Document]) -> None:
-    remote = score_texts.with_options(gpu=model.gpu)
-    for document in cache.score(model, documents, remote.remote_gen):
-        print(cache.describe(model, document))
+    for line in cache.score(model, documents, score_texts.with_options(gpu=model.gpu).remote_gen):
+        print(line)
+
+
+@app.local_entrypoint()
+def check(model: str = "", limit: int = 1) -> None:
+    """et check on Modal: score a few pairs and print each beside the committed result, saving nothing."""
+    models, documents = inputs.load([model] if model else [], limit)
+    for chosen in models:
+        download.remote(chosen.spec)
+        for line in cache.check(chosen, documents, score_texts.with_options(gpu=chosen.gpu).remote_gen):
+            print(line)
 
 
 @app.local_entrypoint()

@@ -1,5 +1,5 @@
 # Every package in the Modal image, pinned to the versions the November 2026 scores ran on.
-# Regenerate: uv pip compile (vllm, transformers and tenacity at remote.py's versions)
+# Regenerate: uv pip compile (vllm and transformers at the versions in score/__init__.py)
 #   --python-platform x86_64-manylinux_2_28 --python-version 3.12, then bump SCORER_VERSION.
 agent-detector==2.0.0
 aiohappyeyeballs==2.7.1

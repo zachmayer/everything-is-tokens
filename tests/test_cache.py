@@ -47,8 +47,19 @@ def test_score_saves_each_result_and_missing_then_skips_it(
     def scorer(_spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
         yield from (result(index, 1.0) for index in range(len(texts)))
 
-    assert list(cache.score(model(), documents, scorer)) == documents
+    assert len(list(cache.score(model(), documents, scorer))) == len(documents)
     assert cache.missing([model()], documents) == {}
+
+
+def test_check_scores_without_saving(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    documents = [Document("a", "# A\n\nx")]
+
+    def scorer(_spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
+        yield from (result(index, 1.0) for index in range(len(texts)))
+
+    assert len(list(cache.check(model(), documents, scorer))) == 1
+    assert list(cache.missing([model()], documents)) == [model()]
 
 
 def test_describe_sets_a_new_score_beside_the_committed_one(
@@ -59,8 +70,7 @@ def test_describe_sets_a_new_score_beside_the_committed_one(
     Path("outputs/results").mkdir(parents=True)
     Path("outputs/results/pairs.csv").write_text("doc_id,model,cross_entropy\ndoc,gemma,0.2\n")
     document = Document("doc", "# A\n\nbody!")  # 10 bytes
-    cache.save(model(), document, result(0, 2.0))
-    assert cache.describe(model(), document) == (
+    assert cache.describe(model(), document, [-2.0]) == (
         "gemma  doc  0.20000 nats per byte; committed 0.20000 (0.000% apart)"
     )
     cache.committed.cache_clear()

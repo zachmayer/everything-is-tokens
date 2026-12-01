@@ -42,10 +42,29 @@ def score_command(names: tuple[str, ...], limit: int | None) -> None:
     from everything_is_tokens.score import engine  # noqa: PLC0415 -- vLLM installs only on Linux: see require_vllm
 
     models, documents = load(names, limit)
-    for model, todo in cache.missing(models, documents).items():
+    todo = cache.missing(models, documents)
+    if not todo:
+        click.echo("Every pair is already scored, in outputs/scores/. To check one again: et check.")
+    for model, missing in todo.items():
         engine.download(model.spec)
-        for document in cache.score(model, todo, engine.score):
-            click.echo(cache.describe(model, document))
+        for line in cache.score(model, missing, engine.score):
+            click.echo(line)
+
+
+@main.command("check")
+@click.option("--model", "names", multiple=True, help="Only this model (repeatable).")
+@click.option("--limit", default=1, show_default=True, help="Only the first LIMIT documents.")
+def check_command(names: tuple[str, ...], limit: int) -> None:
+    """Score a few pairs on this machine's NVIDIA GPU and print each beside the committed result, saving
+    nothing: the quick way to confirm your setup reproduces the published numbers."""
+    require_vllm()
+    from everything_is_tokens.score import engine  # noqa: PLC0415 -- vLLM installs only on Linux: see require_vllm
+
+    models, documents = load(names, limit)
+    for model in models:
+        engine.download(model.spec)
+        for line in cache.check(model, documents, engine.score):
+            click.echo(line)
 
 
 @main.command("calibrate")

@@ -70,7 +70,10 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
                 }
             )
     if unscored:
-        msg = "Unscored pairs; score them first:\n" + "\n".join(unscored)
+        msg = (
+            f"{len(unscored)} pairs have no score in outputs/scores/, for example {', '.join(unscored[:3])}. "
+            "Score them first: make all (Modal) or et score (your GPU)."
+        )
         raise ValueError(msg)
     return pd.DataFrame(rows)
 
@@ -137,7 +140,7 @@ def domain_page(domains: pd.DataFrame, models: list[Model], documents: int, mont
         "documents": documents,
         "columns": list(domains.columns),
         "models": [
-            {"name": name, "base": base[name], "scores": [round(value, 4) for value in row]}
+            {"name": name, "base": base[name], "scores": row}
             for name, row in zip(domains.index, domains.to_numpy().tolist(), strict=True)
         ],
     }

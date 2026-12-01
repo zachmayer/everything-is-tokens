@@ -44,13 +44,20 @@ def missing(models: list[Model], documents: list[Document]) -> dict[Model, list[
     return {model: docs for model, docs in todo.items() if docs}
 
 
-def score(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[Document]:
-    """Score the documents with the model, saving each pair as its result arrives; yields each document
-    once saved."""
+def score(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[str]:
+    """Score the documents with the model, saving each pair as its result arrives; yields a line per
+    pair, beside the committed result."""
     for result in scorer(model.spec, [doc.text for doc in documents]):
         document = documents[result["index"]]
         save(model, document, result)
-        yield document
+        yield describe(model, document, result["logprobs"])
+
+
+def check(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[str]:
+    """Score the documents with the model without saving anything, so a check never stands in for the
+    benchmark's own scores; yields a line per pair, beside the committed result."""
+    for result in scorer(model.spec, [doc.text for doc in documents]):
+        yield describe(model, documents[result["index"]], result["logprobs"])
 
 
 def save(model: Model, document: Document, result: TextResult) -> None:
@@ -75,14 +82,10 @@ def save(model: Model, document: Document, result: TextResult) -> None:
     Path(partial.name).replace(file)
 
 
-def describe(model: Model, document: Document) -> str:
+def describe(model: Model, document: Document, logprobs: list[float]) -> str:
     """A freshly scored pair's cross-entropy per byte beside the committed one in pairs.csv, so a rerun
     shows whether it reproduces the published result."""
-    record = cached(document, model)
-    if record is None:
-        msg = f"{document.doc_id} x {model.name} has no current score"
-        raise ValueError(msg)
-    mine = cross_entropy(document.text, record["logprob"])
+    mine = cross_entropy(document.text, logprobs)
     line = f"{model.name}  {document.doc_id}  {mine:.5f} nats per byte"
     if (theirs := committed().get((document.doc_id, model.name))) is not None:
         line += f"; committed {theirs:.5f} ({abs(mine - theirs) / theirs:.3%} apart)"

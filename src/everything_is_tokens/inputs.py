@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from everything_is_tokens.score import GPU_USD_PER_HOUR, SCORING, Candidate, ModelSpec
+from everything_is_tokens.score import GPU_USD_PER_HOUR, Candidate, ModelSpec
 
 DOCUMENTS = Path("inputs/documents")
 MODELS = Path("inputs/models.toml")
@@ -125,9 +125,15 @@ def check_fresh(documents: list[Document], models: list[Model]) -> str:
 
 
 def weights_committed(model: Model) -> datetime:
-    """When the model's weight files were last committed, from its calibration record."""
+    """When the model's weight files were last committed, from its calibration record, which must be of
+    the same repo and revision: a changed revision needs a new calibration."""
     path = CALIBRATIONS / f"{model.name}.json"
-    return datetime.fromisoformat(json.loads(path.read_text())["weights_committed"])
+    record = json.loads(path.read_text())
+    if (record["hf"], record["revision"]) != (model.hf, model.revision):
+        calibrated = f"{record['hf']}@{record['revision']}"
+        msg = f"{path} calibrates {calibrated}, not {model.hf}@{model.revision}: recalibrate"
+        raise ValueError(msg)
+    return datetime.fromisoformat(record["weights_committed"])
 
 
 def parse_models(text: str) -> list[Model]:
@@ -188,7 +194,6 @@ def save_calibration(name: str, spec: ModelSpec, candidates: list[Candidate], *,
         **spec,
         "weights_committed": weights_committed_on_hub(spec["hf"], spec["revision"]),
         "start_token": candidates[0]["token"],
-        "scoring": SCORING,
         "candidates": candidates,
     }
     CALIBRATIONS.mkdir(exist_ok=True)
@@ -206,8 +211,13 @@ def latest_revision(hf: str) -> str:
 
 
 def weights_committed_on_hub(hf: str, revision: str) -> str:
-    """When the revision's weight files were last committed: the latest commit touching any of them."""
-    url = f"https://huggingface.co/api/models/{hf}/tree/{revision}?recursive=true&expand=true"
-    with urllib.request.urlopen(url, timeout=60) as response:
-        files = json.load(response)
+    """When the revision's weight files were last committed: the latest commit touching any of them,
+    over every page of the repo's file listing."""
+    url: str | None = f"https://huggingface.co/api/models/{hf}/tree/{revision}?recursive=true&expand=true"
+    files = []
+    while url:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            files += json.load(response)
+            next_page = re.search(r'<([^>]+)>;\s*rel="next"', response.headers.get("Link", ""))
+        url = next_page and next_page.group(1)
     return max(file["lastCommit"]["date"] for file in files if file["path"].endswith(".safetensors"))
