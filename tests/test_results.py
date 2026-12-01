@@ -86,3 +86,9 @@ def test_replace_table_rewrites_only_between_markers() -> None:
 def test_replace_table_needs_the_markers() -> None:
     with pytest.raises(ValueError, match="unpack"):
         results.replace_table("no markers", "new")
+
+
+def test_tied_names_each_pair_of_neighbors() -> None:
+    assert results.tied([]) == ""
+    assert "Ranks 5\u20136 are a statistical tie" in results.tied([5])
+    assert "Ranks 5\u20136, 8\u20139 and 9\u201310 are statistical ties" in results.tied([5, 8, 9])

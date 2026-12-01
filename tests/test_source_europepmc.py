@@ -160,6 +160,11 @@ def test_ai_disclosed() -> None:
     assert europepmc.ai_disclosed(root_of(used))
     assert europepmc.ai_disclosed(root_of(elsevier))
     assert not europepmc.ai_disclosed(root_of(ARTICLE))
+    # biomed_europepmc_01981e90d457's acknowledgements, which November's screen missed
+    codex = "<article><back><ack><p>During manuscript revision, the authors used OpenAI Codex (OpenAI) to assist with language polishing, reference checking, and preparation of statistical-analysis data output.</p></ack></back></article>"  # noqa: E501 -- a fixture
+    assert europepmc.ai_disclosed(root_of(codex))
+    people = "<article><back><ack><p>We thank Claude Dupont for his help, and used data from the Gemini Observatory.</p></ack></back></article>"  # noqa: E501 -- a fixture
+    assert not europepmc.ai_disclosed(root_of(people))
 
 
 def test_rejection() -> None:

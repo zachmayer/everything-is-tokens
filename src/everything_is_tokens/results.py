@@ -144,12 +144,12 @@ def tied(ranks: list[int]) -> str:
     """The README's sentence naming the tied neighbors, if any."""
     if not ranks:
         return ""
-    pairs = [f"{rank} and {rank + 1}" for rank in ranks]
-    listed = pairs[0] if len(pairs) == 1 else ", ".join(pairs[:-1]) + f", and {pairs[-1]}"
-    noun = "Ranks" if len(pairs) > 1 else "Rank"
+    pairs = [f"{rank}\u2013{rank + 1}" for rank in ranks]
+    listed = pairs[0] if len(pairs) == 1 else ", ".join(pairs[:-1]) + f" and {pairs[-1]}"
+    ties = "a statistical tie" if len(pairs) == 1 else "statistical ties"
     return (
-        f"\n\n{noun} {listed} are statistical ties: a paired bootstrap over documents can't tell them apart"
-        " at 95%. Every other neighbor is apart."
+        f"\n\nRanks {listed} are {ties}: a paired bootstrap over documents can't tell those neighbors apart"
+        " at 95%. Every other pair of neighbors is apart."
     )
 
 

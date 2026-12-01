@@ -3,7 +3,6 @@ https://arxiv.org/abs/2611.07240v1
 https://arxiv.org/abs/2611.11112v1
 https://arxiv.org/abs/2611.22517v1
 https://arxiv.org/abs/2611.35350v1
-https://arxiv.org/abs/2611.37691v1
 https://doi.org/10.1002/eahr.70025
 https://doi.org/10.1002/eahr.70033
 https://doi.org/10.1007/s11013-026-10023-2

@@ -61,11 +61,19 @@ PER_JOURNAL = 2
 PER_AUTHOR = 2
 ARTICLE_TYPES = {"research-article", "case-report", "case-study", "brief-report"}
 AI_TITLE = re.compile(r"generative ai|\bai\b|artificial intelligence|language model", re.IGNORECASE)
-AI_USE = re.compile(r"\b(used|use|using|utili[sz]ed|employed|assist\w*|help\w*|generated)\b", re.IGNORECASE)
+AI_USE = re.compile(
+    r"\b(used|use|using|utili[sz]ed|employed|assist\w*|help\w*|generated|asked|fed|prompted)\b", re.IGNORECASE
+)
 AI_TOOL = re.compile(
     r"generative ai|artificial intelligence|\bAI\b|ChatGPT|GPT-?\d|large language model|\bLLMs?\b"
     r"|Claude|Gemini|Copilot|DeepSeek|Grammarly|Quillbot",
     re.IGNORECASE,
+)
+# Assistants an acknowledgement names without an AI heading. Narrow on purpose: an acknowledgement
+# also thanks people named Claude and telescopes named Gemini.
+NAMED_TOOL = re.compile(
+    r"ChatGPT|GPT-?\d|OpenAI|Anthropic|Copilot|DeepSeek|Grammarly|Quill[Bb]ot"
+    r"|\bClaude (?:AI|\d|Sonnet|Opus|Haiku)|Google Gemini|\bGemini (?:AI|\d|Pro|Flash|Ultra)"
 )
 NEGATION = re.compile(r"\b(not|no|none|never|neither|nor)\b|n['\u2019]t\b", re.IGNORECASE)
 ALT_TEXT = re.compile(r"alt(ernative)? text", re.IGNORECASE)
@@ -146,8 +154,8 @@ def crossref_preprint(doi: str) -> bool:
 
 
 def ai_disclosed(root: lxml.etree._Element) -> bool:
-    """Whether a declaration says generative AI helped write the article. Publishers' notes on
-    machine-written figure alt text don't count."""
+    """Whether a declaration, or an acknowledgement naming an AI assistant, says AI helped write the
+    article. Publishers' notes on machine-written figure alt text don't count."""
     statements = [
         text_of(part)
         for part in root.iter("sec", "notes", "fn", "ack")
@@ -156,16 +164,22 @@ def ai_disclosed(root: lxml.etree._Element) -> bool:
     statements += [
         text_of(p) for p in root.iter("p") if "during the preparation of this" in text_of(p).lower()
     ]
-    for statement in statements:
-        for sentence in re.split(r"(?<=[.;])\s+", statement):
-            if (
-                AI_TOOL.search(sentence)
-                and AI_USE.search(sentence)
-                and not NEGATION.search(sentence)
-                and not ALT_TEXT.search(sentence)
-            ):
-                return True
-    return False
+    acknowledgements = [text_of(ack) for ack in root.iter("ack")]
+    return any(discloses(statement, AI_TOOL) for statement in statements) or any(
+        discloses(ack, NAMED_TOOL) for ack in acknowledgements
+    )
+
+
+def discloses(statement: str, tools: re.Pattern[str]) -> bool:
+    """Whether a sentence of the statement names one of the tools as used, and isn't a negation or a
+    note on machine-written alt text."""
+    return any(
+        tools.search(sentence)
+        and AI_USE.search(sentence)
+        and not NEGATION.search(sentence)
+        and not ALT_TEXT.search(sentence)
+        for sentence in re.split(r"(?<=[.;])\s+", statement)
+    )
 
 
 def preprint_linked(root: lxml.etree._Element) -> bool:

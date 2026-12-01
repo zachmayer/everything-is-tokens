@@ -11,7 +11,7 @@
 ## Run
 
 - `make modal-one`: one document, one model (`MODEL=apertus-8b` by default), for about 10 cents. It prints the document's cross-entropy per byte beside the committed result.
-- `make all`: every (document, model) pair not yet in `outputs/scores/`, then `et report`. About $20 for a new month: 633 documents and 18 models in November 2026.
+- `make all`: every (document, model) pair not yet in `outputs/scores/`, then `et report`. About $20 for a new month: 628 documents and 18 models in November 2026.
 - `make calibrate NAME=short-name HF=org/repo`: a new model's start token and `inputs/models.toml` entry.
 
 A run stops with Ctrl-C; the pairs it finished stay cached.

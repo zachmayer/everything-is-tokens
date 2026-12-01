@@ -4,7 +4,7 @@ LLMs are fundamentally next-token predictors. That sounds narrow, but it is rema
 
 That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each next token, and score those predictions against the actual tokens with logloss. (Closed models won't do: you need the probability the model gives every token of a document you choose, and their APIs don't report it.)
 
-The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 633 documents in 13 domains, all first published in November 2026. They're whole documents, from new arXiv papers, court opinions and Wikipedia articles to code, debates and fiction, screened for reposts, translations and disclosed AI writing. For now, I only test models that fit on a single GPU.
+The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 628 documents in 13 domains, all first published in November 2026. They're whole documents, from new arXiv papers, court opinions and Wikipedia articles to code, debates and fiction, screened for reposts, translations and disclosed AI writing. For now, I only test models that fit on a single GPU.
 
 In November 2026:
 
@@ -17,26 +17,26 @@ In November 2026:
 <!-- results:start -->
 |   Rank | Model                               |   Score |   Cost per 1,000 documents |
 |-------:|:------------------------------------|--------:|---------------------------:|
-|      1 | gemma-4-31b                         |   0.870 |                      $2.37 |
-|      2 | muse-glimmer-30b (chat)             |   0.867 |                      $2.13 |
-|      3 | gemma-4-26b-a4b                     |   0.864 |                      $0.90 |
-|      4 | falcon-h1-34b-base                  |   0.863 |                      $3.33 |
-|      5 | qwen3.8-27b (chat)                  |   0.862 |                      $2.03 |
-|      6 | qwen3.5-35b-a3b-base                |   0.862 |                      $1.25 |
-|      7 | ministral-3-14b-base                |   0.861 |                      $1.09 |
-|      8 | seed-oss-36b-base                   |   0.860 |                      $3.05 |
+|      1 | gemma-4-31b                         |   0.869 |                      $2.36 |
+|      2 | muse-glimmer-30b (chat)             |   0.866 |                      $2.12 |
+|      3 | gemma-4-26b-a4b                     |   0.863 |                      $0.90 |
+|      4 | falcon-h1-34b-base                  |   0.862 |                      $3.31 |
+|      5 | qwen3.8-27b (chat)                  |   0.861 |                      $2.02 |
+|      6 | qwen3.5-35b-a3b-base                |   0.861 |                      $1.24 |
+|      7 | ministral-3-14b-base                |   0.860 |                      $1.09 |
+|      8 | seed-oss-36b-base                   |   0.859 |                      $3.04 |
 |      9 | nemotron-3.5-lightning-30b-a3b-base |   0.859 |                      $1.09 |
-|     10 | kimi-linear-48b-a3b-base            |   0.859 |                      $1.11 |
-|     11 | granite-4.1-30b-base                |   0.857 |                      $2.06 |
-|     12 | marin-32b-base                      |   0.856 |                      $2.27 |
-|     13 | olmo-3-32b                          |   0.855 |                      $2.31 |
-|     14 | apertus-8b                          |   0.846 |                      $1.02 |
-|     15 | gpt-oss-120b (chat)                 |   0.843 |                      $1.24 |
-|     16 | lfm2.5-24b-a2b-base                 |   0.843 |                      $0.78 |
-|     17 | ling-3.0-tiny-base                  |   0.841 |                      $1.12 |
-|     18 | glm-4.7-flash (chat)                |   0.838 |                      $1.15 |
+|     10 | kimi-linear-48b-a3b-base            |   0.858 |                      $1.11 |
+|     11 | granite-4.1-30b-base                |   0.856 |                      $2.05 |
+|     12 | marin-32b-base                      |   0.856 |                      $2.26 |
+|     13 | olmo-3-32b                          |   0.855 |                      $2.30 |
+|     14 | apertus-8b                          |   0.845 |                      $1.02 |
+|     15 | lfm2.5-24b-a2b-base                 |   0.842 |                      $0.78 |
+|     16 | gpt-oss-120b (chat)                 |   0.842 |                      $1.23 |
+|     17 | ling-3.0-tiny-base                  |   0.840 |                      $1.12 |
+|     18 | glm-4.7-flash (chat)                |   0.837 |                      $1.15 |
 
-Ranks 5 and 6, 9 and 10, 11 and 12, and 15 and 16 are statistical ties: a paired bootstrap over documents can't tell them apart at 95%. Every other neighbor is apart.
+Ranks 5–6, 8–9, 9–10, 11–12 and 15–16 are statistical ties: a paired bootstrap over documents can't tell those neighbors apart at 95%. Every other pair of neighbors is apart.
 <!-- results:end -->
 
 ![Each model's score in each domain](outputs/results/domains.svg)
