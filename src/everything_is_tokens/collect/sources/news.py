@@ -1,17 +1,21 @@
-"""News: original reporting and explainers from two openly licensed English-language outlets.
+"""News: original reporting and explainers from three openly licensed English-language outlets.
 
 - Global Voices (CC BY 3.0): the WordPress API's posts for the month. The license asks us to credit
   the author, whose name the API hides, so it comes from the author meta tag of the article's page.
 - 360info (CC BY 4.0): the WordPress API.
+- EFF's Deeplinks blog (CC BY 4.0 for material original to EFF): the posts in EFF's updates listing,
+  each read from its page. Skipped too: guest posts, and posts noting other terms for some of their
+  material. Calls to action, pull quotes and closing lists of related posts are dropped.
 
-A post is read from its outlet's WordPress API by the URL's slug.
+Global Voices' and 360info's posts are read from their WordPress APIs by the URL's slug.
 
 Each outlet's candidates are ordered by sha1(url); outlets take turns, one document each, at most
 PER_OUTLET documents per outlet and PER_KEY per author or series (Global Voices' Spotlights). Leading
 and trailing editor's notes, bylines, author bios, credits and tip requests are dropped, and so are
 images and captions; a table inside a figure stays. Skipped: posts republished from another outlet,
 translations, newsletters, the outlets' own announcements. Raw downloads are cached under
-outputs/cache/news/.
+outputs/cache/news/, except EFF's listing, which moves as EFF posts; eff.org's robots.txt asks for 30
+seconds between requests.
 """
 
 import copy
@@ -21,9 +25,9 @@ import re
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import islice
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin
 
 import lxml.etree
 import lxml.html
@@ -32,8 +36,11 @@ from everything_is_tokens.collect import (
     Item,
     cached_get,
     check,
+    classes,
     html_to_markdown,
+    http_get,
     month_bounds,
+    pace,
     skip,
     url_hash,
 )
@@ -46,6 +53,30 @@ PAGE_SIZE = 100  # the WordPress API's maximum
 REQUEST_PAUSE = 1.0  # seconds between uncached requests
 GLOBAL_VOICES = "https://globalvoices.org/wp-json/wp/v2/posts"
 INFO360 = "https://360info.org/wp-json/wp/v2/posts"
+EFF_UPDATES = "https://www.eff.org/updates"  # EFF's posts, press releases and events, newest first
+EFF_POSTS = "https://www.eff.org/deeplinks/"
+EFF_PAUSE = 30.0  # seconds between requests to eff.org: the Crawl-delay its robots.txt asks for
+EFF_BODY = (
+    '//article[contains(@class, "node--full")]'
+    '//div[contains(@class, "field--name-body")]/div[@class="field__items"]/div'
+)
+# Paragraph classes in a post's body: a call-to-action button, the line under it, and a pull quote,
+# which repeats the text.
+EFF_EXTRAS = {"take-action", "take-explainer", "pull-quote"}
+# Where the buttons of EFF's own announcements lead: donations, its shop, its newsletter.
+EFF_ASKS = (
+    "https://supporters.eff.org/",
+    "https://shop.eff.org/",
+    "https://shopeff.org/",
+    "https://www.eff.org/effector",
+)
+# A note that part of a post comes on other terms: EFF's license covers its own material "unless
+# otherwise noted".
+OTHER_TERMS = re.compile(
+    r"Creative Commons(?: Attribution)?[- ](?:Non-?Commercial|No-?Deriv)|\bCC[- ]BY[- ](?:NC|ND)\b"
+    r"|all rights reserved|(?:reprinted|republished|reproduced|used) with permission",
+    re.IGNORECASE,
+)
 
 REPUBLISHED = re.compile(
     r"originally (?:published|appeared)|republished|first (?:published|appeared) (?:in|on|by)"
@@ -197,9 +228,11 @@ def named_authors(page: str) -> tuple[str, ...]:
 
 
 def translated(page: str) -> bool:
-    """Whether an article page credits a translator ("Translated (English) by"): Global Voices runs
-    English translations of its other editions' posts, which its API doesn't mark."""
-    labels = strings(lxml.html.fromstring(page), '//span[@class="credit-label"]/text()')
+    """Whether an article page's header credits a translator ("Translated (English) by"): Global Voices
+    runs English translations of its other editions' posts, which its API doesn't mark. The cards
+    promoting other posts on the page carry those posts' credits, so they don't count."""
+    own_credits = '//div[contains(@class, "post-header-credit")]//span[@class="credit-label"]/text()'
+    labels = strings(lxml.html.fromstring(page), own_credits)
     return any(label.strip().startswith("Translated") for label in labels)
 
 
@@ -234,13 +267,99 @@ def info360(url: str) -> Built:
     return item, []
 
 
+def eff_listing(page: str) -> tuple[int, list[tuple[str, datetime]]]:
+    """The number of teasers on a page of EFF's updates listing, and the link and listed day of each
+    Deeplinks post among them (the rest are events, press releases and the like). A listed day is a
+    date in EFF's timezone, written here as midnight UTC."""
+    teasers = nodes(lxml.html.fromstring(page), '//article[contains(@class, "node--teaser")]')
+    posts = []
+    for teaser in teasers:
+        link = urljoin(EFF_UPDATES, strings(teaser, './/h3[contains(@class, "node__title")]/a/@href')[0])
+        if link.startswith(EFF_POSTS):
+            day = "".join(strings(teaser, './/span[@class="node-date"]/text()')).strip(" |\n")
+            posts.append((link, datetime.strptime(day, "%B %d, %Y").replace(tzinfo=UTC)))
+    return len(teasers), posts
+
+
+def eff_links(month: str) -> list[str]:
+    """The links of EFF's Deeplinks posts listed within a day of the month, newest first. The listing's
+    days are EFF's, not UTC's; check() decides by each post's exact time. The listing moves as EFF posts,
+    so it is read live, not cached. robots.txt allows /updates?page=, not /deeplinks?page=."""
+    start, end = month_bounds(month)
+    first, last = start - timedelta(days=1), end + timedelta(days=1)
+    links, page = [], 0
+    while True:
+        pace(SOURCE, EFF_PAUSE)
+        shown, posts = eff_listing(http_get(f"{EFF_UPDATES}?{urlencode({'page': page})}").decode("utf-8"))
+        links += [link for link, day in posts if first <= day < last]
+        if not shown or any(day < first for _, day in posts):
+            return list(dict.fromkeys(links))  # a post published while paging repeats one on the next page
+        page += 1
+
+
+def eff_authors(root: lxml.html.HtmlElement) -> list[str]:
+    """The names in a post's byline ("By A, B and C"), which marks guest posts with "Guest Author"."""
+    byline = " ".join(" ".join(strings(root, '//div[@class="byline"]//text()')).split())
+    return [name for name in re.split(r", | and ", byline.removeprefix("By ")) if name]
+
+
+def link_list(element: lxml.html.HtmlElement) -> bool:
+    """A list whose text is all in links, such as the related posts at the end of a post."""
+    bare = copy.deepcopy(element)
+    for link in nodes(bare, ".//a"):
+        link.drop_tree()
+    return element.tag in {"ul", "ol"} and not bare.text_content().strip()
+
+
+def closing_extra(element: lxml.html.HtmlElement) -> bool:
+    """What EFF puts after a post's last paragraph: a list of related posts, a note under an asterisk
+    ("*Apple is an EFF donor."), an editor's note, or an empty paragraph."""
+    text = element.text_content().strip()
+    return not text or text.startswith("*") or link_list(element) or is_note(element, tail=True)
+
+
+def eff_body(body: lxml.html.HtmlElement) -> str:
+    """Markdown of a post's body, without calls to action, pull quotes or what follows its last
+    paragraph."""
+    for extra in [child for child in body.iterchildren("p") if classes(child) & EFF_EXTRAS]:
+        extra.drop_tree()
+    blocks = [child for child in body if isinstance(child.tag, str)]
+    while blocks and closing_extra(blocks[-1]):
+        blocks.pop().drop_tree()
+    return to_markdown(kept_blocks(body))
+
+
+def eff(url: str) -> Built:
+    root = lxml.html.fromstring(cached_get(url, SOURCE, spacing=EFF_PAUSE).decode("utf-8"))
+    if strings(root, '//link[@rel="canonical"]/@href') != [url]:
+        return "no post at this URL"
+    authors = eff_authors(root)
+    if "Guest Author" in authors:
+        return "a guest post, which EFF's license doesn't cover"
+    body = nodes(root, EFF_BODY)[0]
+    if republished(body.text_content()):
+        return "republished, translated or a newsletter"
+    if OTHER_TERMS.search(body.text_content()):
+        return "notes other terms for some of its material"
+    buttons = strings(body, './/p[contains(@class, "take-action")]//a/@href')
+    if any(button.startswith(EFF_ASKS) for button in buttons):
+        return "an announcement by the outlet"
+    title = " ".join(strings(root, '//meta[@property="og:title"]/@content')[0].split())
+    stamp = strings(root, '//meta[@property="article:published_time"]/@content')[0]
+    published = datetime.fromisoformat(stamp).astimezone(UTC)
+    item = Item(DOMAIN, SOURCE, url, published, "CC-BY-4.0", title, eff_body(body))
+    return item, [f"eff-author:{name}" for name in authors]
+
+
 def document(url: str) -> Built:
     """The document at an outlet's URL with its author and series keys, or why it can't be one."""
     if url.startswith("https://globalvoices.org/"):
         return global_voices(url)
     if url.startswith("https://360info.org/"):
         return info360(url)
-    return "not a Global Voices or 360info URL"
+    if url.startswith(EFF_POSTS):
+        return eff(url)
+    return "not a Global Voices, 360info or EFF Deeplinks URL"
 
 
 def take_turns(queues: dict[str, list[str]], month: str) -> Iterator[str]:
@@ -273,6 +392,7 @@ def find(month: str, limit: int) -> Iterator[str]:
     queues = {
         "globalvoices": wordpress_links(GLOBAL_VOICES, month),
         "360info": wordpress_links(INFO360, month),
+        "eff": eff_links(month),
     }
     yield from islice(take_turns(queues, month), limit)
 
