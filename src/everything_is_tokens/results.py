@@ -17,7 +17,7 @@ README = Path("README.md")
 PAGE_TEMPLATE = Path(__file__).with_name("domains.html")
 PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
 START, END = "<!-- results:start -->", "<!-- results:end -->"
-PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "seconds"]
+PAIR_COLUMNS = ["doc_id", "model", "score", "cross_entropy", "baseline", "nats", "tokens", "seconds"]
 
 
 def report() -> None:
@@ -62,6 +62,8 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
                     "score": analysis.score(cross_entropy, baseline),
                     "cross_entropy": cross_entropy,
                     "baseline": baseline,
+                    "nats": -sum(record["logprob"]),
+                    "tokens": len(record["logprob"]),
                     "seconds": record["seconds"],
                     "call_id": record["call_id"],
                     "call_load_seconds": record["call_load_seconds"],
@@ -77,11 +79,9 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
 
 
 def pooled(pairs: pd.DataFrame, by: str | list[str]) -> pd.Series:
-    """Each group's score: 1 - its mean cross-entropy / its mean baseline (McFadden's pseudo-R2, pooled),
-    every domain weighing the same, and within a domain every document."""
-    keys = [by] if isinstance(by, str) else by
-    per_domain = pairs.groupby(list(dict.fromkeys([*keys, "domain"])))[["cross_entropy", "baseline"]].mean()
-    means = per_domain.groupby(level=keys).mean()
+    """Each group's score: 1 - its mean cross-entropy / its mean baseline, every document weighing the
+    same (McFadden's pseudo-R2, pooled)."""
+    means = pairs.groupby(by)[["cross_entropy", "baseline"]].mean()
     return 1 - means["cross_entropy"] / means["baseline"]  # analysis.score, over the group's means
 
 
@@ -94,6 +94,7 @@ def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
         {
             "score": pooled(pairs, "model"),
             "cross_entropy": by_model["cross_entropy"].mean(),
+            "logloss_per_token": by_model["nats"].sum() / by_model["tokens"].sum(),  # its own tokens
             "documents": by_model.size(),
             "load_seconds": pairs.drop_duplicates("call_id").groupby("model")["call_load_seconds"].median(),
             "scoring_seconds": by_model["seconds"].sum(),
@@ -123,11 +124,14 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
                 for low, high in zip(table["rank_low"], table["rank_high"], strict=True)
             ],
             "Model": [labels[name] for name in table.index],
+            "Logloss per token": table["logloss_per_token"].map("{:.3f}".format).to_numpy(),
             "Score": table["score"].map("{:.3f}".format).to_numpy(),
             "Cost per 1,000 documents": table["usd_per_1000"].map("${:.2f}".format).to_numpy(),
         }
     )
-    return shown.to_markdown(index=False, colalign=("right", "left", "right", "right"), disable_numparse=True)
+    return shown.to_markdown(
+        index=False, colalign=("right", "left", "right", "right", "right"), disable_numparse=True
+    )
 
 
 def rank_ranges(
@@ -141,12 +145,12 @@ def rank_ranges(
     domains = by_document["domain"].to_numpy()
     rng = np.random.default_rng(0)
     model_loss, baseline_loss = np.zeros((resamples, len(order))), np.zeros(resamples)
-    for domain in sorted(set(domains)):  # each domain weighs the same, as in pooled()
+    for domain in sorted(set(domains)):  # every resample keeps each domain's document count
         rows = np.flatnonzero(domains == domain)
         draws = rows[rng.integers(len(rows), size=(resamples, len(rows)))]
-        model_loss += entropy.to_numpy()[draws].mean(axis=1)
-        baseline_loss += by_document["baseline"].to_numpy()[draws].mean(axis=1)
-    scores = 1 - model_loss / baseline_loss[:, None]  # the domain counts cancel
+        model_loss += entropy.to_numpy()[draws].sum(axis=1)
+        baseline_loss += by_document["baseline"].to_numpy()[draws].sum(axis=1)
+    scores = 1 - model_loss / baseline_loss[:, None]  # sums over the same documents: pooled()
     ranks = (-scores).argsort(axis=1).argsort(axis=1) + 1
     low, high = np.quantile(ranks, [0.025, 0.975], axis=0, method="inverted_cdf")
     return low.astype(int).tolist(), high.astype(int).tolist()

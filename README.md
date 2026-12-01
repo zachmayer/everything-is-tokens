@@ -9,33 +9,33 @@ That suggests a simple, effective benchmark for open-weight LLMs: give a model o
 The easiest way to get out-of-sample tokens is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a collection of models from October 2026 or before on documents first published in November 2026.
 
 <!-- results:start -->
-|   Rank | Model                               |   Score |   Cost per 1,000 documents |
-|-------:|:------------------------------------|--------:|---------------------------:|
-|      1 | gemma-4-31b                         |   0.870 |                      $2.38 |
-|      2 | muse-glimmer-30b (chat)             |   0.867 |                      $2.16 |
-|      3 | gemma-4-26b-a4b                     |   0.864 |                      $0.86 |
-|    4–5 | falcon-h1-34b-base                  |   0.863 |                      $3.34 |
-|    4–6 | qwen3.8-27b (chat)                  |   0.862 |                      $2.03 |
-|    5–6 | qwen3.5-35b-a3b-base                |   0.862 |                      $1.19 |
-|      7 | ministral-3-14b-base                |   0.861 |                      $1.09 |
-|      8 | seed-oss-36b-base                   |   0.860 |                      $3.10 |
-|   9–10 | nemotron-3.5-lightning-30b-a3b-base |   0.859 |                      $1.01 |
-|   9–10 | kimi-linear-48b-a3b-base            |   0.859 |                      $1.02 |
-|     11 | granite-4.1-30b-base                |   0.857 |                      $2.07 |
-|     12 | marin-32b-base                      |   0.856 |                      $2.27 |
-|     13 | olmo-3-32b                          |   0.855 |                      $2.35 |
-|     14 | apertus-8b                          |   0.846 |                      $1.02 |
-|  15–16 | gpt-oss-120b (chat)                 |   0.844 |                      $1.21 |
-|  15–16 | lfm2.5-24b-a2b-base                 |   0.843 |                      $0.75 |
-|     17 | ling-3.0-tiny-base                  |   0.841 |                      $1.06 |
-|     18 | glm-4.7-flash (chat)                |   0.838 |                      $1.13 |
+|   Rank | Model                               |   Logloss per token |   Score |   Cost per 1,000 documents |
+|-------:|:------------------------------------|--------------------:|--------:|---------------------------:|
+|      1 | gemma-4-31b                         |               1.299 |   0.872 |                      $2.38 |
+|      2 | muse-glimmer-30b (chat)             |               1.412 |   0.869 |                      $2.16 |
+|      3 | gemma-4-26b-a4b                     |               1.358 |   0.866 |                      $0.86 |
+|      4 | falcon-h1-34b-base                  |               1.289 |   0.865 |                      $3.34 |
+|      5 | qwen3.5-35b-a3b-base                |               1.306 |   0.864 |                      $1.19 |
+|    6–7 | qwen3.8-27b (chat)                  |               1.312 |   0.864 |                      $2.03 |
+|    6–7 | ministral-3-14b-base                |               1.387 |   0.863 |                      $1.09 |
+|    8–9 | seed-oss-36b-base                   |               1.366 |   0.862 |                      $3.10 |
+|    8–9 | nemotron-3.5-lightning-30b-a3b-base |               1.410 |   0.862 |                      $1.01 |
+|     10 | kimi-linear-48b-a3b-base            |               1.441 |   0.862 |                      $1.02 |
+|     11 | granite-4.1-30b-base                |               1.417 |   0.859 |                      $2.07 |
+|     12 | marin-32b-base                      |               1.421 |   0.859 |                      $2.27 |
+|     13 | olmo-3-32b                          |               1.408 |   0.858 |                      $2.35 |
+|     14 | apertus-8b                          |               1.596 |   0.848 |                      $1.02 |
+|  15–16 | lfm2.5-24b-a2b-base                 |               1.621 |   0.847 |                      $0.75 |
+|  15–16 | gpt-oss-120b (chat)                 |               1.576 |   0.845 |                      $1.21 |
+|     17 | ling-3.0-tiny-base                  |               1.579 |   0.844 |                      $1.06 |
+|     18 | glm-4.7-flash (chat)                |               1.659 |   0.841 |                      $1.13 |
 <!-- results:end -->
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](outputs/results/cost_vs_score.svg)
 
 [Scores by domain](https://zachmayer.github.io/everything-is-tokens/)
 
-## Why perplexity
+## Details
 
 Logloss is the same thing as cross-entropy, which is the same thing as log perplexity. I had heard these three terms in various contexts for almost a decade before I realized they all measure the *same thing*.
 
@@ -43,15 +43,15 @@ Logloss is the same thing as cross-entropy, which is the same thing as log perpl
 
 In short, pretraining is all about minimizing perplexity, which is what I measure here.
 
-## How the score works
+## ML
 
 I take the model's output probabilities from its softmax layer, compare them to the actual next token in the document (starting with the document's title), and compute the [logloss](https://en.wikipedia.org/wiki/Cross-entropy). Each model uses its own tokenizer, so different models break the document up into different pieces.
 
 I then sum the logloss over the document and divide by the document's bytes, to get the average logloss per byte for the document. This number is comparable across models.
 
-Logloss ranges from 0 (a perfect model) to infinity, and I've never found that range intuitive. So I normalize by the logloss of a baseline model: the distribution of tokens in English (from Wikipedia, in OpenAI's `cl100k_base` tokens), with unknown tokens given a very small probability. The score is 1 − mean(model logloss) / mean(baseline logloss), with every domain weighted equally. 0 is the same as randomly guessing likely English words, and 1 is a perfect model.
+Logloss ranges from 0 (a perfect model) to infinity, and I've never found that range intuitive. So I normalize by the logloss of a baseline model: the distribution of tokens in English (from Wikipedia, in OpenAI's `cl100k_base` tokens), with unknown tokens given a very small probability. The score is 1 − mean(model logloss) / mean(baseline logloss) over all the documents. 0 is the same as randomly guessing likely English words, and 1 is a perfect model.
 
-## Cost
+## Compute
 
 I run the experiments on [Modal](https://modal.com), limiting them to models that fit on a single H100 or H200 (most would also run on my Mac laptop). Cost is the GPU time to load a model and score 1,000 documents, at Modal's list prices.
 

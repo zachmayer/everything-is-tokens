@@ -68,7 +68,7 @@ def test_the_pooled_score_divides_mean_losses_not_averages_ratios() -> None:
     assert math.isclose(results.pooled(pairs, "model")["m"], 1 - 1 / 3)
 
 
-def test_every_domain_weighs_the_same_however_many_documents_it_has() -> None:
+def test_every_document_weighs_the_same_whatever_its_domain() -> None:
     pairs = pd.DataFrame(
         {
             "model": "m",
@@ -77,25 +77,33 @@ def test_every_domain_weighs_the_same_however_many_documents_it_has() -> None:
             "baseline": [4.0, 4.0, 4.0, 4.0],
         }
     )
-    assert math.isclose(results.pooled(pairs, "model")["m"], 1 - (1.0 + 2.0) / 2 / 4.0)
+    assert math.isclose(results.pooled(pairs, "model")["m"], 1 - 1.75 / 4.0)
     assert math.isclose(results.pooled(pairs, ["model", "domain"])["m", "news"], 1 - 2.0 / 4.0)
 
 
 def test_the_ranking_is_a_markdown_table_best_first() -> None:
     table = pd.DataFrame(
-        {"score": [0.87, 0.85], "usd_per_1000": [2.37, 0.9], "rank_low": [1, 1], "rank_high": [2, 2]},
+        {
+            "score": [0.87, 0.85],
+            "logloss_per_token": [1.234, 1.5],
+            "usd_per_1000": [2.37, 0.9],
+            "rank_low": [1, 1],
+            "rank_high": [2, 2],
+        },
         index=["big", "small"],
     )
     lines = results.ranking(table, {"big": "big", "small": "small (chat)"}).splitlines()
     assert [cell.strip() for cell in lines[0].strip("|").split("|")] == [
         "Rank",
         "Model",
+        "Logloss per token",
         "Score",
         "Cost per 1,000 documents",
     ]
     assert [cell.strip() for cell in lines[3].strip("|").split("|")] == [
         "1\u20132",
         "small (chat)",
+        "1.500",
         "0.850",
         "$0.90",
     ]
