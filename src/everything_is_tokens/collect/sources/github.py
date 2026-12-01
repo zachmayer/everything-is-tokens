@@ -169,7 +169,7 @@ BLOB_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/blob/([0-9a-f]{40}
 @cache
 def _token() -> str:
     return subprocess.run(
-        ["gh", "auth", "token"],  # noqa: S607 -- gh from PATH is the logged-in CLI the brief names
+        ["gh", "auth", "token"],  # noqa: S607 -- gh from PATH is the logged-in gh CLI
         capture_output=True,
         text=True,
         check=True,

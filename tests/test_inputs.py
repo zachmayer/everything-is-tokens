@@ -41,7 +41,7 @@ def test_parse_models_requires_exactly_the_model_keys() -> None:
 
 
 def test_parse_models_checks_types_and_names() -> None:
-    with pytest.raises(TypeError, match="trust_remote_code should be a bool"):
+    with pytest.raises(ValueError, match="trust_remote_code should be a bool"):
         parse_models(GEMMA.replace("trust_remote_code = false", 'trust_remote_code = "no"'))
     with pytest.raises(ValueError, match="Model name"):
         parse_models(GEMMA.replace("[gemma]", '["gemma 4"]'))

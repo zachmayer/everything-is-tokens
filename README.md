@@ -6,6 +6,12 @@ That suggests a simple, effective benchmark for open-weight LLMs: give a model o
 
 The easiest place to find such text is [in the future](https://xkcd.com/209/), after the models are trained and released. So I took models released by the end of October 2026 and ran them on 633 documents in 13 domains, all first published in November 2026. They're whole documents, from new arXiv papers, court opinions and Wikipedia articles to code, debates and fiction, screened for reposts, translations and disclosed AI writing. For now, I only test models that fit on a single GPU.
 
+In November 2026:
+
+- gemma-4-31b leads overall and in 8 of the 13 domains.
+- gemma-4-26b-a4b comes third, 0.006 behind, at 38% of the cost: $0.90 per 1,000 documents.
+- Newer weights don't guarantee a better score: falcon-h1-34b-base, the oldest here (May 2025), ranks fourth.
+
 ![Score against cost per 1,000 documents, with the Pareto frontier](outputs/results/cost_vs_score.svg)
 
 <!-- results:start -->
@@ -43,7 +49,7 @@ Ranks 5 and 6, 9 and 10, 11 and 12, and 15 and 16 are statistical ties: a paired
 
 Logloss, cross-entropy and log perplexity are three names for one number. I heard all three in different contexts for almost a decade before I realized they measure the *same thing*.
 
-[Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure AI labs target in pretraining: it is exactly what a large backpropagation run minimizes. Most labs believe lower perplexity is what lets reinforcement learning (RL) fine-tuning turn a model into a "conversational assistant", an "AI coding agent" or a "paperclip maximizer". So this benchmark measures perplexity directly.
+[Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure AI labs target in pretraining: it is exactly what a large pretraining run minimizes. Most labs believe lower perplexity is what lets reinforcement learning (RL) fine-tuning turn a model into a "conversational assistant", an "AI coding agent" or a "paperclip maximizer". So this benchmark measures perplexity directly.
 
 ## How the score works
 
@@ -61,8 +67,8 @@ I run every model on [Modal](https://modal.com), in bfloat16 on a single H100 or
 
 You need [uv](https://docs.astral.sh/uv/) and a clone of this repo. Each step is bigger than the last:
 
-1. **One document, one model, on your own GPU:** Linux with an NVIDIA GPU that handles bfloat16 (Ampere or newer); tested on an 80 GB H100. `make one` downloads apertus-8b (16 GB of weights), scores the first document and prints it beside the committed result, saving nothing. An H100 prints `0.40530 nats per byte; committed 0.40530 (0.000% apart)`; another GPU may differ in the last digits. vLLM needs Linux and an NVIDIA GPU, so on a Mac, start at step 2.
-2. **The same on Modal:** set up Modal ([modal/README.md](modal/README.md)), then run `make modal-one`, for a few cents. It prints the same line.
+1. **One document, one model, on your own GPU:** Linux with an NVIDIA GPU that handles bfloat16 (Ampere or newer) and a driver new enough for CUDA 13 (580 or later); tested on an 80 GB H100. `make one` downloads apertus-8b (16 GB of weights), scores the first document and prints it beside the committed result, saving nothing. An H100 prints `0.40530 nats per byte; committed 0.40530 (0.000% apart)`; another GPU may differ in the last digits. vLLM needs Linux and an NVIDIA GPU, so on a Mac, start at step 2.
+2. **The same on Modal:** set up Modal ([modal/README.md](modal/README.md)), then run `make modal-one`, for about 10 cents. It prints the same line.
 3. **Everything:** `make all` scores every (document, model) pair not yet in `outputs/scores/` on Modal, then rebuilds the results. The scores aren't in git (4.8 GB), so on a fresh clone that's every pair: about $20.
 
 `make` lists every target. [METHOD_DETAILS.md](METHOD_DETAILS.md) has the rest of the method, and [inputs/](inputs/README.md) and [outputs/](outputs/README.md) describe the files.

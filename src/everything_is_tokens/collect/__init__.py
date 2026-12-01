@@ -124,7 +124,9 @@ def cached_get(url: str, folder: str, *, spacing: float = 0.0, missing_ok: bool 
                 raise
             data = b""
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        partial = path.with_name(f"{path.name}.partial")  # written whole or not at all
+        partial.write_bytes(data)
+        partial.replace(path)
     return path.read_bytes()
 
 

@@ -13,7 +13,7 @@ one: ## Score the first document with MODEL (default apertus-8b) and print it be
 	uv run --locked --with-requirements $(GPU_PACKAGES) et check --model $(MODEL)
 
 ##@ Run on Modal (set it up first: modal/README.md)
-modal-one: ## The same check on Modal, for a few cents; saves nothing
+modal-one: ## The same check on Modal, for about 10 cents; saves nothing
 	uv run --locked modal run modal/app.py::check --model $(MODEL)
 
 all: ## Score every missing (document, model) pair on Modal, then rebuild the results (about $20 a month)

@@ -53,7 +53,7 @@ select = [
 ]
 
 [tool.ty.analysis]
-# Installed only in the Modal image: vllm doesn't install on macOS.
+# Installed only where vLLM runs (Linux): the Modal image, and make one's environment.
 allowed-unresolved-imports = ["vllm.**", "transformers", "huggingface_hub.**"]
 
 [tool.pytest.ini_options]

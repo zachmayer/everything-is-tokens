@@ -17,15 +17,6 @@ MODELS = Path("inputs/models.toml")
 CALIBRATIONS = Path("inputs/calibrations")
 CALIBRATION = CALIBRATIONS / "calibration.md"  # a fixed text for picking start tokens, not a test document
 
-MODEL_KEYS: dict[str, type] = {
-    "hf": str,
-    "revision": str,
-    "gpu": str,
-    "start_token": str,
-    "trust_remote_code": bool,
-    "base": bool,
-}
-
 
 @dataclass(frozen=True)
 class Document:
@@ -62,6 +53,17 @@ class Model:
     def config_sha256(self) -> str:
         """Everything that decides the model's scores; changing any of it rescores the model."""
         return hashlib.sha256(json.dumps(self.spec, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+# A models.toml table's keys and their types: every Model field but its name, which is the table's.
+MODEL_KEYS: dict[str, type] = {
+    "hf": str,
+    "revision": str,
+    "gpu": str,
+    "start_token": str,
+    "trust_remote_code": bool,
+    "base": bool,
+}
 
 
 def front_matter(markdown: str) -> dict[str, str]:
@@ -155,7 +157,7 @@ def parse_models(text: str) -> list[Model]:
         for key, kind in MODEL_KEYS.items():
             if not isinstance(table[key], kind):
                 msg = f"[{name}] {key} should be a {kind.__name__}"
-                raise TypeError(msg)
+                raise ValueError(msg)  # noqa: TRY004 -- a bad input file, reported like the others
         if table["gpu"].rstrip("!") not in GPU_USD_PER_HOUR:
             msg = f"[{name}] gpu {table['gpu']!r}: one of {sorted(GPU_USD_PER_HOUR)}, with an optional '!'"
             raise ValueError(msg)

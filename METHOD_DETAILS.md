@@ -16,9 +16,9 @@ Listings and pages keep changing, so the committed `inputs/documents/` is the re
 | code | `github` | Files added by merged pull requests in mature open-source repositories |
 | math, science | `arxiv` | arXiv papers (v1 that month, CC licensed), from arXiv's HTML |
 | biomed | `europepmc` | Open-access case reports and research articles (CC BY or CC0), JATS full text |
-| social | `social` | Humanities and social-science articles (Europe PMC, arXiv econ, Nature HSSC) |
+| social | `social` | Humanities and social-science articles (Europe PMC, arXiv econ, Nature's Humanities and Social Sciences Communications) |
 | law | `law` | US courts of appeals opinions; Federal Register rules and proposed rules |
-| finance | `econ` | Federal Reserve speeches, notes and FOMC minutes; CRS reports; Monthly Labor Review |
+| finance | `econ` | Federal Reserve speeches, notes and FOMC minutes; Congressional Research Service reports; Monthly Labor Review |
 | reference, multilingual | `wikipedia` | New Wikipedia articles: English; French, German, Spanish, Japanese, Chinese |
 | news | `news` | Global Voices, The Conversation, ProPublica, 360info |
 | dialogue | `dialogue` | UK committee evidence and Hansard; US Congressional Record |
@@ -29,12 +29,12 @@ Collection checks that each document was first published in the month and is 4â€
 
 ### Papers
 
-Papers (arXiv's LaTeXML HTML through `collect/latexml.py`, Europe PMC and PMC JATS through `collect/jats.py`, Nature HSSC pages) keep the authors' own text in reading order:
+Papers (arXiv's LaTeXML HTML through `collect/latexml.py`, Europe PMC and PMC JATS through `collect/jats.py`, Humanities and Social Sciences Communications pages) keep the authors' own text in reading order:
 
 - the abstract, under `## Abstract`;
 - the body's sections, appendices and acknowledgements;
 - figure and table captions, as paragraphs;
-- tables, as pipe tables (merged cells laid out on the grid), followed by their footnotes. Nature HSSC pages only link their tables, so there a table keeps just its caption;
+- tables, as pipe tables (merged cells laid out on the grid), followed by their footnotes. Humanities and Social Sciences Communications pages only link their tables, so there a table keeps just its caption;
 - math, as its LaTeX;
 - the footnotes, in order, in a closing `## Notes` section.
 
@@ -55,7 +55,7 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 - **Teacher forcing:** vLLM gives each token's log-probability given the real text before it (`prompt_logprobs`), in bfloat16 for every model, with prefix caching off. Marin's float32 weights are rounded; gpt-oss-120b keeps its 4-bit MXFP4 expert weights. One document per call, so a score never depends on its batch.
 - **What's scored:** everything from the `# Title` line on, starting with the `#`. Every document has one: reading a document without it is an error. The front matter above it isn't scored.
 - **Long documents:** windows of 4,094 tokens, each starting half a window after the last, so every token after the first window has at least 2,047 tokens of context. Windows count tokens, so a tokenizer that packs more bytes per token sees more of the document. 4,096 tokens is Marin's limit; the other models handle far more, so long-context skill is left out by design.
-- **Start token:** each window starts with one special token, which isn't scored. `et calibrate` picks it: of the beginning- and end-of-sequence tokens the tokenizer and `config.json` name (on some chat models these include end-of-turn tokens such as `<|im_end|>`), the one that gives `inputs/calibrations/calibration.md` (an arXiv abstract that is not one of the documents) the lowest cross-entropy. The start token affects only the first few dozen tokens after it, so an abstract is enough to tell the candidates apart.
+- **Start token:** each window starts with one special token, which isn't scored. `et calibrate` (on your GPU) or `make calibrate` (on Modal) picks it: of the beginning- and end-of-sequence tokens the tokenizer and `config.json` name (on some chat models these include end-of-turn tokens such as `<|im_end|>`), the one that gives `inputs/calibrations/calibration.md` (an arXiv abstract that is not one of the documents) the lowest cross-entropy. The start token affects only the first few dozen tokens after it, so an abstract is enough to tell the candidates apart.
 - **Exact text:** a model's tokens must decode back to the exact document; literal special-token strings are plain text.
 
 ## Cross-entropy
@@ -74,4 +74,4 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 
 ## Cost
 
-Cost per 1,000 documents: the GPU time to load each model once and score every document, at Modal list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`), scaled to 1,000 documents. Container startup isn't counted. Teacher forcing reads a document rather than generating it, but the cost tracks the model's size and speed. A model's first download is extra but costs no GPU time.
+Cost per 1,000 documents: the GPU time to load each model once and score every document, at Modal list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`), scaled to 1,000 documents. Container startup isn't counted. This is the cost of this harness, which scores one document at a time without CUDA graphs; a server batching documents would cost less, by an amount not measured here. A model's first download is extra but costs no GPU time.
