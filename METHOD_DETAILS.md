@@ -50,11 +50,12 @@ November 2026's documents predate some converter fixes: their arXiv papers lack 
 
 ## Models
 
-- **One GPU each:** every model fits on one H100 or H200. Most run in bfloat16. A model whose bfloat16 weights don't fit runs in a lower-precision release from its own lab:
+- **One GPU each:** phone-class models, up to about 16 GB of weights, run on an L4 (24 GB); every other model fits on one H100 or H200. Most run in bfloat16. A model whose bfloat16 weights don't fit runs in a lower-precision release from its own lab:
   - 8-bit (FP8): mistral-small-4-119b, nemotron-3-super-120b-a12b, nemotron-labs-3-puzzle-75b-a9b, qwen3.5-122b-a10b, qwen3-next-80b-a3b, qwen3-coder-next-80b-a3b, glm-4.5-air, glm-4.6v, kolibri-1, longcat-flash-lite and ling-2.6-flash-base. FP8 costs a model almost nothing in cross-entropy.
   - 4-bit: gpt-oss-120b and gpt-oss-20b (MXFP4, their only release), qwen3-235b-a22b (GPTQ), and nemotron-3.5-super-vl-120b-a12b and laguna-s-2.1 (NVFP4). 4-bit weights cost a model some cross-entropy. On these Hopper GPUs NVFP4 weights run with bfloat16 activations, so those scores won't match a Blackwell GPU's.
 
-  Marin's float32 weights are rounded to bfloat16. The biggest, qwen3-235b-a22b, has 235B parameters in 125 GB of 4-bit weights.
+  Marin's float32 weights are rounded to bfloat16. The biggest, qwen3-235b-a22b, has 235B parameters in 125 GB of 4-bit weights. Bonsai and Ternary Bonsai publish their 1-bit and ternary weights written out in bfloat16, so their scores hold for the packed builds phones run.
+- **Size:** each model's weights as scored, in GB (`size_gb` in `inputs/models.toml`): what a GPU must hold. For Bonsai and Ternary Bonsai it's the packed build's size.
 - **Base models first:** a model's pretrained base checkpoint is used when one fits a single GPU. Otherwise its chat-tuned model gets in, and the results mark it "(chat)".
 - **Fresh:** a model's weights must have been committed to Hugging Face before the month began. `make calibrate` records that date in `inputs/calibrations/`, and scoring refuses a model committed later.
 - **Model code:** a model with `trust_remote_code = true` runs Python from its Hugging Face repo, at the pinned commit. On Modal, its GPU container sees the weights read-only and has no network.
@@ -66,13 +67,13 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 - **Teacher forcing:** vLLM gives each token's log-probability given the real text before it (`prompt_logprobs`), with prefix caching off and one document per call, so a score never depends on its batch.
 - **What's scored:** everything from the `# Title` line on. The front matter isn't scored.
 - **Long documents:** windows of 4,094 tokens, each starting half a window after the last, so every token after the first window sees at least 2,047 tokens of context. 4,096 tokens is Marin's limit, so long-context skill is left out on purpose.
-- **Start token:** each window starts with one special token, which isn't scored. `make calibrate` tries the tokens the tokenizer puts before text and every start- or end-of-text token the tokenizer and config name. It picks the one that gives `inputs/calibrations/calibration.md` (an arXiv abstract that isn't one of the documents) the lowest cross-entropy.
+- **Start token:** each window starts with one special token, which isn't scored. `make calibrate` tries the tokens the tokenizer puts before text, every start- or end-of-text token the tokenizer and config name, and any special token whose name says it begins a text. It picks the one that gives `inputs/calibrations/calibration.md` (an arXiv abstract that isn't one of the documents) the lowest cross-entropy.
 - **Exact text:** a model's tokens must decode back to the exact document.
 - **On a Mac:** `make one` runs vLLM on the Mac's GPU through vllm-metal. On apertus-8b, the first two documents land within 0.07% of the H100 scores. Saved scores only come from NVIDIA GPUs.
 - **Checked against transformers,** once, on the first document:
   - 13 models agreed with vLLM within 0.08%.
   - Nemotron agreed once a minimum Mamba time step, which transformers 5.22 applies and vLLM doesn't, was removed. Transformers' main branch has the fix.
-  - GLM-4.7-Flash differed by 0.5%.
+  - GLM-4.7-Flash differed by 0.5%, and SmolLM3 3B Base by 0.6% over the document's first 4,094 tokens, on an L4.
   - Ling, Kimi Linear and gpt-oss-120b don't run correctly in transformers on one GPU. For them, the check is that vLLM scores two documents that share their first 1,300 tokens identically on those tokens.
 
 ## Score
@@ -86,4 +87,4 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 
 ## Cost
 
-Cost per 1,000 documents is the GPU time to load the model once and score 1,000 documents at its average time per document, at Modal's list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`). Container startup isn't counted. This harness scores one document at a time without CUDA graphs, so a server batching documents would cost less.
+Cost per 1,000 documents is the GPU time to load the model once and score 1,000 documents at its average time per document, at Modal's list price for the GPU it ran on (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`). Container startup isn't counted. This harness scores one document at a time without CUDA graphs, so a server batching documents would cost less.

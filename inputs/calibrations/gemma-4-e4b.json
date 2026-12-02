@@ -1,0 +1,18 @@
+{
+  "hf": "google/gemma-4-E4B",
+  "revision": "11b8250ef59eb3ebc5dae7b21144d7b84f2c06dd",
+  "gpu": "L4",
+  "start_token": "<bos>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-04-02T10:53:09.000Z",
+  "candidates": [
+    {
+      "token": "<bos>",
+      "nats": 791.9310129429068
+    },
+    {
+      "token": "<eos>",
+      "nats": 1635.5187541726555
+    }
+  ]
+}

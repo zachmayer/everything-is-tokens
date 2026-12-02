@@ -92,11 +92,15 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
     """Pick a new model's start token on this machine's GPU, save its calibration to
     inputs/calibrations/NAME.json and print its inputs/models.toml entry."""
     engine = gpu_engine(saves=True)
-    spec, committed = inputs.new_spec(name, hf, revision, gpu, trust_remote_code=trust_remote_code)
+    spec, committed, size_gb = inputs.new_spec(name, hf, revision, gpu, trust_remote_code=trust_remote_code)
     engine.download(spec)
     candidates = engine.calibrate(spec, inputs.read_document(inputs.CALIBRATION).text)
     gated = inputs.gated_on_hub(hf)
-    click.echo(inputs.save_calibration(name, spec, committed, candidates, base=not chat, gated=gated))
+    click.echo(
+        inputs.save_calibration(
+            name, spec, committed, candidates, base=not chat, gated=gated, size_gb=size_gb
+        )
+    )
 
 
 @main.command("report")

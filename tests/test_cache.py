@@ -18,6 +18,7 @@ def model(start_token: str = "<bos>") -> Model:
         trust_remote_code=False,
         base=True,
         gated=False,
+        size_gb=62.5,
     )
 
 

@@ -1,0 +1,22 @@
+{
+  "hf": "openbmb/MiniCPM5-2B-Base",
+  "revision": "e09861095569642c3cf632d80e3200ee1d30b547",
+  "gpu": "L4",
+  "start_token": "<s>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-09-05T01:17:22.000Z",
+  "candidates": [
+    {
+      "token": "<s>",
+      "nats": 863.6050483401486
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 871.5751918570822
+    },
+    {
+      "token": "</s>",
+      "nats": 873.4432387578272
+    }
+  ]
+}

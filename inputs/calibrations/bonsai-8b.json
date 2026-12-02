@@ -1,0 +1,14 @@
+{
+  "hf": "prism-ml/Bonsai-8B-unpacked",
+  "revision": "376f381570d6115bc03f82adcfa4af0c7672ae54",
+  "gpu": "L4",
+  "start_token": "<|im_end|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-03-31T03:05:45.000Z",
+  "candidates": [
+    {
+      "token": "<|im_end|>",
+      "nats": 1197.4187609478831
+    }
+  ]
+}

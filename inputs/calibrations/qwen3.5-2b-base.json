@@ -1,0 +1,14 @@
+{
+  "hf": "Qwen/Qwen3.5-2B-Base",
+  "revision": "b1485b2fa6dfa1287294f269f5fb618e03d52d7c",
+  "gpu": "L4",
+  "start_token": "<|endoftext|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-03-01T00:09:12.000Z",
+  "candidates": [
+    {
+      "token": "<|endoftext|>",
+      "nats": 871.92996105778
+    }
+  ]
+}

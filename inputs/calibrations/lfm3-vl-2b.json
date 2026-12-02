@@ -1,0 +1,18 @@
+{
+  "hf": "LiquidAI/LFM3-VL-2B",
+  "revision": "23387beda43c60310348e83e25f78f33c3140d3a",
+  "gpu": "L4",
+  "start_token": "<|startoftext|>",
+  "trust_remote_code": true,
+  "weights_committed": "2026-10-27T16:24:05.000Z",
+  "candidates": [
+    {
+      "token": "<|startoftext|>",
+      "nats": 1051.4171502047939
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 1179.9742580426973
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "hf": "prism-ml/Ternary-Bonsai-4B-unpacked",
+  "revision": "4485fae7a00129467b9329b738110d88b2942a1a",
+  "gpu": "L4",
+  "start_token": "<|im_end|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-04-16T11:45:36.000Z",
+  "candidates": [
+    {
+      "token": "<|im_end|>",
+      "nats": 933.1314665546379
+    }
+  ]
+}

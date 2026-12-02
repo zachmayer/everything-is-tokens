@@ -1,5 +1,5 @@
-"""The cost chart: each model's score against its cost per 1,000 documents, with the Pareto
-frontier (the models no other model beats on both)."""
+"""The charts: each model's score against its cost per 1,000 documents, or against its size, with the
+Pareto frontier (the models no other model beats on both)."""
 
 from pathlib import Path
 
@@ -15,6 +15,11 @@ DOMINATED = "#9c9c9c"
 INK = "#191919"
 MUTED = "#666666"
 SURFACE = "#ffffff"
+# Each chart's x-axis, on a log scale: the column it plots, its label, and how a tick reads.
+AXES = {
+    "usd_per_1000": ("Cost per 1,000 documents (US$ of GPU time at Modal list prices)", "${:g}"),
+    "size_gb": ("Size of the weights as scored (GB)", "{:g} GB"),
+}
 
 
 def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
@@ -28,23 +33,23 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
     return frontier
 
 
-def cost_chart(models: DataFrame, path: Path) -> None:
-    """An SVG scatter of score against cost per 1,000 documents, one point per row (index: the label to
-    show; columns score and usd_per_1000), every model named, the frontier as a step line. Cost is on a
-    log scale, which spreads out the cheap models where most of them sit. The SVG is byte-identical for
-    the same rows."""
+def frontier_chart(models: DataFrame, x: str, path: Path) -> None:
+    """An SVG scatter of score against x (a key of AXES), one point per row (index: the label to show;
+    columns score and x), the frontier as a step line with its models named; the tables name the rest. The
+    log scale spreads out the small, cheap models. The SVG is byte-identical for the same rows."""
+    label, tick = AXES[x]
     points = {
-        name: (usd, score)
-        for name, usd, score in zip(models.index, models["usd_per_1000"], models["score"], strict=True)
+        name: (value, score)
+        for name, value, score in zip(models.index, models[x], models["score"], strict=True)
     }
     frontier = pareto({name: (cost, -value) for name, (cost, value) in points.items()})
-    figure = Figure(figsize=(9, 7), facecolor=SURFACE)
+    figure = Figure(figsize=(9, 8), facecolor=SURFACE)
     FigureCanvasAgg(figure)  # adjust_text measures labels with this canvas's renderer
     axes = figure.add_subplot()
     axes.set_xscale("log")
-    axes.xaxis.set_major_locator(LogLocator(subs=(1.0, 1.5, 2.0, 3.0, 5.0, 7.5)))
+    axes.xaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
     axes.xaxis.set_minor_locator(NullLocator())
-    axes.xaxis.set_major_formatter(FuncFormatter(lambda usd, _: f"${usd:g}"))
+    axes.xaxis.set_major_formatter(FuncFormatter(lambda value, _: tick.format(value)))
     axes.step(
         [points[name][0] for name in frontier],
         [points[name][1] for name in frontier],
@@ -66,11 +71,8 @@ def cost_chart(models: DataFrame, path: Path) -> None:
             markeredgewidth=2,
             zorder=2,
         )
-    texts = [
-        axes.text(cost, score, name, fontsize=8, color=INK if name in frontier else MUTED)
-        for name, (cost, score) in points.items()
-    ]
-    adjust_text(  # labels move off the points too, not just off each other
+    texts = [axes.text(*points[name], name, fontsize=8, color=INK) for name in frontier]
+    adjust_text(  # labels move off every point, not just off each other
         texts,
         x=[cost for cost, _ in points.values()],
         y=[score for _, score in points.values()],
@@ -79,7 +81,7 @@ def cost_chart(models: DataFrame, path: Path) -> None:
         iter_lim=500,  # a fixed number of passes, not adjust_text's default one second, so the SVG repeats
         arrowprops={"arrowstyle": "-", "color": DOMINATED, "linewidth": 0.5},
     )
-    axes.set_xlabel("Cost per 1,000 documents (US$ of GPU time at Modal list prices)", color=INK)
+    axes.set_xlabel(label, color=INK)
     axes.set_ylabel("Score (0 = English token frequencies, 1 = perfect)", color=INK)
     axes.tick_params(colors=MUTED)
     axes.grid(color="#e5e5e5", linewidth=0.5)

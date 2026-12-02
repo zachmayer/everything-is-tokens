@@ -4,6 +4,7 @@ runs on Modal (modal/app.py) and on your machine (et score), with the packages u
 extra; on a Mac, that extra installs vLLM's Metal build, for et check only."""
 
 import gc
+import re
 import time
 import uuid
 from collections.abc import Iterator
@@ -17,27 +18,24 @@ from vllm.inputs import TokensPrompt
 from everything_is_tokens.score import (
     BATCHED_TOKENS,
     MAX_MODEL_LEN,
+    MISTRAL_FORMAT,
     WINDOW,
     Candidate,
     ModelSpec,
     TextResult,
+    skipped_files,
     windows,
 )
 
-# Copies of the weights vLLM doesn't load: the original checkpoint (gpt-oss) and Apple Metal weights.
-DUPLICATE_WEIGHTS = ["original/*", "metal/*"]
-# Repos vLLM loads only in Mistral's own format (params.json, consolidated*.safetensors), as their Hugging
-# Face config names no text model vLLM knows. Every other repo loads in Hugging Face format, and its
-# Mistral-format copy, if any, isn't downloaded. Delete an entry once vLLM reads its Hugging Face config.
-MISTRAL_FORMAT = {"mistralai/Mistral-Small-4-119B-2603"}
+# A special token named as the beginning of a text, which calibration tries as a start token.
+BEGINS = re.compile(r"begin.?of.?text|start.?of.?text", re.IGNORECASE)
 
 
 def download(spec: ModelSpec) -> None:
     """Put a model's weights in the Hugging Face cache. Every file is checked against the pinned revision,
     so an interrupted download is finished rather than mistaken for a complete one."""
-    other_format = "model-*" if spec["hf"] in MISTRAL_FORMAT else "consolidated*"
     retry(stop=stop_after_attempt(5), wait=wait_exponential(min=2, max=60), reraise=True)(snapshot_download)(
-        spec["hf"], revision=spec["revision"], ignore_patterns=[*DUPLICATE_WEIGHTS, other_format]
+        spec["hf"], revision=spec["revision"], ignore_patterns=skipped_files(spec["hf"])
     )
 
 
@@ -121,7 +119,8 @@ def token_id(tokenizer: PreTrainedTokenizerBase, token: str) -> int:
 
 
 def start_candidates(tokenizer: PreTrainedTokenizerBase, spec: ModelSpec) -> list[int]:
-    """Every token the tokenizer or the model config names as a start or end of text."""
+    """Every token the tokenizer or the model config names as a start or end of text, and any special token
+    whose own name says it begins a text: SmolLM3's and Falcon-H1's <|begin_of_text|> is named by neither."""
     config = AutoConfig.from_pretrained(
         spec["hf"], revision=spec["revision"], trust_remote_code=spec["trust_remote_code"]
     ).get_text_config()
@@ -134,6 +133,13 @@ def start_candidates(tokenizer: PreTrainedTokenizerBase, spec: ModelSpec) -> lis
         tokenizer.eos_token_id,
         getattr(config, "bos_token_id", None),  # some configs (BailingMoeV3) don't define one
         *(eos if isinstance(eos := getattr(config, "eos_token_id", None), list) else [eos]),
+        *tokenizer.convert_tokens_to_ids(
+            [
+                t.content
+                for t in tokenizer.added_tokens_decoder.values()
+                if t.special and BEGINS.search(t.content)
+            ]
+        ),
     ]
     return list(dict.fromkeys(token for token in named if token is not None))
 

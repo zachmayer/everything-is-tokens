@@ -39,20 +39,38 @@ Scores range 0-1. Higher = more intelligent, across many domains.
 |  30–31 | olmo-3-32b                             |   0.857 |                      $2.34 |
 |  30–32 | qwen3-next-80b-a3b (chat)              |   0.857 |                      $1.70 |
 |  31–32 | nemotron-labs-3-puzzle-75b-a9b (chat)  |   0.856 |                      $1.52 |
-|     33 | glm-4.5-air (chat)                     |   0.854 |                      $1.44 |
-|     34 | qwen3.5-9b-base                        |   0.854 |                      $0.79 |
-|     35 | qwen3-14b-base                         |   0.852 |                      $1.17 |
-|  36–37 | apertus-8b                             |   0.847 |                      $1.00 |
-|  36–37 | qwen3-coder-next-80b-a3b (chat)        |   0.847 |                      $1.77 |
-|  38–39 | lfm2.5-24b-a2b-base                    |   0.845 |                      $0.75 |
-|  38–39 | gpt-oss-120b (chat)                    |   0.845 |                      $1.24 |
-|     40 | ling-3.0-tiny-base                     |   0.843 |                      $1.06 |
-|     41 | glm-4.7-flash (chat)                   |   0.840 |                      $1.14 |
-|     42 | laguna-s-2.1 (chat)                    |   0.837 |                      $1.54 |
-|     43 | qwen3-235b-a22b (chat)                 |   0.824 |                      $2.99 |
-|     44 | longcat-flash-lite (chat)              |   0.817 |                      $1.10 |
-|     45 | kolibri-1 (chat)                       |   0.781 |                      $1.54 |
-|     46 | gpt-oss-20b (chat)                     |   0.713 |                      $0.96 |
+|  33–34 | glm-4.5-air (chat)                     |   0.854 |                      $1.44 |
+|  33–35 | gemma-4-e4b                            |   0.854 |                      $0.95 |
+|  34–35 | qwen3.5-9b-base                        |   0.854 |                      $0.79 |
+|     36 | qwen3-14b-base                         |   0.852 |                      $1.17 |
+|     37 | ministral-3-3b-base                    |   0.848 |                      $0.64 |
+|  38–40 | apertus-8b                             |   0.847 |                      $1.00 |
+|  38–40 | qwen3.5-4b-base                        |   0.847 |                      $0.88 |
+|  38–40 | qwen3-coder-next-80b-a3b (chat)        |   0.847 |                      $1.77 |
+|  41–42 | lfm2.5-24b-a2b-base                    |   0.845 |                      $0.75 |
+|  41–42 | gpt-oss-120b (chat)                    |   0.845 |                      $1.24 |
+|  43–44 | ling-3.0-tiny-base                     |   0.843 |                      $1.06 |
+|  43–44 | gemma-4-e2b                            |   0.842 |                      $0.60 |
+|  45–46 | glm-4.7-flash (chat)                   |   0.840 |                      $1.14 |
+|  45–46 | smollm3-3b-base                        |   0.840 |                      $0.61 |
+|     47 | laguna-s-2.1 (chat)                    |   0.837 |                      $1.54 |
+|     48 | minicpm5-2b-base                       |   0.835 |                      $0.44 |
+|     49 | qwen3.5-2b-base                        |   0.831 |                      $0.47 |
+|     50 | granite-4.0-h-micro-base               |   0.830 |                      $0.61 |
+|  51–53 | granite-4.0-h-1b-base                  |   0.826 |                      $0.40 |
+|  51–53 | lfm3-1.7b-base                         |   0.826 |                      $0.36 |
+|  51–53 | qwen3-235b-a22b (chat)                 |   0.824 |                      $2.99 |
+|     54 | ternary-bonsai-8b (chat)               |   0.820 |                      $1.33 |
+|  55–56 | minicpm5-1b-base                       |   0.818 |                      $0.24 |
+|  55–56 | longcat-flash-lite (chat)              |   0.817 |                      $1.10 |
+|     57 | qwen3.5-0.8b-base                      |   0.814 |                      $0.32 |
+|     58 | ternary-bonsai-4b (chat)               |   0.808 |                      $0.81 |
+|     59 | bonsai-8b (chat)                       |   0.801 |                      $1.29 |
+|     60 | bonsai-4b (chat)                       |   0.794 |                      $0.80 |
+|     61 | granite-4.0-h-350m-base                |   0.789 |                      $0.21 |
+|     62 | kolibri-1 (chat)                       |   0.781 |                      $1.54 |
+|     63 | lfm3-vl-2b (chat)                      |   0.738 |                      $0.34 |
+|     64 | gpt-oss-20b (chat)                     |   0.713 |                      $0.96 |
 <!-- results:end -->
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](docs/charts/all.svg)

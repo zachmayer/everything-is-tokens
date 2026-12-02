@@ -24,6 +24,12 @@ SCORING = (
     f"bfloat16, {WINDOW}-token windows"
 )
 GPU_USD_PER_HOUR = {"L4": 0.80, "H100": 3.95, "H200": 4.54}  # Modal list prices, checked 2026-12-01
+# Copies of the weights vLLM doesn't load: the original checkpoint (gpt-oss) and Apple Metal weights.
+DUPLICATE_WEIGHTS = ["original/*", "metal/*"]
+# Repos vLLM loads only in Mistral's own format (params.json, consolidated*.safetensors), as their Hugging
+# Face config names no text model vLLM knows. Every other repo loads in Hugging Face format, and its
+# Mistral-format copy, if any, isn't downloaded. Delete an entry once vLLM reads its Hugging Face config.
+MISTRAL_FORMAT = {"mistralai/Mistral-Small-4-119B-2603"}
 
 
 class ModelSpec(TypedDict):
@@ -48,6 +54,12 @@ class Candidate(TypedDict):
 
 def gpu_usd_per_hour(gpu: str) -> float:
     return GPU_USD_PER_HOUR[gpu.rstrip("!")]
+
+
+def skipped_files(hf: str) -> list[str]:
+    """The repo's files a run doesn't download, as glob patterns: the duplicate copies of its weights, and
+    whichever of a Mistral repo's two formats isn't loaded."""
+    return [*DUPLICATE_WEIGHTS, "model-*" if hf in MISTRAL_FORMAT else "consolidated*"]
 
 
 def windows(n: int, size: int = WINDOW) -> list[tuple[int, int, int]]:

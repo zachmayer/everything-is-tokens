@@ -1,10 +1,12 @@
 # One table per model; the table name is its short name in reports. Every key is required.
 # hf, revision: the Hugging Face repo, and the full commit hash of the weights scored.
-# gpu: one Modal GPU, "H100!" (no substitution) or "H200".
+# gpu: one Modal GPU: "L4" for phone-class models, "H100!" (no substitution) or "H200".
 # start_token: from `make calibrate`, the token giving calibrations/calibration.md the lowest cross-entropy.
 # trust_remote_code: whether the model runs Python from its Hugging Face repo.
 # base: a pretrained checkpoint; false for chat-tuned models, which score raw text worse.
 # gated: its Hugging Face repo needs an accepted licence; Modal downloads it with the huggingface secret.
+# size_gb: the weights as scored, in GB, from `make calibrate`; Marin's float32 files count as bfloat16,
+# and Bonsai's size is its packed build's.
 
 [apertus-8b]
 hf = "swiss-ai/Apertus-8B-2509"
@@ -14,6 +16,7 @@ start_token = "<s>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 16.1
 
 [falcon-h1-34b-base]
 hf = "tiiuae/Falcon-H1-34B-Base"
@@ -23,6 +26,7 @@ start_token = "<|end_of_text|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 67.3
 
 ["gemma-3-12b"]
 hf = "google/gemma-3-12b-pt"
@@ -32,6 +36,7 @@ start_token = "<bos>"
 trust_remote_code = false
 base = true
 gated = true
+size_gb = 24.4
 
 ["gemma-3-27b"]
 hf = "google/gemma-3-27b-pt"
@@ -41,6 +46,7 @@ start_token = "<bos>"
 trust_remote_code = false
 base = true
 gated = true
+size_gb = 54.9
 
 [gemma-4-26b-a4b]
 hf = "google/gemma-4-26B-A4B"
@@ -50,6 +56,7 @@ start_token = "<bos>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 51.6
 
 [gemma-4-31b]
 hf = "google/gemma-4-31B"
@@ -59,6 +66,7 @@ start_token = "<bos>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 62.5
 
 ["glm-4.7-flash"]
 hf = "zai-org/GLM-4.7-Flash"
@@ -68,6 +76,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 62.4
 
 [gpt-oss-120b]
 hf = "openai/gpt-oss-120b"
@@ -77,6 +86,7 @@ start_token = "<|return|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 65.2
 
 ["granite-4.1-30b-base"]
 hf = "ibm-granite/granite-4.1-30b-base"
@@ -86,6 +96,7 @@ start_token = "<|end_of_text|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 57.7
 
 ["joyai-llm-flash-base"]
 hf = "jdopensource/JoyAI-LLM-Flash-Base"
@@ -95,6 +106,7 @@ start_token = "<|begin\u2581of\u2581sentence|>"
 trust_remote_code = true
 base = true
 gated = false
+size_gb = 98.6
 
 ["k2-horizon-32b-base"]
 hf = "IFM/K2-Horizon-32B"
@@ -104,6 +116,7 @@ start_token = "<|begin_of_text|>"
 trust_remote_code = true
 base = true
 gated = false
+size_gb = 69.6
 
 [kimi-linear-48b-a3b-base]
 hf = "moonshotai/Kimi-Linear-48B-A3B-Base"
@@ -113,6 +126,7 @@ start_token = "[BOS]"
 trust_remote_code = true
 base = true
 gated = false
+size_gb = 98.2
 
 ["lfm2.5-24b-a2b-base"]
 hf = "LiquidAI/LFM2.5-24B-A2B-Base"
@@ -122,6 +136,7 @@ start_token = "<|startoftext|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 47.9
 
 ["ling-3.0-tiny-base"]
 hf = "inclusionAI/Ling-3.0-tiny-base"
@@ -131,6 +146,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = true
 base = true
 gated = false
+size_gb = 16.4
 
 [marin-32b-base]
 hf = "marin-community/marin-32b-base"
@@ -140,6 +156,7 @@ start_token = "<|begin_of_text|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 65.1
 
 [ministral-3-14b-base]
 hf = "mistralai/Ministral-3-14B-Base-2512"
@@ -149,6 +166,7 @@ start_token = "<s>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 27.9
 
 ["mistral-nemo-12b-base"]
 hf = "mistralai/Mistral-Nemo-Base-2407"
@@ -158,6 +176,7 @@ start_token = "<s>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 24.5
 
 ["mistral-small-3.1-24b-base"]
 hf = "mistralai/Mistral-Small-3.1-24B-Base-2503"
@@ -167,6 +186,7 @@ start_token = "<s>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 48.0
 
 [muse-glimmer-30b]
 hf = "meta-models/Muse-Glimmer-30B"
@@ -176,6 +196,7 @@ start_token = "<|begin_of_text|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 59.6
 
 ["nemotron-3-nano-30b-a3b-base"]
 hf = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16"
@@ -185,6 +206,7 @@ start_token = "</s>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 63.2
 
 ["nemotron-3.5-lightning-30b-a3b-base"]
 hf = "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16"
@@ -194,6 +216,7 @@ start_token = "</s>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 65.8
 
 [olmo-3-32b]
 hf = "allenai/Olmo-3-1125-32B"
@@ -203,6 +226,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 64.5
 
 ["qwen2.5-14b"]
 hf = "Qwen/Qwen2.5-14B"
@@ -212,6 +236,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 29.5
 
 ["qwen2.5-32b"]
 hf = "Qwen/Qwen2.5-32B"
@@ -221,6 +246,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 65.5
 
 ["qwen3-14b-base"]
 hf = "Qwen/Qwen3-14B-Base"
@@ -230,6 +256,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 29.5
 
 ["qwen3-30b-a3b-base"]
 hf = "Qwen/Qwen3-30B-A3B-Base"
@@ -239,6 +266,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 61.1
 
 ["qwen3.5-35b-a3b-base"]
 hf = "Qwen/Qwen3.5-35B-A3B-Base"
@@ -248,6 +276,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 71.9
 
 ["qwen3.5-9b-base"]
 hf = "Qwen/Qwen3.5-9B-Base"
@@ -257,6 +286,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 19.3
 
 ["qwen3.8-27b"]
 hf = "Qwen/Qwen3.8-27B"
@@ -266,6 +296,7 @@ start_token = "<|im_end|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 55.6
 
 [seed-oss-36b-base]
 hf = "ByteDance-Seed/Seed-OSS-36B-Base"
@@ -275,6 +306,7 @@ start_token = "<seed:eos>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 72.3
 
 ["mistral-small-4-119b"]
 hf = "mistralai/Mistral-Small-4-119B-2603"
@@ -284,6 +316,7 @@ start_token = "<s>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 120.9
 
 ["gpt-oss-20b"]
 hf = "openai/gpt-oss-20b"
@@ -293,6 +326,7 @@ start_token = "<|return|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 13.8
 
 ["nemotron-3-super-120b-a12b"]
 hf = "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8"
@@ -302,6 +336,7 @@ start_token = "<|im_end|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 128.4
 
 ["qwen3-coder-next-80b-a3b"]
 hf = "Qwen/Qwen3-Coder-Next-FP8"
@@ -311,6 +346,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 80.4
 
 ["qwen3.5-122b-a10b"]
 hf = "Qwen/Qwen3.5-122B-A10B-FP8"
@@ -320,6 +356,7 @@ start_token = "<|im_end|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 127.2
 
 ["glm-4.5-air"]
 hf = "zai-org/GLM-4.5-Air-FP8"
@@ -329,6 +366,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 112.6
 
 ["qwen3-next-80b-a3b"]
 hf = "Qwen/Qwen3-Next-80B-A3B-Instruct-FP8"
@@ -338,6 +376,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 82.1
 
 ["kolibri-1"]
 hf = "Aleph-Alpha/Kolibri-1"
@@ -347,6 +386,7 @@ start_token = "<|im_end|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 78.8
 
 ["glm-4.6v"]
 hf = "zai-org/GLM-4.6V-FP8"
@@ -356,6 +396,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 110.0
 
 ["nemotron-labs-3-puzzle-75b-a9b"]
 hf = "nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-FP8"
@@ -365,6 +406,7 @@ start_token = "</s>"
 trust_remote_code = true
 base = false
 gated = false
+size_gb = 83.0
 
 ["longcat-flash-lite"]
 hf = "meituan-longcat/LongCat-Flash-Lite-FP8"
@@ -374,6 +416,7 @@ start_token = "<longcat_s>"
 trust_remote_code = true
 base = false
 gated = false
+size_gb = 101.8
 
 ["nanbeige4.3-33b-base"]
 hf = "Nanbeige/Nanbeige4.3-33B-Base"
@@ -383,6 +426,7 @@ start_token = "<s>"
 trust_remote_code = false
 base = true
 gated = false
+size_gb = 66.2
 
 ["qwen3-235b-a22b"]
 hf = "Qwen/Qwen3-235B-A22B-GPTQ-Int4"
@@ -392,6 +436,7 @@ start_token = "<|endoftext|>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 124.5
 
 ["nemotron-3.5-super-vl-120b-a12b"]
 hf = "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4"
@@ -401,6 +446,7 @@ start_token = "<s>"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 75.0
 
 ["laguna-s-2.1"]
 hf = "poolside/Laguna-S-2.1-NVFP4"
@@ -410,6 +456,7 @@ start_token = "\u3008|EOS|\u3009"
 trust_remote_code = false
 base = false
 gated = false
+size_gb = 99.7
 
 ["ling-2.6-flash-base"]
 hf = "inclusionAI/Ling-2.6-flash-base"
@@ -419,3 +466,184 @@ start_token = "<|startoftext|>"
 trust_remote_code = true
 base = true
 gated = false
+size_gb = 108.8
+
+["ternary-bonsai-8b"]
+hf = "prism-ml/Ternary-Bonsai-8B-unpacked"
+revision = "ac20f03fc62e872399218b659c8e949dfca05769"
+gpu = "L4"
+start_token = "<|im_end|>"
+trust_remote_code = false
+base = false
+gated = false
+size_gb = 2.3
+
+["ternary-bonsai-4b"]
+hf = "prism-ml/Ternary-Bonsai-4B-unpacked"
+revision = "4485fae7a00129467b9329b738110d88b2942a1a"
+gpu = "L4"
+start_token = "<|im_end|>"
+trust_remote_code = false
+base = false
+gated = false
+size_gb = 1.1
+
+["bonsai-8b"]
+hf = "prism-ml/Bonsai-8B-unpacked"
+revision = "376f381570d6115bc03f82adcfa4af0c7672ae54"
+gpu = "L4"
+start_token = "<|im_end|>"
+trust_remote_code = false
+base = false
+gated = false
+size_gb = 1.3
+
+["bonsai-4b"]
+hf = "prism-ml/Bonsai-4B-unpacked"
+revision = "b2529e9641629dce5e6be5fa44492bc249f1a58a"
+gpu = "L4"
+start_token = "<|im_end|>"
+trust_remote_code = false
+base = false
+gated = false
+size_gb = 0.6
+
+["gemma-4-e2b"]
+hf = "google/gemma-4-E2B"
+revision = "433813a669639fd7eaa83155828e9000ed357d53"
+gpu = "L4"
+start_token = "<bos>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 10.2
+
+["gemma-4-e4b"]
+hf = "google/gemma-4-E4B"
+revision = "11b8250ef59eb3ebc5dae7b21144d7b84f2c06dd"
+gpu = "L4"
+start_token = "<bos>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 16.0
+
+["lfm3-1.7b-base"]
+hf = "LiquidAI/LFM3-1.7B-Base"
+revision = "7bca5038823c0d0f14efe06439109354a10e014c"
+gpu = "L4"
+start_token = "<|im_end|>"
+trust_remote_code = true
+base = true
+gated = false
+size_gb = 3.5
+
+["lfm3-vl-2b"]
+hf = "LiquidAI/LFM3-VL-2B"
+revision = "23387beda43c60310348e83e25f78f33c3140d3a"
+gpu = "L4"
+start_token = "<|startoftext|>"
+trust_remote_code = true
+base = false
+gated = false
+size_gb = 3.8
+
+["minicpm5-2b-base"]
+hf = "openbmb/MiniCPM5-2B-Base"
+revision = "e09861095569642c3cf632d80e3200ee1d30b547"
+gpu = "L4"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 5.0
+
+["minicpm5-1b-base"]
+hf = "openbmb/MiniCPM5-1B-Base"
+revision = "777abd79fbb0d0d60c7c7b6d69d3f2c904b2f987"
+gpu = "L4"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 2.2
+
+["qwen3.5-4b-base"]
+hf = "Qwen/Qwen3.5-4B-Base"
+revision = "1001bb4d826a52d1f399e183466143f4da7b741b"
+gpu = "L4"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 9.3
+
+["qwen3.5-2b-base"]
+hf = "Qwen/Qwen3.5-2B-Base"
+revision = "b1485b2fa6dfa1287294f269f5fb618e03d52d7c"
+gpu = "L4"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 4.5
+
+["qwen3.5-0.8b-base"]
+hf = "Qwen/Qwen3.5-0.8B-Base"
+revision = "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"
+gpu = "L4"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 1.7
+
+["ministral-3-3b-base"]
+hf = "mistralai/Ministral-3-3B-Base-2512"
+revision = "6f9c4b12a95b139af68670a6713616b757923735"
+gpu = "L4"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 7.7
+
+["smollm3-3b-base"]
+hf = "HuggingFaceTB/SmolLM3-3B-Base"
+revision = "d78a42f79198603e614095753484a04c10c2b940"
+gpu = "L4"
+start_token = "<|begin_of_text|>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 6.2
+
+["granite-4.0-h-micro-base"]
+hf = "ibm-granite/granite-4.0-h-micro-base"
+revision = "372ede0bc484284e08ce574e773c96cd2b89b367"
+gpu = "L4"
+start_token = "<|end_of_text|>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 6.4
+
+["granite-4.0-h-1b-base"]
+hf = "ibm-granite/granite-4.0-h-1b-base"
+revision = "8d34631309affca6f6f8350684ddcb8994b0dc31"
+gpu = "L4"
+start_token = "<|end_of_text|>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 2.9
+
+["granite-4.0-h-350m-base"]
+hf = "ibm-granite/granite-4.0-h-350m-base"
+revision = "dc555b6939c863bb96034d1eae7601da36bd42e4"
+gpu = "L4"
+start_token = "<|end_of_text|>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 0.7

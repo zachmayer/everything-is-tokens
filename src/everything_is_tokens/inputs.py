@@ -1,6 +1,7 @@
 """What a run reads, the month's documents (inputs/documents/*.md) and the models (inputs/models.toml),
 and the calibration that adds a model."""
 
+import fnmatch
 import hashlib
 import json
 import re
@@ -11,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from everything_is_tokens.score import GPU_USD_PER_HOUR, Candidate, ModelSpec
+from everything_is_tokens.score import GPU_USD_PER_HOUR, Candidate, ModelSpec, skipped_files
 
 DOCUMENTS = Path("inputs/documents")
 MODELS = Path("inputs/models.toml")
@@ -42,6 +43,7 @@ class Model:
     trust_remote_code: bool
     base: bool  # a pretrained checkpoint, not chat-tuned; for reports only, not part of the cache key
     gated: bool  # its download needs an accepted licence and a Hugging Face token; not part of the cache key
+    size_gb: float  # its weights as scored, in GB, which a GPU must hold; not part of the cache key
 
     @property
     def spec(self) -> ModelSpec:
@@ -64,6 +66,7 @@ MODEL_KEYS: dict[str, type] = {
     "trust_remote_code": bool,
     "base": bool,
     "gated": bool,
+    "size_gb": float,
 }
 
 
@@ -183,18 +186,25 @@ def load(names: Collection[str] = (), limit: int | None = None) -> tuple[list[Mo
 
 def new_spec(
     name: str, hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool
-) -> tuple[ModelSpec, str]:
+) -> tuple[ModelSpec, str, float]:
     """A model to calibrate, at the commit the given revision (a branch, tag or hash; default the main
-    branch) points to now, and when its weights were committed. Checks the name and GPU, and asks
-    Hugging Face, before any download or GPU time is spent."""
+    branch) points to now, when its weights were committed and their size in GB. Checks the name and GPU,
+    and asks Hugging Face, before any download or GPU time is spent."""
     check_name_and_gpu(name, gpu)
     commit = commit_of(hf, revision or "main")
     spec = ModelSpec(hf=hf, revision=commit, gpu=gpu, start_token=None, trust_remote_code=trust_remote_code)
-    return spec, weights_committed_on_hub(hf, commit)
+    return spec, *weights_on_hub(hf, commit)
 
 
-def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's two flags
-    name: str, spec: ModelSpec, committed: str, candidates: list[Candidate], *, base: bool, gated: bool
+def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's three keys it doesn't hold
+    name: str,
+    spec: ModelSpec,
+    committed: str,
+    candidates: list[Candidate],
+    *,
+    base: bool,
+    gated: bool,
+    size_gb: float,
 ) -> str:
     """Write inputs/calibrations/<name>.json: the best start token, every candidate's loss and when the
     weights were committed. Returns the candidates and the models.toml entry, to print."""
@@ -208,7 +218,7 @@ def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's tw
     (CALIBRATIONS / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n")
     lines = [f"{candidate['nats']:10.2f} nats  {candidate['token']!r}" for candidate in candidates]
     lines += ["", f"[{json.dumps(name)}]"]
-    flags = {"base": base, "gated": gated}
+    flags = {"base": base, "gated": gated, "size_gb": size_gb}
     lines += [f"{key} = {json.dumps(flags[key] if key in flags else record[key])}" for key in MODEL_KEYS]
     return "\n".join(lines)
 
@@ -226,9 +236,9 @@ def commit_of(hf: str, revision: str) -> str:
         return json.load(response)["sha"]
 
 
-def weights_committed_on_hub(hf: str, revision: str) -> str:
-    """When the revision's weight files were last committed: the latest commit touching any of them,
-    over every page of the repo's file listing."""
+def weights_on_hub(hf: str, revision: str) -> tuple[str, float]:
+    """When the revision's weight files were last committed (the latest commit touching any of them) and
+    the size in GB of the ones a run downloads, over every page of the repo's file listing."""
     url: str | None = f"https://huggingface.co/api/models/{hf}/tree/{revision}?recursive=true&expand=true"
     files = []
     while url:
@@ -236,4 +246,6 @@ def weights_committed_on_hub(hf: str, revision: str) -> str:
             files += json.load(response)
             next_page = re.search(r'<([^>]+)>;\s*rel="next"', response.headers.get("Link", ""))
         url = next_page and next_page.group(1)
-    return max(file["lastCommit"]["date"] for file in files if file["path"].endswith(".safetensors"))
+    weights = [file for file in files if file["path"].endswith(".safetensors")]
+    loaded = [w for w in weights if not any(fnmatch.fnmatch(w["path"], p) for p in skipped_files(hf))]
+    return max(w["lastCommit"]["date"] for w in weights), round(sum(w["size"] for w in loaded) / 1e9, 1)

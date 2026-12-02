@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from everything_is_tokens import analysis, inputs
-from everything_is_tokens.chart import cost_chart
+from everything_is_tokens.chart import frontier_chart
 from everything_is_tokens.inputs import Document, Model
 from everything_is_tokens.score import cache, gpu_usd_per_hour
 
@@ -16,7 +16,8 @@ RESULTS = Path("outputs/results")
 README = Path("README.md")
 PAGE_TEMPLATE = Path(__file__).with_name("page.html")
 PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
-CHARTS = Path("docs/charts")  # the cost chart for all documents (the README's) and for each domain
+# For all documents and each domain: <key>.svg against cost (all.svg is the README's), <key>-size.svg size
+CHARTS = Path("docs/charts")
 EXAMPLE_MODEL = "apertus-8b"  # make one's default; its score of the first document goes in git as an example
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 PAIR_COLUMNS = ["doc_id", "model", "cross_entropy", "seconds"]
@@ -47,7 +48,8 @@ def report() -> None:
     # the chart's labels drop "-base" (only chat models are marked) to leave room in its crowded middle
     short = {model.name: labels[model.name].replace("-base", "", 1) for model in models}
     for key, table in tables.items():
-        cost_chart(table.rename(index=short), CHARTS / f"{key}.svg")
+        frontier_chart(table.rename(index=short), "usd_per_1000", CHARTS / f"{key}.svg")
+        frontier_chart(table.rename(index=short), "size_gb", CHARTS / f"{key}-size.svg")
     PAGE.write_text(domain_page(tables, scored, models, month), encoding="utf-8")
 
 
@@ -94,7 +96,7 @@ def pooled(pairs: pd.DataFrame, by: str | list[str]) -> pd.Series:
 
 
 def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
-    """One row per model, best first: its score, mean cross-entropy, documents, GPU seconds and cost.
+    """One row per model, best first: its score, mean cross-entropy, documents, GPU seconds, cost and size.
     A model's load time is the median over its loads (one per run). usd is the month's run: one load
     and every document. usd_per_1000 is one load and 1,000 documents at the month's mean time each."""
     by_model = pairs.groupby("model")
@@ -111,6 +113,7 @@ def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
     table["usd"] = (table["load_seconds"] + table["scoring_seconds"]) * usd_per_hour / 3600
     per_1000 = table["load_seconds"] + 1000 * table["scoring_seconds"] / table["documents"]
     table["usd_per_1000"] = per_1000 * usd_per_hour / 3600
+    table["size_gb"] = pd.Series({model.name: model.size_gb for model in models})
     return table.sort_values("score", ascending=False)
 
 
@@ -195,14 +198,16 @@ def domain_page(tables: dict[str, pd.DataFrame], pairs: pd.DataFrame, models: li
                     "score": float(score),
                     "cross_entropy": float(cross_entropy),
                     "usd": float(usd),
+                    "size_gb": float(size_gb),
                 }
-                for name, low, high, score, cross_entropy, usd in zip(
+                for name, low, high, score, cross_entropy, usd, size_gb in zip(
                     table.index,
                     table["rank_low"],
                     table["rank_high"],
                     table["score"],
                     table["cross_entropy"],
                     table["usd_per_1000"],
+                    table["size_gb"],
                     strict=True,
                 )
             ],
@@ -225,6 +230,7 @@ def domain_page(tables: dict[str, pd.DataFrame], pairs: pd.DataFrame, models: li
                 "chat": not model.base,
                 "load_seconds": float(tables["all"].loc[model.name, "load_seconds"]),
                 "usd_per_hour": gpu_usd_per_hour(model.gpu),
+                "size_gb": model.size_gb,
                 "cross_entropy": {d: float(means.loc[(model.name, d), "cross_entropy"]) for d in domains},
                 "seconds": {d: float(means.loc[(model.name, d), "seconds"]) for d in domains},
             }

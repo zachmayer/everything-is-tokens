@@ -1,0 +1,14 @@
+{
+  "hf": "ibm-granite/granite-4.0-h-1b-base",
+  "revision": "8d34631309affca6f6f8350684ddcb8994b0dc31",
+  "gpu": "L4",
+  "start_token": "<|end_of_text|>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-10-14T00:13:19.000Z",
+  "candidates": [
+    {
+      "token": "<|end_of_text|>",
+      "nats": 878.2014305892226
+    }
+  ]
+}
