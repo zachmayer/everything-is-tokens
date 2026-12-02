@@ -28,7 +28,7 @@ one: ## Score the first document with MODEL (default apertus-8b) and print it be
 modal-one: ## The same check on Modal, for about 10 cents; saves nothing
 	uv run --locked modal run modal/app.py::check --model $(MODEL)
 
-all: ## Score every missing (document, model) pair on Modal, then rebuild the results (about $30 a month)
+all: ## Score every missing (document, model) pair on Modal, then rebuild the results (cost: modal/README.md)
 	uv run --locked modal run modal/app.py::score
 	uv run --locked et report
 

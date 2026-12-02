@@ -1,0 +1,22 @@
+{
+  "hf": "inclusionAI/Ling-2.6-flash-base",
+  "revision": "d179b559832b0d15f3568caeaf0239b860eb4e53",
+  "gpu": "H200",
+  "start_token": "<|startoftext|>",
+  "trust_remote_code": true,
+  "weights_committed": "2026-06-02T10:08:46.000Z",
+  "candidates": [
+    {
+      "token": "<|startoftext|>",
+      "nats": 725.68027725303
+    },
+    {
+      "token": "<|role_end|>",
+      "nats": 728.510761539319
+    },
+    {
+      "token": "<|endoftext|>",
+      "nats": 843.0338184564171
+    }
+  ]
+}

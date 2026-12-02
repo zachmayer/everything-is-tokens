@@ -20,8 +20,13 @@ app = modal.App("everything-is-tokens", image=image)
 HF_HOME = "/root/.cache/huggingface"  # where the engine's Hugging Face downloads go
 # GPU containers mount the weights read-only and have no network, to limit what a model that runs its
 # own code (trust_remote_code) can reach. Hugging Face stays offline there and writes the model's code to
-# the container's own disk.
-GPU_ENV: dict[str, str | None] = {"HF_HUB_OFFLINE": "1", "HF_MODULES_CACHE": "/root/hf_modules"}
+# the container's own disk. NVRTC, which compiles some 4-bit kernels as a model loads, finds its builtins
+# library through LD_LIBRARY_PATH, which Modal leaves unset.
+GPU_ENV: dict[str, str | None] = {
+    "HF_HUB_OFFLINE": "1",
+    "HF_MODULES_CACHE": "/root/hf_modules",
+    "LD_LIBRARY_PATH": "/.uv/.venv/lib/python3.12/site-packages/nvidia/cu13/lib",
+}
 
 with image.imports():
     from everything_is_tokens.score import engine

@@ -23,13 +23,13 @@ SCORING = (
     f"vllm {VLLM_VERSION}, transformers {TRANSFORMERS_VERSION}, scorer {SCORER_VERSION}, "
     f"bfloat16, {WINDOW}-token windows"
 )
-GPU_USD_PER_HOUR = {"H100": 3.95, "H200": 4.54}  # Modal list prices, checked 2026-11-30
+GPU_USD_PER_HOUR = {"L4": 0.80, "H100": 3.95, "H200": 4.54}  # Modal list prices, checked 2026-12-01
 
 
 class ModelSpec(TypedDict):
     hf: str
     revision: str
-    gpu: str  # one Modal GPU: "H100!" (no substitution) or "H200"
+    gpu: str  # one Modal GPU: "L4", "H100!" (no substitution) or "H200"
     start_token: str | None  # None only when calibrating, which tries the candidates
     trust_remote_code: bool
 

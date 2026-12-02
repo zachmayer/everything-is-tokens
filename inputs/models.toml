@@ -284,3 +284,138 @@ start_token = "<s>"
 trust_remote_code = false
 base = false
 gated = false
+
+["gpt-oss-20b"]
+hf = "openai/gpt-oss-20b"
+revision = "6cee5e81ee83917806bbde320786a8fb61efebee"
+gpu = "H100!"
+start_token = "<|return|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["nemotron-3-super-120b-a12b"]
+hf = "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8"
+revision = "744b1880a37996c5d56bf454ae164dfd74d77c4e"
+gpu = "H200"
+start_token = "<|im_end|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["qwen3-coder-next-80b-a3b"]
+hf = "Qwen/Qwen3-Coder-Next-FP8"
+revision = "da6e2ed27304dd39abadd9c82ef50e8de67bdd4c"
+gpu = "H200"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["qwen3.5-122b-a10b"]
+hf = "Qwen/Qwen3.5-122B-A10B-FP8"
+revision = "a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9"
+gpu = "H200"
+start_token = "<|im_end|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["glm-4.5-air"]
+hf = "zai-org/GLM-4.5-Air-FP8"
+revision = "f9a9c5acf5e543cd24d659a056c5dbcda78ffcfc"
+gpu = "H200"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["qwen3-next-80b-a3b"]
+hf = "Qwen/Qwen3-Next-80B-A3B-Instruct-FP8"
+revision = "c5f5f263bdd5cc134092897864e8905d8fe7b928"
+gpu = "H200"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["kolibri-1"]
+hf = "Aleph-Alpha/Kolibri-1"
+revision = "59859a13334b0de9ba328799db7ea49f5161f460"
+gpu = "H200"
+start_token = "<|im_end|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["glm-4.6v"]
+hf = "zai-org/GLM-4.6V-FP8"
+revision = "33172e26eb88482cf3d0a36fced01d05454734ec"
+gpu = "H200"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["nemotron-labs-3-puzzle-75b-a9b"]
+hf = "nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-FP8"
+revision = "e437e1e77cfe2bcc4d1a9675de27816c1fa5c9d2"
+gpu = "H200"
+start_token = "</s>"
+trust_remote_code = true
+base = false
+gated = false
+
+["longcat-flash-lite"]
+hf = "meituan-longcat/LongCat-Flash-Lite-FP8"
+revision = "aa89b99cf8f1fc6b5c97446b8acb343a89b4ef95"
+gpu = "H200"
+start_token = "<longcat_s>"
+trust_remote_code = true
+base = false
+gated = false
+
+["nanbeige4.3-33b-base"]
+hf = "Nanbeige/Nanbeige4.3-33B-Base"
+revision = "e061adde974ffea8cd3586ae43d08ac640afe56e"
+gpu = "H100!"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+gated = false
+
+["qwen3-235b-a22b"]
+hf = "Qwen/Qwen3-235B-A22B-GPTQ-Int4"
+revision = "dff138951f3898772fc0d795a4b5b30f417577f4"
+gpu = "H200"
+start_token = "<|endoftext|>"
+trust_remote_code = false
+base = false
+gated = false
+
+["nemotron-3.5-super-vl-120b-a12b"]
+hf = "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4"
+revision = "ae1368329b1fc76b71534c5d04b87b35d9cc6e15"
+gpu = "H200"
+start_token = "<s>"
+trust_remote_code = false
+base = false
+gated = false
+
+["laguna-s-2.1"]
+hf = "poolside/Laguna-S-2.1-NVFP4"
+revision = "826aacdf6d8b2699d4e367def6f17c83b06044c2"
+gpu = "H200"
+start_token = "\u3008|EOS|\u3009"
+trust_remote_code = false
+base = false
+gated = false
+
+["ling-2.6-flash-base"]
+hf = "inclusionAI/Ling-2.6-flash-base"
+revision = "d179b559832b0d15f3568caeaf0239b860eb4e53"
+gpu = "H200"
+start_token = "<|startoftext|>"
+trust_remote_code = true
+base = true
+gated = false

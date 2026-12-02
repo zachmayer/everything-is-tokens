@@ -1,0 +1,18 @@
+{
+  "hf": "openai/gpt-oss-20b",
+  "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+  "gpu": "H100!",
+  "start_token": "<|return|>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-08-04T23:37:24.000Z",
+  "candidates": [
+    {
+      "token": "<|return|>",
+      "nats": 766.8377868490497
+    },
+    {
+      "token": "<|startoftext|>",
+      "nats": 1085.2287892029854
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "hf": "Nanbeige/Nanbeige4.3-33B-Base",
+  "revision": "e061adde974ffea8cd3586ae43d08ac640afe56e",
+  "gpu": "H100!",
+  "start_token": "<s>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-10-24T09:09:29.000Z",
+  "candidates": [
+    {
+      "token": "<s>",
+      "nats": 682.7300524814896
+    },
+    {
+      "token": "</s>",
+      "nats": 694.6800370554183
+    }
+  ]
+}

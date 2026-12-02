@@ -1,0 +1,22 @@
+{
+  "hf": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8",
+  "revision": "744b1880a37996c5d56bf454ae164dfd74d77c4e",
+  "gpu": "H200",
+  "start_token": "<|im_end|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-03-10T20:12:25.000Z",
+  "candidates": [
+    {
+      "token": "<|im_end|>",
+      "nats": 685.6429551632682
+    },
+    {
+      "token": "<s>",
+      "nats": 688.8115970075887
+    },
+    {
+      "token": "</s>",
+      "nats": 691.1493729421745
+    }
+  ]
+}

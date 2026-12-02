@@ -1,0 +1,14 @@
+{
+  "hf": "Aleph-Alpha/Kolibri-1",
+  "revision": "59859a13334b0de9ba328799db7ea49f5161f460",
+  "gpu": "H200",
+  "start_token": "<|im_end|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-10-03T06:13:00.000Z",
+  "candidates": [
+    {
+      "token": "<|im_end|>",
+      "nats": 1066.2154475488787
+    }
+  ]
+}

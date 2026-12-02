@@ -1,0 +1,22 @@
+{
+  "hf": "zai-org/GLM-4.6V-FP8",
+  "revision": "33172e26eb88482cf3d0a36fced01d05454734ec",
+  "gpu": "H200",
+  "start_token": "<|endoftext|>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-12-07T16:19:24.000Z",
+  "candidates": [
+    {
+      "token": "<|endoftext|>",
+      "nats": 717.9293105955429
+    },
+    {
+      "token": "<|observation|>",
+      "nats": 722.2410459767052
+    },
+    {
+      "token": "<|user|>",
+      "nats": 750.872687496259
+    }
+  ]
+}

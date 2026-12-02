@@ -1,0 +1,18 @@
+{
+  "hf": "meituan-longcat/LongCat-Flash-Lite-FP8",
+  "revision": "aa89b99cf8f1fc6b5c97446b8acb343a89b4ef95",
+  "gpu": "H200",
+  "start_token": "<longcat_s>",
+  "trust_remote_code": true,
+  "weights_committed": "2026-02-06T07:53:04.000Z",
+  "candidates": [
+    {
+      "token": "<longcat_s>",
+      "nats": 860.6203919679285
+    },
+    {
+      "token": "</longcat_s>",
+      "nats": 872.0711448495695
+    }
+  ]
+}

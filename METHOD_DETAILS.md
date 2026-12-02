@@ -50,8 +50,12 @@ November 2026's documents predate some converter fixes: their arXiv papers lack 
 
 ## Models
 
-- **One GPU each:** every model fits on one H100 or H200, in bfloat16 or in the lower precision its lab released: gpt-oss-120b keeps its 4-bit MXFP4 experts, and mistral-small-4-119b its FP8 weights, which at 121 GB are the biggest. Marin's float32 weights are rounded to bfloat16.
-- **Base models first:** a model's pretrained base checkpoint is used when there is one. A chat-tuned model gets in only when there's no base, and the results mark it "(chat)".
+- **One GPU each:** every model fits on one H100 or H200. Most run in bfloat16. A model whose bfloat16 weights don't fit runs in a lower-precision release from its own lab:
+  - 8-bit (FP8): mistral-small-4-119b, nemotron-3-super-120b-a12b, nemotron-labs-3-puzzle-75b-a9b, qwen3.5-122b-a10b, qwen3-next-80b-a3b, qwen3-coder-next-80b-a3b, glm-4.5-air, glm-4.6v, kolibri-1, longcat-flash-lite and ling-2.6-flash-base. FP8 costs a model almost nothing in cross-entropy.
+  - 4-bit: gpt-oss-120b and gpt-oss-20b (MXFP4, their only release), qwen3-235b-a22b (GPTQ), and nemotron-3.5-super-vl-120b-a12b and laguna-s-2.1 (NVFP4). 4-bit weights cost a model some cross-entropy. On these Hopper GPUs NVFP4 weights run with bfloat16 activations, so those scores won't match a Blackwell GPU's.
+
+  Marin's float32 weights are rounded to bfloat16. The biggest, qwen3-235b-a22b, has 235B parameters in 125 GB of 4-bit weights.
+- **Base models first:** a model's pretrained base checkpoint is used when one fits a single GPU. Otherwise its chat-tuned model gets in, and the results mark it "(chat)".
 - **Fresh:** a model's weights must have been committed to Hugging Face before the month began. `make calibrate` records that date in `inputs/calibrations/`, and scoring refuses a model committed later.
 - **Model code:** a model with `trust_remote_code = true` runs Python from its Hugging Face repo, at the pinned commit. On Modal, its GPU container sees the weights read-only and has no network.
 

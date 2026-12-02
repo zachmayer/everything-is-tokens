@@ -1,0 +1,18 @@
+{
+  "hf": "poolside/Laguna-S-2.1-NVFP4",
+  "revision": "826aacdf6d8b2699d4e367def6f17c83b06044c2",
+  "gpu": "H200",
+  "start_token": "\u3008|EOS|\u3009",
+  "trust_remote_code": false,
+  "weights_committed": "2026-08-01T09:01:58.000Z",
+  "candidates": [
+    {
+      "token": "\u3008|EOS|\u3009",
+      "nats": 808.842780469784
+    },
+    {
+      "token": "</assistant>",
+      "nats": 2018.5052078582812
+    }
+  ]
+}

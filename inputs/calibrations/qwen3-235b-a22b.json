@@ -1,0 +1,18 @@
+{
+  "hf": "Qwen/Qwen3-235B-A22B-GPTQ-Int4",
+  "revision": "dff138951f3898772fc0d795a4b5b30f417577f4",
+  "gpu": "H200",
+  "start_token": "<|endoftext|>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-05-11T16:27:20.000Z",
+  "candidates": [
+    {
+      "token": "<|endoftext|>",
+      "nats": 782.3684921918348
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 795.7079667779506
+    }
+  ]
+}

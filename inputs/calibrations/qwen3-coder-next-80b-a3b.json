@@ -1,0 +1,18 @@
+{
+  "hf": "Qwen/Qwen3-Coder-Next-FP8",
+  "revision": "da6e2ed27304dd39abadd9c82ef50e8de67bdd4c",
+  "gpu": "H200",
+  "start_token": "<|endoftext|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-02-01T12:36:34.000Z",
+  "candidates": [
+    {
+      "token": "<|endoftext|>",
+      "nats": 793.3375066848034
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 811.5153149594303
+    }
+  ]
+}

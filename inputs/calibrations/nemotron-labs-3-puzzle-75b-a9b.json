@@ -1,0 +1,22 @@
+{
+  "hf": "nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-FP8",
+  "revision": "e437e1e77cfe2bcc4d1a9675de27816c1fa5c9d2",
+  "gpu": "H200",
+  "start_token": "</s>",
+  "trust_remote_code": true,
+  "weights_committed": "2026-06-28T07:25:09.000Z",
+  "candidates": [
+    {
+      "token": "</s>",
+      "nats": 700.103694031468
+    },
+    {
+      "token": "<s>",
+      "nats": 705.8661167126556
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 708.261529004536
+    }
+  ]
+}

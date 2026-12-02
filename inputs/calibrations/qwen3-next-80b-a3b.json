@@ -1,0 +1,18 @@
+{
+  "hf": "Qwen/Qwen3-Next-80B-A3B-Instruct-FP8",
+  "revision": "c5f5f263bdd5cc134092897864e8905d8fe7b928",
+  "gpu": "H200",
+  "start_token": "<|endoftext|>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-09-22T04:32:58.000Z",
+  "candidates": [
+    {
+      "token": "<|endoftext|>",
+      "nats": 716.3755530211786
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 734.9549080831101
+    }
+  ]
+}
