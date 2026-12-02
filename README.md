@@ -102,7 +102,7 @@ I then sum the cross-entropy over the document and divide by the document's byte
 Cross-entropy ranges from 0 (a perfect model) to infinity, and I've never found that range intuitive. So I normalize by the cross-entropy of a baseline model: the distribution of tokens in English (from Wikipedia, in OpenAI's `cl100k_base` tokens), with unknown tokens given a very small probability. The score is 1 − mean(model cross-entropy) / mean(baseline cross-entropy) over all the documents. 0 is the same as randomly guessing likely English tokens, and 1 is a perfect model.
 
 ## Compute
-I run the experiments on [Modal](https://modal.com), limiting them to models that fit on a single H100 or H200. Cost is the GPU time to load a model and score 1,000 documents, at Modal's list prices. Most of these models would run on a workstation/laptop with sufficient GPU RAM.
+I run the experiments on [Modal](https://modal.com), limiting them to models that fit on a single GPU. Cost is the GPU time to load a model and score 1,000 documents, at Modal's list prices. Most of these models would run on a workstation/laptop with sufficient GPU RAM.
 
 ## Run it yourself
 
