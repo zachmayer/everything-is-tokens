@@ -87,7 +87,7 @@ The easiest way to get out-of-sample texts is to collect them [in the future](ht
 
 ## Loss
 
-Cross-entropy is the same thing as logloss, which is the same thing as log perplexity. I had heard these three terms in various contexts for almost a decade before I realized they all measure the *same thing*.
+Cross-entropy is the same thing as logloss, which is the same thing as log perplexity, which is the same thing as negative log-likelihood. I had heard these terms in various contexts for almost a decade before I realized they all measure the *same thing*. Nats and bits are its units, the way meters and feet both measure length: nats use the natural log, bits use log base 2, and 1 nat is 1.44 bits. I measure in nats.
 
 [Perplexity](https://openai.com/index/perplexity-and-intelligence/) is the main measure AI labs target in pretraining, in the sense that it is exactly what they minimize when they run a large backpropagation run. Most labs believe that lower pretraining perplexity is what enables reinforcement learning (RL) fine-tuning for things like "conversational assistant", "AI coding agent" or "paperclip maximizer".
 
