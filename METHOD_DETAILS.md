@@ -17,7 +17,7 @@ A post can change after it's collected, so the committed documents are the bench
 
 The other modules in `src/everything_is_tokens/collect/sources/` (papers, code, law, news and others) stay in the code, unused. `IN_USE` in `collect/__init__.py` names the sources a month runs, and another runs only when named, as in `et find --month YYYY-MM arxiv`. Of those, `github` and `specs` need `gh auth login`, and `law` needs `pdftotext`, which `make install` installs.
 
-Each post is scored whole, the text it quotes and its links' addresses included:
+Each document is a whole post, the text it quotes and its links' addresses included. Of what the author publishes:
 
 - **Kept as written:** headings, lists, quotes, and links with their addresses, less the parameters that track who shared a link (`utm_*`, and Substack's `r`).
 - **Dropped:** images with their captions, and embedded videos and prediction markets.
