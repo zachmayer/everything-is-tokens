@@ -7,6 +7,10 @@
 # gated: its Hugging Face repo needs an accepted licence; Modal downloads it with the huggingface secret.
 # size_gb: the weights as scored, in GB, from `make calibrate`; Marin's float32 files count as bfloat16,
 # and Bonsai's size is its packed build's.
+# precision: how the weights scored are stored: "bfloat16", or the lower-precision release of a model too
+# big for one GPU in bfloat16 ("FP8", "MXFP4", "NVFP4", "GPTQ 4-bit"). Bonsai's files are 16-bit floats
+# holding its "1-bit" or "ternary" weights.
+# moe: whether the model is a mixture of experts: its config.json at the revision counts more than zero.
 
 [apertus-8b]
 hf = "swiss-ai/Apertus-8B-2509"
@@ -17,6 +21,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 16.1
+precision = "bfloat16"
+moe = false
 
 [falcon-h1-34b-base]
 hf = "tiiuae/Falcon-H1-34B-Base"
@@ -27,6 +33,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 67.3
+precision = "bfloat16"
+moe = false
 
 ["gemma-3-12b"]
 hf = "google/gemma-3-12b-pt"
@@ -37,6 +45,8 @@ trust_remote_code = false
 base = true
 gated = true
 size_gb = 24.4
+precision = "bfloat16"
+moe = false
 
 ["gemma-3-27b"]
 hf = "google/gemma-3-27b-pt"
@@ -47,6 +57,8 @@ trust_remote_code = false
 base = true
 gated = true
 size_gb = 54.9
+precision = "bfloat16"
+moe = false
 
 [gemma-4-26b-a4b]
 hf = "google/gemma-4-26B-A4B"
@@ -57,6 +69,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 51.6
+precision = "bfloat16"
+moe = true
 
 [gemma-4-31b]
 hf = "google/gemma-4-31B"
@@ -67,6 +81,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 62.5
+precision = "bfloat16"
+moe = false
 
 ["glm-4.7-flash"]
 hf = "zai-org/GLM-4.7-Flash"
@@ -77,6 +93,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 62.4
+precision = "bfloat16"
+moe = true
 
 [gpt-oss-120b]
 hf = "openai/gpt-oss-120b"
@@ -87,6 +105,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 65.2
+precision = "MXFP4"
+moe = true
 
 ["granite-4.1-30b-base"]
 hf = "ibm-granite/granite-4.1-30b-base"
@@ -97,6 +117,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 57.7
+precision = "bfloat16"
+moe = false
 
 ["joyai-llm-flash-base"]
 hf = "jdopensource/JoyAI-LLM-Flash-Base"
@@ -107,6 +129,8 @@ trust_remote_code = true
 base = true
 gated = false
 size_gb = 98.6
+precision = "bfloat16"
+moe = true
 
 ["k2-horizon-32b-base"]
 hf = "IFM/K2-Horizon-32B"
@@ -117,6 +141,8 @@ trust_remote_code = true
 base = true
 gated = false
 size_gb = 69.6
+precision = "bfloat16"
+moe = false
 
 [kimi-linear-48b-a3b-base]
 hf = "moonshotai/Kimi-Linear-48B-A3B-Base"
@@ -127,6 +153,8 @@ trust_remote_code = true
 base = true
 gated = false
 size_gb = 98.2
+precision = "bfloat16"
+moe = true
 
 ["lfm2.5-24b-a2b-base"]
 hf = "LiquidAI/LFM2.5-24B-A2B-Base"
@@ -137,6 +165,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 47.9
+precision = "bfloat16"
+moe = true
 
 ["ling-3.0-tiny-base"]
 hf = "inclusionAI/Ling-3.0-tiny-base"
@@ -147,6 +177,8 @@ trust_remote_code = true
 base = true
 gated = false
 size_gb = 16.4
+precision = "bfloat16"
+moe = true
 
 [marin-32b-base]
 hf = "marin-community/marin-32b-base"
@@ -157,6 +189,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 65.1
+precision = "bfloat16"
+moe = false
 
 [ministral-3-14b-base]
 hf = "mistralai/Ministral-3-14B-Base-2512"
@@ -167,6 +201,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 27.9
+precision = "bfloat16"
+moe = false
 
 ["mistral-nemo-12b-base"]
 hf = "mistralai/Mistral-Nemo-Base-2407"
@@ -177,6 +213,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 24.5
+precision = "bfloat16"
+moe = false
 
 ["mistral-small-3.1-24b-base"]
 hf = "mistralai/Mistral-Small-3.1-24B-Base-2503"
@@ -187,6 +225,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 48.0
+precision = "bfloat16"
+moe = false
 
 [muse-glimmer-30b]
 hf = "meta-models/Muse-Glimmer-30B"
@@ -197,6 +237,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 59.6
+precision = "bfloat16"
+moe = false
 
 ["nemotron-3-nano-30b-a3b-base"]
 hf = "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16"
@@ -207,6 +249,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 63.2
+precision = "bfloat16"
+moe = true
 
 ["nemotron-3.5-lightning-30b-a3b-base"]
 hf = "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16"
@@ -217,6 +261,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 65.8
+precision = "bfloat16"
+moe = true
 
 [olmo-3-32b]
 hf = "allenai/Olmo-3-1125-32B"
@@ -227,6 +273,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 64.5
+precision = "bfloat16"
+moe = false
 
 ["qwen2.5-14b"]
 hf = "Qwen/Qwen2.5-14B"
@@ -237,6 +285,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 29.5
+precision = "bfloat16"
+moe = false
 
 ["qwen2.5-32b"]
 hf = "Qwen/Qwen2.5-32B"
@@ -247,6 +297,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 65.5
+precision = "bfloat16"
+moe = false
 
 ["qwen3-14b-base"]
 hf = "Qwen/Qwen3-14B-Base"
@@ -257,6 +309,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 29.5
+precision = "bfloat16"
+moe = false
 
 ["qwen3-30b-a3b-base"]
 hf = "Qwen/Qwen3-30B-A3B-Base"
@@ -267,6 +321,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 61.1
+precision = "bfloat16"
+moe = true
 
 ["qwen3.5-35b-a3b-base"]
 hf = "Qwen/Qwen3.5-35B-A3B-Base"
@@ -277,6 +333,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 71.9
+precision = "bfloat16"
+moe = true
 
 ["qwen3.5-9b-base"]
 hf = "Qwen/Qwen3.5-9B-Base"
@@ -287,6 +345,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 19.3
+precision = "bfloat16"
+moe = false
 
 ["qwen3.8-27b"]
 hf = "Qwen/Qwen3.8-27B"
@@ -297,6 +357,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 55.6
+precision = "bfloat16"
+moe = false
 
 [seed-oss-36b-base]
 hf = "ByteDance-Seed/Seed-OSS-36B-Base"
@@ -307,6 +369,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 72.3
+precision = "bfloat16"
+moe = false
 
 ["mistral-small-4-119b"]
 hf = "mistralai/Mistral-Small-4-119B-2603"
@@ -317,6 +381,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 120.9
+precision = "FP8"
+moe = true
 
 ["gpt-oss-20b"]
 hf = "openai/gpt-oss-20b"
@@ -327,6 +393,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 13.8
+precision = "MXFP4"
+moe = true
 
 ["nemotron-3-super-120b-a12b"]
 hf = "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8"
@@ -337,6 +405,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 128.4
+precision = "FP8"
+moe = true
 
 ["qwen3-coder-next-80b-a3b"]
 hf = "Qwen/Qwen3-Coder-Next-FP8"
@@ -347,6 +417,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 80.4
+precision = "FP8"
+moe = true
 
 ["qwen3.5-122b-a10b"]
 hf = "Qwen/Qwen3.5-122B-A10B-FP8"
@@ -357,6 +429,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 127.2
+precision = "FP8"
+moe = true
 
 ["glm-4.5-air"]
 hf = "zai-org/GLM-4.5-Air-FP8"
@@ -367,6 +441,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 112.6
+precision = "FP8"
+moe = true
 
 ["qwen3-next-80b-a3b"]
 hf = "Qwen/Qwen3-Next-80B-A3B-Instruct-FP8"
@@ -377,6 +453,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 82.1
+precision = "FP8"
+moe = true
 
 ["kolibri-1"]
 hf = "Aleph-Alpha/Kolibri-1"
@@ -387,6 +465,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 78.8
+precision = "FP8"
+moe = true
 
 ["glm-4.6v"]
 hf = "zai-org/GLM-4.6V-FP8"
@@ -397,6 +477,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 110.0
+precision = "FP8"
+moe = true
 
 ["nemotron-labs-3-puzzle-75b-a9b"]
 hf = "nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-FP8"
@@ -407,6 +489,8 @@ trust_remote_code = true
 base = false
 gated = false
 size_gb = 83.0
+precision = "FP8"
+moe = true
 
 ["longcat-flash-lite"]
 hf = "meituan-longcat/LongCat-Flash-Lite-FP8"
@@ -417,6 +501,8 @@ trust_remote_code = true
 base = false
 gated = false
 size_gb = 101.8
+precision = "FP8"
+moe = true
 
 ["nanbeige4.3-33b-base"]
 hf = "Nanbeige/Nanbeige4.3-33B-Base"
@@ -427,6 +513,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 66.2
+precision = "bfloat16"
+moe = false
 
 ["qwen3-235b-a22b"]
 hf = "Qwen/Qwen3-235B-A22B-GPTQ-Int4"
@@ -437,6 +525,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 124.5
+precision = "GPTQ 4-bit"
+moe = true
 
 ["nemotron-3.5-super-vl-120b-a12b"]
 hf = "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4"
@@ -447,6 +537,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 75.0
+precision = "NVFP4"
+moe = true
 
 ["laguna-s-2.1"]
 hf = "poolside/Laguna-S-2.1-NVFP4"
@@ -457,6 +549,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 99.7
+precision = "NVFP4"
+moe = true
 
 ["ling-2.6-flash-base"]
 hf = "inclusionAI/Ling-2.6-flash-base"
@@ -467,6 +561,8 @@ trust_remote_code = true
 base = true
 gated = false
 size_gb = 108.8
+precision = "FP8"
+moe = true
 
 ["ternary-bonsai-8b"]
 hf = "prism-ml/Ternary-Bonsai-8B-unpacked"
@@ -477,6 +573,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 2.3
+precision = "ternary"
+moe = false
 
 ["ternary-bonsai-4b"]
 hf = "prism-ml/Ternary-Bonsai-4B-unpacked"
@@ -487,6 +585,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 1.1
+precision = "ternary"
+moe = false
 
 ["bonsai-8b"]
 hf = "prism-ml/Bonsai-8B-unpacked"
@@ -497,6 +597,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 1.3
+precision = "1-bit"
+moe = false
 
 ["bonsai-4b"]
 hf = "prism-ml/Bonsai-4B-unpacked"
@@ -507,6 +609,8 @@ trust_remote_code = false
 base = false
 gated = false
 size_gb = 0.6
+precision = "1-bit"
+moe = false
 
 ["gemma-4-e2b"]
 hf = "google/gemma-4-E2B"
@@ -517,6 +621,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 10.2
+precision = "bfloat16"
+moe = false
 
 ["gemma-4-e4b"]
 hf = "google/gemma-4-E4B"
@@ -527,6 +633,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 16.0
+precision = "bfloat16"
+moe = false
 
 ["lfm3-1.7b-base"]
 hf = "LiquidAI/LFM3-1.7B-Base"
@@ -537,6 +645,8 @@ trust_remote_code = true
 base = true
 gated = false
 size_gb = 3.5
+precision = "bfloat16"
+moe = false
 
 ["lfm3-vl-2b"]
 hf = "LiquidAI/LFM3-VL-2B"
@@ -547,6 +657,8 @@ trust_remote_code = true
 base = false
 gated = false
 size_gb = 3.8
+precision = "bfloat16"
+moe = false
 
 ["minicpm5-2b-base"]
 hf = "openbmb/MiniCPM5-2B-Base"
@@ -557,6 +669,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 5.0
+precision = "bfloat16"
+moe = false
 
 ["minicpm5-1b-base"]
 hf = "openbmb/MiniCPM5-1B-Base"
@@ -567,6 +681,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 2.2
+precision = "bfloat16"
+moe = false
 
 ["qwen3.5-4b-base"]
 hf = "Qwen/Qwen3.5-4B-Base"
@@ -577,6 +693,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 9.3
+precision = "bfloat16"
+moe = false
 
 ["qwen3.5-2b-base"]
 hf = "Qwen/Qwen3.5-2B-Base"
@@ -587,6 +705,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 4.5
+precision = "bfloat16"
+moe = false
 
 ["qwen3.5-0.8b-base"]
 hf = "Qwen/Qwen3.5-0.8B-Base"
@@ -597,6 +717,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 1.7
+precision = "bfloat16"
+moe = false
 
 ["ministral-3-3b-base"]
 hf = "mistralai/Ministral-3-3B-Base-2512"
@@ -607,6 +729,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 7.7
+precision = "bfloat16"
+moe = false
 
 ["smollm3-3b-base"]
 hf = "HuggingFaceTB/SmolLM3-3B-Base"
@@ -617,6 +741,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 6.2
+precision = "bfloat16"
+moe = false
 
 ["granite-4.0-h-micro-base"]
 hf = "ibm-granite/granite-4.0-h-micro-base"
@@ -627,6 +753,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 6.4
+precision = "bfloat16"
+moe = false
 
 ["granite-4.0-h-1b-base"]
 hf = "ibm-granite/granite-4.0-h-1b-base"
@@ -637,6 +765,8 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 2.9
+precision = "bfloat16"
+moe = false
 
 ["granite-4.0-h-350m-base"]
 hf = "ibm-granite/granite-4.0-h-350m-base"
@@ -647,3 +777,5 @@ trust_remote_code = false
 base = true
 gated = false
 size_gb = 0.7
+precision = "bfloat16"
+moe = false

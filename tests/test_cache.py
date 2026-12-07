@@ -19,6 +19,8 @@ def model(start_token: str = "<bos>") -> Model:
         base=True,
         gated=False,
         size_gb=62.5,
+        precision="bfloat16",
+        moe=False,
     )
 
 

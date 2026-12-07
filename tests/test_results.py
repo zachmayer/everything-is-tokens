@@ -21,6 +21,8 @@ def model(name: str) -> Model:
         base=True,
         gated=False,
         size_gb=1.0,
+        precision="bfloat16",
+        moe=False,
     )
 
 

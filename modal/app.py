@@ -98,9 +98,11 @@ def calibrate(  # noqa: PLR0913 -- one parameter per command-line option, as et 
     hf: str,
     revision: str = "",
     gpu: str = "H100!",
+    precision: str = "bfloat16",
     *,
     trust_remote_code: bool = False,
     chat: bool = False,
+    moe: bool = False,
 ) -> None:
     """et calibrate on Modal: a new model's start token, calibration file and models.toml entry."""
     spec, committed, size_gb = inputs.new_spec(
@@ -113,6 +115,14 @@ def calibrate(  # noqa: PLR0913 -- one parameter per command-line option, as et 
     )
     print(
         inputs.save_calibration(
-            name, spec, committed, candidates, base=not chat, gated=gated, size_gb=size_gb
+            name,
+            spec,
+            committed,
+            candidates,
+            base=not chat,
+            gated=gated,
+            size_gb=size_gb,
+            precision=precision,
+            moe=moe,
         )
     )

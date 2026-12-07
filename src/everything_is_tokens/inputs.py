@@ -44,6 +44,8 @@ class Model:
     base: bool  # a pretrained checkpoint, not chat-tuned; for reports only, not part of the cache key
     gated: bool  # its download needs an accepted licence and a Hugging Face token; not part of the cache key
     size_gb: float  # its weights as scored, in GB, which a GPU must hold; not part of the cache key
+    precision: str  # how those weights are stored, as "bfloat16" or "FP8"; for reports only
+    moe: bool  # a mixture of experts; for reports only
 
     @property
     def spec(self) -> ModelSpec:
@@ -67,6 +69,8 @@ MODEL_KEYS: dict[str, type] = {
     "base": bool,
     "gated": bool,
     "size_gb": float,
+    "precision": str,
+    "moe": bool,
 }
 
 
@@ -196,7 +200,7 @@ def new_spec(
     return spec, *weights_on_hub(hf, commit)
 
 
-def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's three keys it doesn't hold
+def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's five keys it doesn't hold
     name: str,
     spec: ModelSpec,
     committed: str,
@@ -205,6 +209,8 @@ def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's th
     base: bool,
     gated: bool,
     size_gb: float,
+    precision: str,
+    moe: bool,
 ) -> str:
     """Write inputs/calibrations/<name>.json: the best start token, every candidate's loss and when the
     weights were committed. Returns the candidates and the models.toml entry, to print."""
@@ -218,7 +224,7 @@ def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's th
     (CALIBRATIONS / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n")
     lines = [f"{candidate['nats']:10.2f} nats  {candidate['token']!r}" for candidate in candidates]
     lines += ["", f"[{json.dumps(name)}]"]
-    flags = {"base": base, "gated": gated, "size_gb": size_gb}
+    flags = {"base": base, "gated": gated, "size_gb": size_gb, "precision": precision, "moe": moe}
     lines += [f"{key} = {json.dumps(flags[key] if key in flags else record[key])}" for key in MODEL_KEYS]
     return "\n".join(lines)
 

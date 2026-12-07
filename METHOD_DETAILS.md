@@ -33,12 +33,13 @@ Don't Worry About the Vase has no license. Its [About page](https://thezvi.subst
 
 ## Models
 
-- **One GPU each:** phone-class models, up to about 16 GB of weights, run on an L4 (24 GB); every other model fits on one H100 or H200. Most run in bfloat16. A model whose bfloat16 weights don't fit runs in a lower-precision release from its own lab:
+- **One GPU each:** phone-class models, up to about 16 GB of weights, run on an L4 (24 GB); every other model fits on one H100 or H200. Most run in bfloat16. A model whose bfloat16 weights don't fit runs in a lower-precision release from its own lab (`precision` in `inputs/models.toml` names each model's):
   - 8-bit (FP8): mistral-small-4-119b, nemotron-3-super-120b-a12b, nemotron-labs-3-puzzle-75b-a9b, qwen3.5-122b-a10b, qwen3-next-80b-a3b, qwen3-coder-next-80b-a3b, glm-4.5-air, glm-4.6v, kolibri-1, longcat-flash-lite and ling-2.6-flash-base. FP8 costs a model almost nothing in cross-entropy.
   - 4-bit: gpt-oss-120b and gpt-oss-20b (MXFP4, their only release), qwen3-235b-a22b (GPTQ), and nemotron-3.5-super-vl-120b-a12b and laguna-s-2.1 (NVFP4). 4-bit weights cost a model some cross-entropy. On these Hopper GPUs NVFP4 weights run with bfloat16 activations, so those scores won't match a Blackwell GPU's.
 
   Marin's float32 weights are rounded to bfloat16. The biggest, qwen3-235b-a22b, has 235B parameters in 125 GB of 4-bit weights. Bonsai and Ternary Bonsai publish their 1-bit and ternary weights written out in bfloat16, so their scores hold for the packed builds phones run.
 - **Size:** each model's weights as scored, in GB (`size_gb` in `inputs/models.toml`): what a GPU must hold. For Bonsai and Ternary Bonsai it's the packed build's size.
+- **Mixture of experts:** `moe` in `inputs/models.toml` is true when the model's `config.json`, at the pinned commit, counts more than zero experts. Such a model runs only a few of its experts on each token, so it is faster than a dense model of its size.
 - **Base models first:** a model's pretrained base checkpoint is used when one fits a single GPU. Otherwise its chat-tuned model gets in, and the results mark it "(chat)".
 - **Fresh:** a model's weights must have been committed to Hugging Face before the month began. `make calibrate` records that date in `inputs/calibrations/`, and scoring refuses a model committed later.
 - **Model code:** a model with `trust_remote_code = true` runs Python from its Hugging Face repo, at the pinned commit. On Modal, its GPU container sees the weights read-only and has no network.

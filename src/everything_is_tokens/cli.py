@@ -87,8 +87,23 @@ def check_command(name: str, limit: int) -> None:
 @click.option("--gpu", default="H100!", show_default=True, help="The Modal GPU to score it on.")
 @click.option("--trust-remote-code", is_flag=True, help="Run the repo's own model code.")
 @click.option("--chat", is_flag=True, help="A chat-tuned model rather than a pretrained base.")
+@click.option(
+    "--precision",
+    default="bfloat16",
+    show_default=True,
+    help="How the weights are stored, for the results table: FP8, say, for an 8-bit release.",
+)
+@click.option("--moe", is_flag=True, help="A mixture of experts, for the results table.")
 def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
-    name: str, hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool, chat: bool
+    name: str,
+    hf: str,
+    revision: str | None,
+    gpu: str,
+    precision: str,
+    *,
+    trust_remote_code: bool,
+    chat: bool,
+    moe: bool,
 ) -> None:
     """Pick a new model's start token on this machine's GPU, save its calibration to
     inputs/calibrations/NAME.json and print its inputs/models.toml entry."""
@@ -99,7 +114,15 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
     gated = inputs.gated_on_hub(hf)
     click.echo(
         inputs.save_calibration(
-            name, spec, committed, candidates, base=not chat, gated=gated, size_gb=size_gb
+            name,
+            spec,
+            committed,
+            candidates,
+            base=not chat,
+            gated=gated,
+            size_gb=size_gb,
+            precision=precision,
+            moe=moe,
         )
     )
 
