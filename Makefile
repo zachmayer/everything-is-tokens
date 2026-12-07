@@ -43,7 +43,7 @@ collect: ## MONTH's documents: lists them in inputs/documents.csv, then writes t
 report: ## outputs/results/, the README's ranking and its chart, from the cached scores (no GPU)
 	uv run --locked et report
 
-calibrate: ## A new model's models.toml entry, on Modal: make calibrate NAME=short-name HF=org/name [ARGS=--chat]
+calibrate: ## A new model's models.toml entry, on Modal: make calibrate NAME=short-name HF=org/name [ARGS='--chat --moe --precision FP8']
 	uv run --locked modal run modal/app.py::calibrate --name $(NAME) --hf $(HF) $(ARGS)
 
 ##@ Development

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from everything_is_tokens import collect
+from everything_is_tokens import collect, inputs
 from everything_is_tokens.inputs import (
     CALIBRATIONS,
     DOCUMENTS,
@@ -50,6 +50,25 @@ def model(start_token: str = "<bos>") -> Model:
 
 def test_parse_models_reads_one_table_per_model() -> None:
     assert parse_models(GEMMA) == [model()]
+
+
+def test_a_calibration_prints_an_entry_parse_models_accepts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(inputs, "CALIBRATIONS", tmp_path)
+    printed = inputs.save_calibration(
+        "gemma",
+        model().spec,
+        "2026-10-01T00:00:00+00:00",
+        [{"token": "<bos>", "nats": 1.0}, {"token": "<eos>", "nats": 2.0}],
+        base=True,
+        gated=False,
+        size_gb=62.5,
+        precision="bfloat16",
+        moe=False,
+    )
+    assert parse_models(printed[printed.index("[") :]) == [model()]
+    assert (tmp_path / "gemma.json").is_file()
 
 
 def test_parse_models_requires_exactly_the_model_keys() -> None:
