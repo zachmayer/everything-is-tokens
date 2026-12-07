@@ -29,7 +29,7 @@ def report() -> None:
     scored = pairs(models, documents)
     labels = {model.name: model.name if model.base else f"{model.name} (chat)" for model in models}
     table = model_table(scored, models)
-    table["rank_low"], table["rank_high"] = rank_ranges(scored, list(table.index))
+    ranked = f"{ranking(table, labels)}\n\n{swap_note(swap_gap(scored, list(table.index)))}"
 
     RESULTS.mkdir(exist_ok=True)
     scored.drop_duplicates("doc_id")[DOCUMENT_COLUMNS].to_csv(RESULTS / "documents.csv", index=False)
@@ -38,9 +38,7 @@ def report() -> None:
     record = cache.cached(documents[0], example)
     (RESULTS / "example_score.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     table.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
-    README.write_text(
-        replace_table(README.read_text(encoding="utf-8"), ranking(table, labels)), encoding="utf-8"
-    )
+    README.write_text(replace_table(README.read_text(encoding="utf-8"), ranked), encoding="utf-8")
     CHART.parent.mkdir(parents=True, exist_ok=True)
     # the chart's labels drop "-base" (only chat models are marked) to leave room in its crowded middle
     short = {model.name: labels[model.name].replace("-base", "", 1) for model in models}
@@ -98,9 +96,9 @@ def pooled(pairs: pd.DataFrame) -> pd.DataFrame:
 
 def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
     """One row per model, best first: its score and cross-entropy per byte over all the documents as one
-    text, documents, GPU seconds, cost and size. A model's load time is the median over its loads (one
-    per run). usd is the month's run: one load and every document. usd_per_1000 is one load and 1,000
-    documents at the month's mean time each."""
+    text, documents, GPU seconds, cost, size, precision and whether it is a mixture of experts. A model's
+    load time is the median over its loads (one per run). usd is the month's run: one load and every
+    document. usd_per_1000 is one load and 1,000 documents at the month's mean time each."""
     by_model = pairs.groupby("model")
     table = pooled(pairs).assign(
         documents=by_model.size(),
@@ -112,52 +110,56 @@ def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
     per_1000 = table["load_seconds"] + 1000 * table["scoring_seconds"] / table["documents"]
     table["usd_per_1000"] = per_1000 * usd_per_hour / 3600
     table["size_gb"] = pd.Series({model.name: model.size_gb for model in models})
+    table["precision"] = pd.Series({model.name: model.precision for model in models})
+    table["moe"] = pd.Series({model.name: model.moe for model in models})
     return table.sort_values("score", ascending=False)
-
-
-def rank_label(low: int, high: int) -> str:
-    """A rank range as the tables show it: "3", or "4\u20135" when resamples disagree."""
-    return f"{low}" if low == high else f"{low}\u2013{high}"
 
 
 def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
     """The README's ranking, best first, as a Markdown table."""
     shown = pd.DataFrame(
         {
-            "Rank": [
-                rank_label(low, high) for low, high in zip(table["rank_low"], table["rank_high"], strict=True)
-            ],
+            "Rank": range(1, len(table) + 1),
             "Model": [labels[name] for name in table.index],
             "Score": table["score"].map("{:.3f}".format).to_numpy(),
+            "Size (GB)": table["size_gb"].map("{:.1f}".format).to_numpy(),
             "Cost per 1,000 documents": table["usd_per_1000"].map("${:.2f}".format).to_numpy(),
+            "Precision": table["precision"].to_numpy(),
+            "Mixture of experts": table["moe"].map({True: "Yes", False: "No"}).to_numpy(),
         }
     )
-    return shown.to_markdown(index=False, colalign=("right", "left", "right", "right"), disable_numparse=True)
+    aligned = ("right", "left", "right", "right", "right", "left", "left")
+    return shown.to_markdown(index=False, colalign=aligned, disable_numparse=True)
 
 
-def rank_ranges(
-    pairs: pd.DataFrame, order: list[str], resamples: int = 10_000
-) -> tuple[list[int], list[int]]:
-    """Each model's rank as the middle 95% of its ranks over bootstrap resamples (documents drawn with
-    replacement within each domain, every model scored on the same draws, as one text): (low, high), the
-    same when every resample agrees. Within a draw every model shares the documents, so the lowest total
-    loss is the best score. It treats documents as independent, though several come from one source."""
-    nats = pairs.assign(nats=pairs["cross_entropy"] * pairs["bytes"])  # each pair's loss, not per byte
-    document_loss = nats.pivot(index="doc_id", columns="model", values="nats")[order]
-    domains = pairs.groupby("doc_id")["domain"].first().loc[document_loss.index].to_numpy()
-    rng = np.random.default_rng(0)
-    loss = np.zeros((resamples, len(order)))
-    for domain in sorted(set(domains)):  # every resample keeps each domain's document count
-        rows = np.flatnonzero(domains == domain)
-        draws = rows[rng.integers(len(rows), size=(resamples, len(rows)))]
-        loss += document_loss.to_numpy()[draws].sum(axis=1)
-    ranks = loss.argsort(axis=1).argsort(axis=1) + 1
-    low, high = np.quantile(ranks, [0.025, 0.975], axis=0, method="inverted_cdf")
-    return low.astype(int).tolist(), high.astype(int).tolist()
+def swap_gap(pairs: pd.DataFrame, order: list[str]) -> float:
+    """How close in score two models must be for another month's documents to plausibly swap them: twice
+    the standard error of the score gap between neighbours in the ranking (order, best first), the median
+    over the neighbouring pairs. Documents are the unit. A gap is a ratio, the two models' difference in
+    total loss over the baseline's total loss, so its error comes from the ratio's linearized residuals:
+    how far each document's difference is from its share of the gap. It treats documents as independent."""
+    nats = pairs.assign(loss=pairs["cross_entropy"] * pairs["bytes"], base=pairs["baseline"] * pairs["bytes"])
+    loss = nats.pivot(index="doc_id", columns="model", values="loss")[order]
+    base = nats.groupby("doc_id")["base"].first().loc[loss.index].to_numpy()  # each document's baseline loss
+    # [document, pair]: the worse neighbour's loss less the better's
+    difference = np.diff(loss.to_numpy(), axis=1)
+    residual = difference - np.outer(base, difference.sum(axis=0) / base.sum())
+    documents = len(base)
+    error = np.sqrt(documents / (documents - 1) * (residual**2).sum(axis=0)) / base.sum()
+    return float(2 * np.median(error))
 
 
-def replace_table(readme: str, table: str) -> str:
-    """The README with the text between its results markers replaced by table."""
+def swap_note(gap: float) -> str:
+    """The sentence under the README's ranking: the swap gap, to one significant figure."""
+    about = np.format_float_positional(gap, precision=1, unique=False, fractional=False, trim="-")
+    return (
+        f"Models within about {about} of each other could swap on another month's posts: "
+        "the ranking is noisy."
+    )
+
+
+def replace_table(readme: str, ranked: str) -> str:
+    """The README with the text between its results markers replaced by ranked: the ranking and its note."""
     before, rest = readme.split(START)
     _, after = rest.split(END)
-    return f"{before}{START}\n{table}\n{END}{after}"
+    return f"{before}{START}\n{ranked}\n{END}{after}"

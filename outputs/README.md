@@ -3,7 +3,7 @@
 - `results/`: `et report` makes these from `scores/`, except `hard-words.md`. In git.
   - `documents.csv`: each document's domain, bytes and baseline cross-entropy per byte.
   - `pairs.csv`: each (document, model)'s cross-entropy per byte and scoring seconds.
-  - `models.csv`: the README table, with each model's rank range, load and scoring seconds, cost and size.
+  - `models.csv`: the README table's rows, best first, with each model's cross-entropy per byte, load and scoring seconds and the month's cost.
   - `example_score.json`: one pair as `scores/` keeps it: the first document, scored by apertus-8b, which `make one` reproduces.
   - `hard-words.md`: each of November 2026's posts with its score and ten hardest words. Not from `et report`: made once, with the Shannon Game's word code.
 - `scores/`: one `<doc_id>/<model>.json` per pair, from `et score` or Modal. Not in git: 0.4 GB after November 2026, so a fresh clone needs `make all` before `et report`.

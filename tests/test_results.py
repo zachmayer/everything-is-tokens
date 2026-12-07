@@ -1,7 +1,6 @@
 import math
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pytest
 
@@ -85,8 +84,9 @@ def test_the_ranking_is_a_markdown_table_best_first() -> None:
             "score": [0.87, 0.85],
             "cross_entropy": [0.334, 0.35],
             "usd_per_1000": [2.37, 0.9],
-            "rank_low": [1, 1],
-            "rank_high": [2, 2],
+            "size_gb": [62.5, 13.75],
+            "precision": ["bfloat16", "MXFP4"],
+            "moe": [False, True],
         },
         index=["big", "small"],
     )
@@ -95,13 +95,28 @@ def test_the_ranking_is_a_markdown_table_best_first() -> None:
         "Rank",
         "Model",
         "Score",
+        "Size (GB)",
         "Cost per 1,000 documents",
+        "Precision",
+        "Mixture of experts",
+    ]
+    assert [cell.strip() for cell in lines[2].strip("|").split("|")] == [
+        "1",
+        "big",
+        "0.870",
+        "62.5",
+        "$2.37",
+        "bfloat16",
+        "No",
     ]
     assert [cell.strip() for cell in lines[3].strip("|").split("|")] == [
-        "1\u20132",
+        "2",
         "small (chat)",
         "0.850",
+        "13.8",
         "$0.90",
+        "MXFP4",
+        "Yes",
     ]
 
 
@@ -118,29 +133,50 @@ def test_replace_table_needs_the_markers() -> None:
         results.replace_table("no markers", "new")
 
 
-def test_rank_ranges_tell_a_clear_lead_from_a_tie() -> None:
-    rng = np.random.default_rng(1)
-    rows = []
-    for doc in range(40):
-        difficulty, domain = rng.uniform(0.5, 1.5), ("code", "news")[doc % 2]
-        for name, edge in (("leader", 0.0), ("twin_a", 0.2), ("twin_b", 0.2)):
-            noise = rng.normal(0, 0.01)
-            loss = difficulty + edge + noise
-            rows.append(
-                {"doc_id": f"d{doc}", "domain": domain, "bytes": 1000, "model": name, "cross_entropy": loss}
-            )
-    low, high = results.rank_ranges(pd.DataFrame(rows), ["leader", "twin_a", "twin_b"], resamples=2000)
-    assert (low[0], high[0]) == (1, 1)
-    assert (low[1:], high[1:]) == ([2, 2], [3, 3])
-
-
-def test_rank_ranges_rank_each_resample_as_one_text() -> None:
-    # One document per domain, so every resample is these two. The short one favours a by more per byte
-    # than the long one favours b, but b's total loss is lower: 1,150 nats against 1,200.
+def swap_pairs(loss: dict[str, list[float]], baseline: list[float]) -> pd.DataFrame:
+    """One row per (document, model): 100-byte documents with these cross-entropies per byte."""
     rows = [
-        {"doc_id": "long", "domain": "law", "bytes": 1000, "model": "a", "cross_entropy": 1.1},
-        {"doc_id": "long", "domain": "law", "bytes": 1000, "model": "b", "cross_entropy": 1.0},
-        {"doc_id": "short", "domain": "news", "bytes": 100, "model": "a", "cross_entropy": 1.0},
-        {"doc_id": "short", "domain": "news", "bytes": 100, "model": "b", "cross_entropy": 1.5},
+        {
+            "doc_id": f"d{doc}",
+            "bytes": 100,
+            "model": name,
+            "cross_entropy": per_byte,
+            "baseline": baseline[doc],
+        }
+        for name, losses in loss.items()
+        for doc, per_byte in enumerate(losses)
     ]
-    assert results.rank_ranges(pd.DataFrame(rows), ["a", "b"], resamples=50) == ([2, 1], [2, 1])
+    return pd.DataFrame(rows)
+
+
+def test_the_swap_gap_is_twice_the_standard_error_of_the_neighbours_score_gap() -> None:
+    # b loses 0, 10, 0 and 10 nats more than a, against a baseline of 200 nats a document: a gap of 20 / 800,
+    # which every document would share as 5 nats. The residuals are -5, 5, -5 and 5.
+    pairs = swap_pairs({"a": [1.0, 1.0, 1.0, 1.0], "b": [1.0, 1.1, 1.0, 1.1]}, [2.0, 2.0, 2.0, 2.0])
+    assert math.isclose(results.swap_gap(pairs, ["a", "b"]), 2 * math.sqrt(4 / 3 * 100) / 800)
+
+
+def test_a_gap_every_document_shares_cannot_swap() -> None:
+    # b loses a tenth of the baseline more than a on every document, long or short
+    pairs = swap_pairs({"a": [1.0, 2.0, 3.0], "b": [1.2, 2.4, 3.1]}, [2.0, 4.0, 1.0])
+    assert math.isclose(results.swap_gap(pairs, ["a", "b"]), 0.0, abs_tol=1e-12)
+
+
+def test_the_swap_gap_is_the_median_over_neighbouring_pairs() -> None:
+    steady, noisy = [1.1, 1.1, 1.1, 1.1], [1.2, 1.4, 1.2, 1.4]
+    pairs = swap_pairs(
+        {"a": [1.0, 1.0, 1.0, 1.0], "b": steady, "c": noisy, "d": [x + 0.1 for x in noisy]}, [2.0] * 4
+    )
+    one = results.swap_gap(swap_pairs({"b": steady, "c": noisy}, [2.0] * 4), ["b", "c"])
+    assert one > 0
+    # a-b and c-d never move; b-c does: the median of 0, one and 0
+    assert math.isclose(results.swap_gap(pairs, ["a", "b", "c", "d"]), 0.0, abs_tol=1e-12)
+    assert math.isclose(results.swap_gap(pairs, ["a", "b", "c"]), one / 2)  # of two pairs: their mean
+
+
+def test_the_swap_note_gives_the_gap_to_one_significant_figure() -> None:
+    assert results.swap_note(0.00104) == (
+        "Models within about 0.001 of each other could swap on another month's posts: the ranking is noisy."
+    )
+    assert "about 0.003 of" in results.swap_note(0.0026)
+    assert "about 0.00005 of" in results.swap_note(0.000049)
