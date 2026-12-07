@@ -14,7 +14,7 @@ from everything_is_tokens.score import cache, gpu_usd_per_hour
 
 RESULTS = Path("outputs/results")
 README = Path("README.md")
-CHART = Path("docs/charts/all.svg")  # the README's: each model's score against its cost
+CHART = Path("docs/charts/all.svg")  # the README's: each model's score against its size
 EXAMPLE_MODEL = "apertus-8b"  # make one's default; its score of the first document goes in git as an example
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 PAIR_COLUMNS = ["doc_id", "model", "cross_entropy", "seconds"]
@@ -24,7 +24,7 @@ DOCUMENT_COLUMNS = ["doc_id", "domain", "bytes", "baseline"]
 def report() -> None:
     """Write documents.csv, pairs.csv, models.csv and example_score.json (one pair's raw scores, as
     outputs/scores/ keeps them) to outputs/results/, the ranking into README.md, and the README's chart
-    of score against cost (docs/charts/all.svg)."""
+    of score against size (docs/charts/all.svg)."""
     models, documents = inputs.load()
     scored = pairs(models, documents)
     labels = {model.name: model.name if model.base else f"{model.name} (chat)" for model in models}
@@ -42,7 +42,7 @@ def report() -> None:
     CHART.parent.mkdir(parents=True, exist_ok=True)
     # the chart's labels drop "-base" (only chat models are marked) to leave room in its crowded middle
     short = {model.name: labels[model.name].replace("-base", "", 1) for model in models}
-    frontier_chart(table.rename(index=short), "usd_per_1000", CHART)
+    frontier_chart(table.rename(index=short), CHART)
 
 
 def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:

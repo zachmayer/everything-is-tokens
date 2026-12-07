@@ -11,4 +11,4 @@
   - A pair is rescored when its document's text changes, when `SCORING` changes, or when its model's `hf`, `revision`, `gpu`, `start_token` or `trust_remote_code` changes in `inputs/models.toml`. `SCORING`, in `src/everything_is_tokens/score/__init__.py`, names the vLLM and transformers versions, `SCORER_VERSION`, the dtype and the window.
 - `cache/`: raw downloads from collection, one folder per source. Clear a source's folder to fetch it again. Not in git: 3 MB after November 2026.
 
-`et report` also writes the README's ranking and its chart, `docs/charts/all.svg`: each model's score against its cost.
+`et report` also writes the README's ranking and its chart, `docs/charts/all.svg`: each model's score against its size.

@@ -1,29 +1,29 @@
-"""The charts: each model's score against its cost per 1,000 documents, or against its size, with the
-Pareto frontier (the models no other model beats on both)."""
+"""The chart: each model's score against the size of its weights, with the Pareto frontier (the models no
+other model beats on both) and the mixture-of-experts models marked."""
 
 from pathlib import Path
 
 import matplotlib as mpl
 from adjustText import adjust_text
+from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter, LogLocator, NullLocator
+from matplotlib.transforms import Bbox
 from pandas import DataFrame
 
-FRONTIER = "#257de0"  # marks only; text stays in the ink colors
-DOMINATED = "#9c9c9c"
-INK = "#191919"
-MUTED = "#666666"
+# The two kinds of model: each has its own color and its own marker, so neither carries the kind alone.
+DENSE = ("Dense", "#257de0", "o", 8)
+EXPERTS = ("Mixture of experts", "#f47230", "D", 7)  # a diamond this size covers what the circle does
+MARKER = 4  # half a marker, in points; its white ring reaches a point further
+RULE = "#9c9c9c"
+INK = "#191919"  # text stays in the ink colors, whatever it labels
+MUTED = "#666666"  # and the frontier line, which belongs to neither kind of model
 SURFACE = "#ffffff"
-# Each chart's x-axis, on a log scale: the column it plots, its label, and how a tick reads.
-AXES = {
-    "usd_per_1000": ("Cost per 1,000 documents (US$ of GPU time at Modal list prices)", "${:g}"),
-    "size_gb": ("Size of the weights as scored (GB)", "{:g} GB"),
-}
 
 
 def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
-    """Names of the (cost, loss) points that no other point matches or beats on both, cheapest first;
+    """Names of the (size, loss) points that no other point matches or beats on both, smallest first;
     lower is better on both."""
     frontier, best = [], float("inf")
     for name, (_, loss) in sorted(points.items(), key=lambda item: item[1]):
@@ -33,55 +33,46 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
     return frontier
 
 
-def frontier_chart(models: DataFrame, x: str, path: Path) -> None:
-    """An SVG scatter of score against x (a key of AXES), one point per row (index: the label to show;
-    columns score and x), the frontier as a step line with its models named; the tables name the rest. The
-    log scale spreads out the small, cheap models. The SVG is byte-identical for the same rows."""
-    label, tick = AXES[x]
+def frontier_chart(models: DataFrame, path: Path) -> None:
+    """An SVG scatter of score against size_gb, one point per row (index: the label to show; columns score,
+    size_gb and moe, whether the model is a mixture of experts), the frontier as a step line with its
+    models named where a label fits; the table names them all. The log scale spreads out the small
+    models. The SVG is byte-identical for the same rows."""
     points = {
-        name: (value, score)
-        for name, value, score in zip(models.index, models[x], models["score"], strict=True)
+        name: (size, score)
+        for name, size, score in zip(models.index, models["size_gb"], models["score"], strict=True)
     }
-    frontier = pareto({name: (cost, -value) for name, (cost, value) in points.items()})
+    frontier = pareto({name: (size, -score) for name, (size, score) in points.items()})
     figure = Figure(figsize=(9, 8), facecolor=SURFACE)
     FigureCanvasAgg(figure)  # adjust_text measures labels with this canvas's renderer
     axes = figure.add_subplot()
     axes.set_xscale("log")
     axes.xaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
     axes.xaxis.set_minor_locator(NullLocator())
-    axes.xaxis.set_major_formatter(FuncFormatter(lambda value, _: tick.format(value)))
+    axes.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g} GB"))
     axes.step(
         [points[name][0] for name in frontier],
         [points[name][1] for name in frontier],
         where="post",
-        color=FRONTIER,
+        color=MUTED,
         linewidth=2,
         zorder=1,
         label="Pareto frontier",
     )
-    for name, (cost, score) in points.items():
-        on_frontier = name in frontier
+    for (label, color, marker, size), experts in ((DENSE, False), (EXPERTS, True)):
+        rows = models[models["moe"] == experts]
         axes.plot(
-            cost,
-            score,
-            "o",
-            markersize=8,
-            color=FRONTIER if on_frontier else DOMINATED,
+            rows["size_gb"],
+            rows["score"],
+            marker,
+            markersize=size,
+            color=color,
             markeredgecolor=SURFACE,
             markeredgewidth=2,
             zorder=2,
+            label=label,
         )
-    texts = [axes.text(*points[name], name, fontsize=8, color=INK) for name in frontier]
-    adjust_text(  # labels move off every point, not just off each other
-        texts,
-        x=[cost for cost, _ in points.values()],
-        y=[score for _, score in points.values()],
-        ax=axes,
-        expand=(1.2, 1.5),
-        iter_lim=500,  # a fixed number of passes, not adjust_text's default one second, so the SVG repeats
-        arrowprops={"arrowstyle": "-", "color": DOMINATED, "linewidth": 0.5},
-    )
-    axes.set_xlabel(label, color=INK)
+    axes.set_xlabel("Size of the weights as scored (GB)", color=INK)
     axes.set_ylabel("Score (0 = English token frequencies, 1 = perfect)", color=INK)
     axes.tick_params(colors=MUTED)
     axes.grid(color="#e5e5e5", linewidth=0.5)
@@ -89,13 +80,50 @@ def frontier_chart(models: DataFrame, x: str, path: Path) -> None:
     for side in ("top", "right"):
         axes.spines[side].set_visible(False)
     for side in ("left", "bottom"):
-        axes.spines[side].set_color(DOMINATED)
+        axes.spines[side].set_color(RULE)
     axes.legend(frameon=False, labelcolor=INK, loc="lower right")
+    figure.tight_layout()  # the axes take their final place before the labels are fitted into them
+    # A frontier has nothing above and to the left of it, so each label starts there, off its point's corner.
+    texts = [
+        axes.text(*points[name], name, fontsize=8, color=INK, ha="right", va="bottom") for name in frontier
+    ]
+    placed = list(points.values())
+    to_data = axes.transData.inverted()  # adjust_text takes the boxes to avoid in data coordinates
+    labels, leaders = adjust_text(  # labels move off each other and off every marker and its ring
+        texts,
+        objects=[box.transformed(to_data) for box in marker_boxes(axes, placed, MARKER + 1)],
+        ax=axes,
+        expand=(1.2, 1.8),  # the room each label keeps, as a multiple of its width and height
+        force_pull=(0.005, 0.005),  # half adjust_text's pull back to the point: a clear label stays put
+        prevent_crossings=False,  # adjust_text calls it experimental, and it left more labels colliding
+        iter_lim=500,  # a fixed number of passes, not adjust_text's default one second, so the SVG repeats
+        arrowprops={"arrowstyle": "-", "color": RULE, "linewidth": 0.5},
+    )
+    fits = fitting([label.get_window_extent() for label in labels], marker_boxes(axes, placed, MARKER))
+    dropped = [label for label, fit in zip(labels, fits, strict=True) if not fit]  # the table names them
+    for artist in [*dropped, *(leader for leader in leaders if leader.patchA in dropped)]:
+        artist.remove()
     save(figure, path)
+
+
+def marker_boxes(axes: Axes, points: list[tuple[float, float]], reach: float) -> list[Bbox]:
+    """The square reaching this many points (1/72 inch) each way from each point, in pixels."""
+    pixels = reach * axes.figure.dpi / 72
+    return [Bbox([centre - pixels, centre + pixels]) for centre in axes.transData.transform(points)]
+
+
+def fitting(labels: list[Bbox], markers: list[Bbox]) -> list[bool]:
+    """Whether each label's box fits, in order: it overlaps no marker and no label that fit before it.
+    adjust_text gets most labels clear; one it leaves on a marker or on another label isn't drawn."""
+    taken, fits = list(markers), []
+    for box in labels:
+        fits.append(not any(box.overlaps(other) for other in taken))
+        if fits[-1]:
+            taken.append(box)
+    return fits
 
 
 def save(figure: Figure, path: Path) -> None:
     """The same SVG bytes for the same figure."""
-    figure.tight_layout()
     with mpl.rc_context({"svg.hashsalt": "everything-is-tokens", "svg.fonttype": "none"}):
         figure.savefig(path, format="svg", metadata={"Date": None})

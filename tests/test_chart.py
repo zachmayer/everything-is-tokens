@@ -3,8 +3,9 @@ from pathlib import Path
 import pandas as pd
 from hypothesis import given
 from hypothesis import strategies as st
+from matplotlib.transforms import Bbox
 
-from everything_is_tokens.chart import frontier_chart, pareto
+from everything_is_tokens.chart import fitting, frontier_chart, pareto
 
 POINTS = st.dictionaries(
     st.text(alphabet="abcdefgh", min_size=1, max_size=3),
@@ -31,13 +32,27 @@ def test_the_frontier_is_exactly_the_undominated_points(points: dict[str, tuple[
 
 def test_the_chart_is_the_same_svg_every_time(tmp_path: Path) -> None:
     rows = pd.DataFrame(
-        {"usd_per_1000": [0.5, 1.5, 1.6], "size_gb": [2.0, 60.0, 9.5], "score": [0.80, 0.85, 0.82]},
-        index=["cheap", "best", "dominated"],
+        {"size_gb": [2.0, 60.0, 70.0], "score": [0.80, 0.85, 0.82], "moe": [False, False, True]},
+        index=["small", "best", "dominated"],
     )
-    frontier_chart(rows, "usd_per_1000", tmp_path / "a.svg")
-    frontier_chart(rows, "usd_per_1000", tmp_path / "b.svg")
+    frontier_chart(rows, tmp_path / "a.svg")
+    frontier_chart(rows, tmp_path / "b.svg")
     assert (tmp_path / "a.svg").read_bytes() == (tmp_path / "b.svg").read_bytes()
-    assert "best" in (tmp_path / "a.svg").read_text()
-    assert "dominated" not in (tmp_path / "a.svg").read_text()  # only the frontier is named
-    frontier_chart(rows, "size_gb", tmp_path / "size.svg")
-    assert "Size of the weights" in (tmp_path / "size.svg").read_text()
+    svg = (tmp_path / "a.svg").read_text()
+    assert "best" in svg
+    assert "dominated" not in svg  # only the frontier is named
+    assert "Size of the weights" in svg
+    assert "Dense" in svg  # the legend names both kinds of model
+    assert "Mixture of experts" in svg
+    assert "#257de0" in svg  # and each kind has its own color
+    assert "#f47230" in svg
+
+
+def test_a_label_left_on_a_marker_or_on_a_kept_label_does_not_fit() -> None:
+    marker = Bbox([[0, 0], [8, 8]])
+    on_marker = Bbox([[6, 6], [40, 16]])
+    clear = Bbox([[10, 20], [50, 30]])
+    on_clear = Bbox([[45, 25], [90, 35]])
+    on_the_dropped_one_only = Bbox([[20, 9], [60, 18]])
+    labels = [on_marker, clear, on_clear, on_the_dropped_one_only]
+    assert fitting(labels, [marker]) == [False, True, False, True]

@@ -75,7 +75,7 @@ Scores range 0-1. Higher = more intelligent.
 Models within about 0.001 of each other could swap on another month's posts: the ranking is noisy.
 <!-- results:end -->
 
-![Score against cost per 1,000 documents, with the Pareto frontier](docs/charts/all.svg)
+![Score against size in GB, with the Pareto frontier and the mixture-of-experts models marked](docs/charts/all.svg)
 
 ## Details
 
