@@ -64,6 +64,20 @@ def test_pairs_and_models_average_over_documents_and_rank_best_first(
     assert list(views["all"].index) == list(table.index)
 
 
+def test_documents_of_one_domain_get_no_table_of_their_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work_in(tmp_path, monkeypatch)
+    documents = [
+        Document("news_a_1", "# T\nword", domain="news"),
+        Document("news_b_2", "# T\nword", domain="news"),
+    ]
+    only = model("only")
+    for document in documents:
+        save(only, document, 4, 0.1)
+    assert list(results.views(results.pairs([only], documents), [only])) == ["all"]
+
+
 def test_pairs_names_every_unscored_pair(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     work_in(tmp_path, monkeypatch)
     documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]

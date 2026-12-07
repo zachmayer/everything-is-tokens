@@ -3,6 +3,7 @@
 - Each module in sources/ finds one kind of document. Its find(month, limit) yields the URLs of up to
   limit documents per domain first published in the month, each one its fetch() and check() accept;
   its fetch(url) returns the document at a URL as an Item, or why it can't be one.
+- IN_USE names the sources a month's collection runs. The other modules are kept, not run.
 - find() below lists each source's documents in inputs/documents.csv (domain, source, URL, file), and
   fetch() below writes each listed document to inputs/documents/. Adding a row adds a document.
 - The rest is shared by the sources: fetching through a cache (outputs/cache/), turning HTML (pandoc),
@@ -59,6 +60,9 @@ DOMAINS = {
 }  # fmt: skip
 
 SOURCES = tuple(module.name for module in pkgutil.iter_modules(sources.__path__))
+# The sources a month's collection runs when none is named: the documents are one author's posts. The
+# other modules in sources/ are kept, not run.
+IN_USE = ("substack",)
 MANIFEST = Path("inputs/documents.csv")  # the month's documents, one row each
 
 

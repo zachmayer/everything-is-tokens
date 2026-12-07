@@ -32,18 +32,19 @@ def month(_context: click.Context, _parameter: click.Parameter, value: str) -> s
 @click.option("--month", required=True, callback=month, help="YYYY-MM: documents first published that month.")
 @click.option("--limit", default=50, show_default=True, help="Most documents per domain.")
 def find_command(sources: tuple[str, ...], month: str, limit: int) -> None:
-    """List MONTH's documents in inputs/documents.csv, one row each (domain, source, URL, file): every
-    source, or just SOURCES (module names in src/everything_is_tokens/collect/sources/)."""
-    collect.find(month, sources or collect.SOURCES, limit)
+    """List MONTH's documents in inputs/documents.csv, one row each (domain, source, URL, file): from the
+    sources in use (IN_USE in collect/__init__.py), or just SOURCES (module names in
+    src/everything_is_tokens/collect/sources/)."""
+    collect.find(month, sources or collect.IN_USE, limit)
 
 
 @main.command("collect")
 @click.argument("sources", nargs=-1, type=click.Choice(collect.SOURCES))
 @click.option("--month", required=True, callback=month, help="YYYY-MM: documents first published that month.")
 def collect_command(sources: tuple[str, ...], month: str) -> None:
-    """Write a document to inputs/documents/ for every row of inputs/documents.csv not written yet: every
-    source, or just SOURCES. Trash a document to fetch it again."""
-    collect.fetch(month, sources or collect.SOURCES)
+    """Write a document to inputs/documents/ for every row of inputs/documents.csv not written yet: the
+    sources in use, or just SOURCES. Trash a document to fetch it again."""
+    collect.fetch(month, sources or collect.IN_USE)
 
 
 @main.command("score")

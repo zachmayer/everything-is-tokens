@@ -16,7 +16,8 @@ RESULTS = Path("outputs/results")
 README = Path("README.md")
 PAGE_TEMPLATE = Path(__file__).with_name("page.html")
 PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
-# For all documents and each domain: <key>.svg against cost (all.svg is the README's), <key>-size.svg size
+# For all documents, and each domain when there are several: <key>.svg against cost (all.svg is the
+# README's), <key>-size.svg against size
 CHARTS = Path("docs/charts")
 EXAMPLE_MODEL = "apertus-8b"  # make one's default; its score of the first document goes in git as an example
 START, END = "<!-- results:start -->", "<!-- results:end -->"
@@ -27,7 +28,7 @@ DOCUMENT_COLUMNS = ["doc_id", "domain", "bytes", "baseline"]
 def report() -> None:
     """Write documents.csv, pairs.csv, models.csv and example_score.json (one pair's raw scores, as
     outputs/scores/ keeps them) to outputs/results/, the ranking into README.md, and the domain page
-    (docs/index.html) with a cost chart for all the documents and for each domain (docs/charts/)."""
+    (docs/index.html) with a cost chart and a size chart for each of its views (docs/charts/)."""
     models, documents = inputs.load()
     month = documents[0].published[:7]  # inputs.load checked that every document shares it
     scored = pairs(models, documents)
@@ -118,9 +119,11 @@ def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
 
 
 def views(pairs: pd.DataFrame, models: list[Model]) -> dict[str, pd.DataFrame]:
-    """The model table, with each model's rank range, for all the documents ("all") and for each domain's
-    documents alone."""
-    subsets = {"all": pairs} | {str(domain): group for domain, group in pairs.groupby("domain")}
+    """The model table, with each model's rank range, for all the documents ("all") and, when they span
+    more than one domain, for each domain's documents alone: a lone domain's table would repeat "all"."""
+    subsets = {"all": pairs}
+    if pairs["domain"].nunique() > 1:
+        subsets |= {str(domain): group for domain, group in pairs.groupby("domain")}
     tables = {}
     for key, subset in subsets.items():
         table = model_table(subset, models)

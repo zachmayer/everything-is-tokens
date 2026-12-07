@@ -1,10 +1,8 @@
 # Everything is Tokens Benchmark
 
-> **Trial branch.** Its only documents are the 22 posts Zvi Mowshowitz published on [Don't Worry About the Vase](https://thezvi.substack.com/) in November 2026: one author, whose own prose a blind read scored as human in every post. The posts are scored whole, with the text he quotes and his links' addresses. [Each post's score and its ten hardest words](outputs/results/hard-words.md). `main` scores 616 documents in 13 domains.
-
 Simple, effective benchmark for local LLMs, runable on a single workstation or a high-memory laptop.
 
-Scores range 0-1. Higher = more intelligent, across many domains.
+Scores range 0-1. Higher = more intelligent.
 
 <!-- results:start -->
 |   Rank | Model                                  |   Score |   Cost per 1,000 documents |
@@ -77,7 +75,7 @@ Scores range 0-1. Higher = more intelligent, across many domains.
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](docs/charts/all.svg)
 
-[Scores by domain](https://zachmayer.github.io/everything-is-tokens/)
+[Scores, cost and size, with a filter for your GPU's memory](https://zachmayer.github.io/everything-is-tokens/)
 
 ## Details
 
@@ -85,7 +83,7 @@ LLMs are fundamentally next-token predictors. This is their core skill, and it i
 
 That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each token, and score its predicted probabilities against the actual tokens with cross-entropy.
 
-The easiest way to get out-of-sample texts is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a set of models from October 2026 or before on documents first published in November 2026. 
+The easiest way to get out-of-sample texts is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a set of models from October 2026 or before on the 22 posts Zvi Mowshowitz published on [Don't Worry About the Vase](https://thezvi.substack.com/) in November 2026: well-written, hard-to-predict text that no AI wrote, in a field I know well enough to debug by reading. 
 
 ## Loss
 
