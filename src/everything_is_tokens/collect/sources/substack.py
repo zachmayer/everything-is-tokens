@@ -136,11 +136,12 @@ def find(month: str, limit: int) -> Iterator[str]:
         sitemap = http_get(f"{publication.site}/sitemap.xml").decode("utf-8")
         changed = [url for url, day in sitemap_posts(sitemap) if day >= first_day]
         for url in sorted(changed, key=url_hash):
-            if taken == limit:
-                return
             item = fetch(url)
             if reason := item if isinstance(item, str) else check(item, month):
                 skip(url, reason)
                 continue
+            if taken == limit:  # the documents are every post of the month: never a silent cut
+                msg = f"{publication.site} has more than {limit} posts in {month}: raise --limit"
+                raise ValueError(msg)
             taken += 1
             yield url

@@ -179,4 +179,5 @@ def test_find_takes_the_posts_changed_since_the_month_began_that_were_published_
     assert list(substack.find("2026-11", 50)) == [f"{SITE}/p/november"]
     assert sorted(asked) == ["december", "edited", "november"]
     assert list(substack.find("2026-12", 50)) == [f"{SITE}/p/december"]
-    assert list(substack.find("2026-11", 0)) == []
+    with pytest.raises(ValueError, match="more than 0 posts in 2026-11"):  # never a silent cut
+        list(substack.find("2026-11", 0))
