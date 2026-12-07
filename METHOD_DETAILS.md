@@ -4,7 +4,7 @@
 
 ## Documents
 
-**This branch is a trial on one author.** Its only documents are the 22 posts Zvi Mowshowitz published on Don't Worry About the Vase in November 2026 (the `substack` source, domain `commentary`), in place of the 616 documents in 13 domains that `main` scores and the rest of this section describes. The point is text no AI wrote: a blind read by Claude Opus scored every post's own prose 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for November's Global Voices articles read beside them. Just over half of the posts' text is quoted from other people.
+**This branch is a trial on one author.** Its only documents are the 22 posts Zvi Mowshowitz published on Don't Worry About the Vase in November 2026 (the `substack` source, domain `commentary`), in place of the 616 documents in 13 domains that `main` scores and the rest of this section describes. The point is text no AI wrote: a blind read by Claude Opus scored every post's own prose 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for November's Global Voices articles read beside them. Just over half of the posts' text is quoted from other people, and an eighth is link addresses; the posts are scored whole. Each post's score and ten hardest words are in [outputs/results/hard-words.md](outputs/results/hard-words.md).
 
 The target is 50 full-length documents in each of 13 domains, all first published in the month. November 2026 has 616: 48 to 50 per domain, except specs with 25 (at most two proposals per project). Collecting runs once the month is over:
 
