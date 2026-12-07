@@ -48,11 +48,13 @@ def downloader(*, gated: bool) -> modal.Function:
 @app.function(timeout=4 * 3600, volumes={HF_HOME: weights.read_only()}, env=GPU_ENV, block_network=True)
 def score_texts(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
     """engine.score on a GPU (the model's own, set per call)."""
+    weights.reload()  # a container kept from an earlier model mounted the Volume before this one's download
     yield from engine.score(spec, texts)
 
 
 @app.function(timeout=3600, volumes={HF_HOME: weights.read_only()}, env=GPU_ENV, block_network=True)
 def calibrate_on_gpu(spec: ModelSpec, text: str) -> list[Candidate]:
+    weights.reload()  # as in score_texts
     return engine.calibrate(spec, text)
 
 
