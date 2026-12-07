@@ -4,6 +4,8 @@
 
 ## Documents
 
+**This branch is a trial on one author.** Its only documents are the 22 posts Zvi Mowshowitz published on Don't Worry About the Vase in November 2026 (the `substack` source, domain `commentary`), in place of the 616 documents in 13 domains that `main` scores and the rest of this section describes. The point is text no AI wrote: a blind read by Claude Opus scored every post's own prose 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for November's Global Voices articles read beside them. Just over half of the posts' text is quoted from other people.
+
 The target is 50 full-length documents in each of 13 domains, all first published in the month. November 2026 has 616: 48 to 50 per domain, except specs with 25 (at most two proposals per project). Collecting runs once the month is over:
 
 1. `et find --month YYYY-MM` runs each source module in `src/everything_is_tokens/collect/sources/` and lists its documents in `inputs/documents.csv`: one row per document, with its domain, source, URL and file name.
@@ -24,6 +26,7 @@ Collecting needs `gh auth login` (for GitHub) and `pdftotext` (`make install` in
 | dialogue | `dialogue` | UK committee evidence and Hansard; US Congressional Record |
 | fiction | `fiction` | SCP Wiki, Backrooms wiki, Wanderers' Library |
 | specs | `specs` | Design proposals from open-source projects (PEPs, Rust RFCs, KEPs, EIPs, BIPs and others) |
+| commentary | `substack` | Every post of the month from Don't Worry About the Vase (Zvi Mowshowitz), its links kept with their addresses |
 
 Every document:
 
@@ -33,7 +36,7 @@ Every document:
 
 The source modules skip translations, reposts, earlier drafts (a code file or proposal with commits from before the month) and text that says an AI helped write it. The AI check is crude: it looks for an AI tool named as used in papers, code and specs, and for Wikipedia's AI-generated tag. News, fiction, law, finance and dialogue get no AI check. A new document can still quote older text.
 
-Each document keeps its source's license, named in its front matter with the authors where the license asks for them. Every source's license allows modified copies, since converting to Markdown changes the text's format.
+Each document keeps its source's license, named in its front matter with the authors where the license asks for them. Every source's license allows modified copies, since converting to Markdown changes the text's format, but one: Don't Worry About the Vase has no license. Its [About page](https://thezvi.substack.com/about) lets anyone republish a post who names Zvi Mowshowitz as the author and links back to it, and says nothing of modified copies.
 
 ### Papers
 

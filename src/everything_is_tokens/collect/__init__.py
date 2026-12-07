@@ -55,7 +55,7 @@ class Item:
 
 DOMAINS = {
     "code", "math", "science", "biomed", "social", "law", "finance",
-    "reference", "news", "dialogue", "fiction", "specs", "multilingual",
+    "reference", "news", "dialogue", "fiction", "specs", "multilingual", "commentary",
 }  # fmt: skip
 
 SOURCES = tuple(module.name for module in pkgutil.iter_modules(sources.__path__))
@@ -168,17 +168,30 @@ PANDOC_ARGS = ["--wrap=none", "--quiet", f"--lua-filter={Path(__file__).with_nam
 NO_LANGUAGE = "nolanguage"  # the class fence_code gives a <pre> with no language, dropped after
 
 
-def html_to_markdown(html: str) -> str:
-    """CommonMark with pipe tables and $TeX$ math, unwrapped. Links keep only their text; images,
-    scripts, styles and navigation go. Remove a source's own boilerplate before calling this."""
+def html_to_markdown(html: str, *, links: bool = False) -> str:
+    """CommonMark with pipe tables and $TeX$ math, unwrapped. Links keep only their text, or with
+    `links` their address too when it is a web address ([text](https://...)); images, scripts, styles
+    and navigation go. Remove a source's own boilerplate before calling this."""
     tree = lxml.html.fromstring(html)
     lxml.etree.strip_elements(tree, "img", "script", "style", "nav", "svg", "noscript", with_tail=False)
-    lxml.etree.strip_tags(tree, "a")
+    if links:
+        for anchor in tree.iter("a"):
+            if not web_link(anchor):
+                anchor.tag = "unlinked"
+        lxml.etree.strip_tags(tree, "unlinked")
+    else:
+        lxml.etree.strip_tags(tree, "a")
     for pre in tree.iter("pre"):
         fence_code(pre)
     html = lxml.html.tostring(tree, encoding="unicode")
     markdown = pandoc(html, "html+tex_math_dollars-native_divs-native_spans")
     return re.sub(rf"^([ \t]*```+) ?{NO_LANGUAGE}$", r"\1", markdown, flags=re.MULTILINE)
+
+
+def web_link(anchor: lxml.etree._Element) -> bool:
+    """Whether a link has text and leads to a web address, not to a place in its own page."""
+    address = anchor.get("href") or ""
+    return address.startswith(("https://", "http://")) and bool(text_of(anchor))
 
 
 def pandoc(text: str, source_format: str, *args: str) -> str:
