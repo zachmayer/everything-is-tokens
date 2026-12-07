@@ -83,7 +83,7 @@ LLMs are fundamentally next-token predictors. This is their core skill, and it i
 
 That suggests a simple, effective benchmark for open-weight LLMs: give a model out-of-sample text, have it predict each token, and score its predicted probabilities against the actual tokens with cross-entropy.
 
-The easiest way to get out-of-sample texts is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a set of models from October 2026 or before on the 22 posts Zvi Mowshowitz published on [Don't Worry About the Vase](https://thezvi.substack.com/) in November 2026: well-written, hard-to-predict text that no AI wrote, in a field I know well enough to debug by reading. 
+The easiest way to get out-of-sample texts is to collect them [in the future](https://xkcd.com/209/), after the models have been trained and released. I tested a set of models from October 2026 or before on the 22 posts Zvi Mowshowitz published on [Don't Worry About the Vase](https://thezvi.substack.com/) in November 2026: well-written, hard-to-predict text by an author I'm confident doesn't write with AI, in a field I know well enough to debug by reading. 
 
 ## Loss
 

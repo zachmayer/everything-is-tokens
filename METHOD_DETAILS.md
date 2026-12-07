@@ -6,7 +6,7 @@
 
 The documents are one author's posts: all that Zvi Mowshowitz published in the month on [Don't Worry About the Vase](https://thezvi.substack.com/), long posts on AI and policy that quote and link heavily. November 2026 has 22, of 24,523 to 116,057 bytes each.
 
-The point is text no AI wrote. A blind read by Claude Opus scored the own prose of every November 2026 post 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for Global Voices articles of the same month read beside them. Just over half of the posts' text is quoted from other people, and an eighth is link addresses. [outputs/results/hard-words.md](outputs/results/hard-words.md) lists each of those posts with its score and ten hardest words. It was made once, with the Shannon Game's word code.
+The point is an author who writes without AI. A blind read by Claude Opus scored the own prose of every November 2026 post 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for Global Voices articles of the same month read beside them. Just over half of the posts' text is quoted from other people, some of it from AI models, and an eighth is link addresses. [outputs/results/hard-words.md](outputs/results/hard-words.md) lists each of those posts with its score and ten hardest words. It was made once, with the Shannon Game's word code.
 
 Collecting runs once the month is over:
 
