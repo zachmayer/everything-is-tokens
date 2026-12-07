@@ -75,7 +75,9 @@ Scores range 0-1. Higher = more intelligent.
 Models within about 0.001 of each other could swap on another month's posts: the ranking is noisy.
 <!-- results:end -->
 
-![Score against size in GB, with the Pareto frontier and the mixture-of-experts models marked](docs/charts/all.svg)
+[![Score against size in GB, with the Pareto frontier and the mixture-of-experts models marked](docs/charts/all.svg)](https://raw.githubusercontent.com/zachmayer/everything-is-tokens/main/docs/charts/all.svg)
+
+Open the chart and hover over a point to see which model it is.
 
 ## Details
 

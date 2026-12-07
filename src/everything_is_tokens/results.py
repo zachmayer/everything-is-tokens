@@ -40,9 +40,10 @@ def report() -> None:
     table.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
     README.write_text(replace_table(README.read_text(encoding="utf-8"), ranked), encoding="utf-8")
     CHART.parent.mkdir(parents=True, exist_ok=True)
-    # the chart's labels drop "-base" (only chat models are marked) to leave room in its crowded middle
+    # the chart's labels drop "-base" (only chat models are marked) to leave room in its crowded middle;
+    # a point's title has the room for the name the table shows
     short = {model.name: labels[model.name].replace("-base", "", 1) for model in models}
-    frontier_chart(table.rename(index=short), CHART)
+    frontier_chart(table.assign(label=table.index.map(labels)).rename(index=short), CHART)
 
 
 def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:

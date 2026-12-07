@@ -1,6 +1,8 @@
 """The chart: each model's score against the size of its weights, with the Pareto frontier (the models no
 other model beats on both) and the mixture-of-experts models marked."""
 
+from html import escape
+from io import StringIO
 from pathlib import Path
 
 import matplotlib as mpl
@@ -35,9 +37,10 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
 
 def frontier_chart(models: DataFrame, path: Path) -> None:
     """An SVG scatter of score against size_gb, one point per row (index: the label to show; columns score,
-    size_gb and moe, whether the model is a mixture of experts), the frontier as a step line with its
-    models named where a label fits; the table names them all. The log scale spreads out the small
-    models. The SVG is byte-identical for the same rows."""
+    size_gb, precision, moe, whether the model is a mixture of experts, and label, the model as the table
+    names it), the frontier as a step line with its models named where a label fits; the table names them
+    all. Each point's title says which model it is: a browser shows it when the pointer is on the point.
+    The log scale spreads out the small models. The SVG is byte-identical for the same rows."""
     points = {
         name: (size, score)
         for name, size, score in zip(models.index, models["size_gb"], models["score"], strict=True)
@@ -59,19 +62,25 @@ def frontier_chart(models: DataFrame, path: Path) -> None:
         zorder=1,
         label="Pareto frontier",
     )
-    for (label, color, marker, size), experts in ((DENSE, False), (EXPERTS, True)):
-        rows = models[models["moe"] == experts]
-        axes.plot(
-            rows["size_gb"],
-            rows["score"],
-            marker,
-            markersize=size,
-            color=color,
-            markeredgecolor=SURFACE,
-            markeredgewidth=2,
-            zorder=2,
-            label=label,
-        )
+    titles: dict[str, str] = {}  # each point's group in the SVG, and its title
+    for (kind, color, marker, size), experts in ((DENSE, False), (EXPERTS, True)):
+        for place, row in enumerate(models[models["moe"] == experts].itertuples()):
+            gid = f"model_{len(titles) + 1}"
+            titles[gid] = (
+                f"{row.label}: score {row.score:.3f}, {row.size_gb:.1f} GB, {row.precision}, {kind.lower()}"
+            )
+            axes.plot(  # a line of one point: the SVG gives each line a group, which can carry a title
+                row.size_gb,
+                row.score,
+                marker,
+                markersize=size,
+                color=color,
+                markeredgecolor=SURFACE,
+                markeredgewidth=2,
+                zorder=2,
+                label=kind if place == 0 else None,  # the legend shows each kind once
+                gid=gid,
+            )
     axes.set_xlabel("Size of the weights as scored (GB)", color=INK)
     axes.set_ylabel("Score (0 = English token frequencies, 1 = perfect)", color=INK)
     axes.tick_params(colors=MUTED)
@@ -103,7 +112,7 @@ def frontier_chart(models: DataFrame, path: Path) -> None:
     dropped = [label for label, fit in zip(labels, fits, strict=True) if not fit]  # the table names them
     for artist in [*dropped, *(leader for leader in leaders if leader.patchA in dropped)]:
         artist.remove()
-    save(figure, path)
+    save(figure, path, titles)
 
 
 def marker_boxes(axes: Axes, points: list[tuple[float, float]], reach: float) -> list[Bbox]:
@@ -123,7 +132,14 @@ def fitting(labels: list[Bbox], markers: list[Bbox]) -> list[bool]:
     return fits
 
 
-def save(figure: Figure, path: Path) -> None:
-    """The same SVG bytes for the same figure."""
+def save(figure: Figure, path: Path, titles: dict[str, str]) -> None:
+    """The same SVG bytes for the same figure and titles. The group with each id gets its title, which a
+    browser shows as a tooltip when the pointer is on what the group draws."""
+    drawn = StringIO()
     with mpl.rc_context({"svg.hashsalt": "everything-is-tokens", "svg.fonttype": "none"}):
-        figure.savefig(path, format="svg", metadata={"Date": None})
+        figure.savefig(drawn, format="svg", metadata={"Date": None})
+    svg = drawn.getvalue()
+    for gid, title in titles.items():
+        opened = f'<g id="{gid}">'
+        svg = svg.replace(opened, f"{opened}<title>{escape(title, quote=False)}</title>")
+    path.write_text(svg, encoding="utf-8")

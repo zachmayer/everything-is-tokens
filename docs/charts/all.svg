@@ -368,7 +368,7 @@ Q 502.61648 34.741659 511.954073 41.581356
 Q 552.516619 30.747827 541.546756 34.006167 
 " clip-path="url(#p269c4a8eaf)" style="fill: none; stroke: #9c9c9c; stroke-width: 0.5; stroke-linecap: round"/>
    </g>
-   <g id="line2d_30">
+   <g id="model_1"><title>gemma-4-31b: score 0.774, 62.5 GB, bfloat16, dense</title>
     <defs>
      <path id="m75631e84af" d="M 0 4 
 C 1.060812 4 2.078319 3.578535 2.828427 2.828427 
@@ -384,46 +384,194 @@ z
     </defs>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="539.627431" y="34.576257" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_2"><title>mistral-small-3.1-24b-base: score 0.769, 48.0 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="513.566266" y="42.762272" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_3"><title>olmo-3-32b: score 0.767, 64.5 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="542.737276" y="47.022904" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_4"><title>nanbeige4.3-33b-base: score 0.766, 66.2 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="545.305745" y="48.10804" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_5"><title>muse-glimmer-30b (chat): score 0.766, 59.6 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="534.936699" y="48.200852" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_6"><title>gemma-3-27b: score 0.766, 54.9 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="526.826845" y="48.442825" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_7"><title>marin-32b-base: score 0.765, 65.1 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="543.651444" y="50.246748" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_8"><title>k2-horizon-32b-base: score 0.764, 69.6 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="550.25052" y="52.455875" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_9"><title>granite-4.1-30b-base: score 0.764, 57.7 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="531.738024" y="52.481444" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_10"><title>falcon-h1-34b-base: score 0.763, 67.3 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="546.932784" y="53.284234" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_11"><title>seed-oss-36b-base: score 0.762, 72.3 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="554.008118" y="54.738846" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_12"><title>mistral-nemo-12b-base: score 0.761, 24.5 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="447.167979" y="57.480965" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_13"><title>qwen3.8-27b (chat): score 0.761, 55.6 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="528.077732" y="57.560217" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_14"><title>ministral-3-14b-base: score 0.760, 27.9 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="459.998219" y="58.577672" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_15"><title>qwen2.5-32b: score 0.760, 65.5 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="544.25622" y="58.618709" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_16"><title>gemma-3-12b: score 0.759, 24.4 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="446.764177" y="60.052469" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_17"><title>qwen2.5-14b: score 0.757, 29.5 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="465.503725" y="64.354988" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_18"><title>qwen3-14b-base: score 0.754, 29.5 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="465.503725" y="69.540046" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_19"><title>gemma-4-e4b: score 0.753, 16.0 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="405.100915" y="71.481781" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_20"><title>apertus-8b: score 0.749, 16.1 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="405.716053" y="78.124394" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_21"><title>qwen3.5-9b-base: score 0.749, 19.3 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="423.614297" y="78.349831" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_22"><title>ministral-3-3b-base: score 0.743, 7.7 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="332.893339" y="88.605398" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_23"><title>smollm3-3b-base: score 0.742, 6.2 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="311.501534" y="89.595598" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_24"><title>gemma-4-e2b: score 0.740, 10.2 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="360.652832" y="93.580272" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_25"><title>qwen3.5-4b-base: score 0.739, 9.3 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="351.532868" y="94.369036" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_26"><title>granite-4.0-h-micro-base: score 0.735, 6.4 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="314.636064" y="102.389026" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_27"><title>minicpm5-2b-base: score 0.729, 5.0 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="290.263712" y="111.850351" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_28"><title>granite-4.0-h-1b-base: score 0.728, 2.9 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="236.483116" y="113.255021" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_29"><title>qwen3.5-2b-base: score 0.723, 4.5 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="279.86153" y="122.15382" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_30"><title>lfm3-1.7b-base: score 0.716, 3.5 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="255.049403" y="134.646281" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_31"><title>ternary-bonsai-8b (chat): score 0.713, 2.3 GB, ternary, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="213.597477" y="138.857777" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_32"><title>minicpm5-1b-base: score 0.712, 2.2 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="209.208781" y="141.711556" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_33"><title>qwen3.5-0.8b-base: score 0.704, 1.7 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="183.753463" y="155.233271" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_34"><title>ternary-bonsai-4b (chat): score 0.702, 1.1 GB, ternary, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="140.774763" y="158.581504" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_35"><title>bonsai-8b (chat): score 0.698, 1.3 GB, 1-bit, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="157.267916" y="165.258985" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_36"><title>granite-4.0-h-350m-base: score 0.691, 0.7 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="96.150535" y="176.760783" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_37"><title>bonsai-4b (chat): score 0.690, 0.6 GB, 1-bit, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="80.931328" y="178.876872" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
+    </g>
+   </g>
+   <g id="model_38"><title>lfm3-vl-2b (chat): score 0.605, 3.8 GB, bfloat16, dense</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m75631e84af" x="263.168723" y="325.604628" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
     </g>
    </g>
-   <g id="line2d_31">
+   <g id="model_39"><title>nemotron-3.5-super-vl-120b-a12b (chat): score 0.766, 75.0 GB, NVFP4, mixture of experts</title>
     <defs>
      <path id="m674729b2da" d="M -0 4.949747 
 L 4.949747 0 
@@ -434,30 +582,130 @@ z
     </defs>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="557.627932" y="48.13114" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_40"><title>gemma-4-26b-a4b: score 0.765, 51.6 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="520.706443" y="50.776692" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_41"><title>kimi-linear-48b-a3b-base: score 0.764, 98.2 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="584.237297" y="52.14634" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_42"><title>nemotron-3-nano-30b-a3b-base: score 0.763, 63.2 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="540.727054" y="54.421794" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_43"><title>glm-4.6v (chat): score 0.762, 110.0 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="595.440534" y="54.653183" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_44"><title>nemotron-3.5-lightning-30b-a3b-base: score 0.762, 65.8 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="544.707383" y="55.10455" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_45"><title>nemotron-3-super-120b-a12b (chat): score 0.760, 128.4 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="610.711016" y="58.806702" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_46"><title>qwen3.5-35b-a3b-base: score 0.758, 71.9 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="553.460381" y="62.777317" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_47"><title>ling-2.6-flash-base: score 0.757, 108.8 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="594.357568" y="64.30717" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_48"><title>joyai-llm-flash-base: score 0.757, 98.6 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="584.638637" y="64.481824" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_49"><title>nemotron-labs-3-puzzle-75b-a9b (chat): score 0.755, 83.0 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="567.634405" y="66.749559" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_50"><title>qwen3-30b-a3b-base: score 0.755, 61.1 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="537.390746" y="67.412047" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_51"><title>mistral-small-4-119b (chat): score 0.755, 120.9 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="604.768824" y="67.525842" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_52"><title>glm-4.5-air (chat): score 0.752, 112.6 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="597.746987" y="71.779848" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_53"><title>qwen3-next-80b-a3b (chat): score 0.752, 82.1 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="566.557998" y="72.983399" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_54"><title>qwen3.5-122b-a10b (chat): score 0.748, 127.2 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="609.783972" y="79.672858" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_55"><title>qwen3-coder-next-80b-a3b (chat): score 0.739, 80.4 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="564.4922" y="95.198934" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_56"><title>ling-3.0-tiny-base: score 0.736, 16.4 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="407.538802" y="99.889924" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_57"><title>lfm2.5-24b-a2b-base: score 0.735, 47.9 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="513.360365" y="102.225004" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_58"><title>glm-4.7-flash (chat): score 0.734, 62.4 GB, bfloat16, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="539.469337" y="104.263147" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_59"><title>gpt-oss-120b (chat): score 0.731, 65.2 GB, MXFP4, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="543.802985" y="108.165652" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_60"><title>laguna-s-2.1 (chat): score 0.726, 99.7 GB, NVFP4, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="585.733982" y="116.463661" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_61"><title>qwen3-235b-a22b (chat): score 0.681, 124.5 GB, GPTQ 4-bit, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="607.665739" y="194.660198" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_62"><title>longcat-flash-lite (chat): score 0.671, 101.8 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="587.79194" y="212.413595" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_63"><title>kolibri-1 (chat): score 0.630, 78.8 GB, FP8, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="562.507622" y="282.551667" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_64"><title>gpt-oss-20b (chat): score 0.497, 13.8 GB, MXFP4, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="390.496846" y="510.101399" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
@@ -514,7 +762,7 @@ L 637.2 533.877656
     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #191919" x="578.867431" y="24.999375" transform="rotate(-0 578.867431 24.999375)">gemma-4-31b</text>
    </g>
    <g id="legend_1">
-    <g id="line2d_32">
+    <g id="line2d_30">
      <path d="M 508.939062 488.97375 
 L 518.939062 488.97375 
 L 518.939062 488.97375 
@@ -525,7 +773,7 @@ L 528.939062 488.97375
     <g id="text_31">
      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="536.939062" y="492.47375" transform="rotate(-0 536.939062 492.47375)">Pareto frontier</text>
     </g>
-    <g id="line2d_33">
+    <g id="line2d_31">
      <g>
       <use xlink:href="#m75631e84af" x="518.939062" y="503.974531" style="fill: #257de0; stroke: #ffffff; stroke-width: 2"/>
      </g>
@@ -533,7 +781,7 @@ L 528.939062 488.97375
     <g id="text_32">
      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="536.939062" y="507.474531" transform="rotate(-0 536.939062 507.474531)">Dense</text>
     </g>
-    <g id="line2d_34">
+    <g id="line2d_32">
      <g>
       <use xlink:href="#m674729b2da" x="518.939062" y="518.975312" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
      </g>

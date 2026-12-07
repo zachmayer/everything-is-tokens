@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -30,22 +31,44 @@ def test_the_frontier_is_exactly_the_undominated_points(points: dict[str, tuple[
     assert costs == sorted(costs)
 
 
+ROWS = pd.DataFrame(
+    {
+        "size_gb": [2.0, 60.0, 70.0],
+        "score": [0.80, 0.85, 0.82],
+        "precision": ["bfloat16", "FP8", "bfloat16"],
+        "moe": [False, False, True],
+        "label": ["small-base", "best (chat)", "dominated & co"],  # the table's names; & is escaped in SVG
+    },
+    index=["small", "best", "dominated"],
+)
+
+
 def test_the_chart_is_the_same_svg_every_time(tmp_path: Path) -> None:
-    rows = pd.DataFrame(
-        {"size_gb": [2.0, 60.0, 70.0], "score": [0.80, 0.85, 0.82], "moe": [False, False, True]},
-        index=["small", "best", "dominated"],
-    )
-    frontier_chart(rows, tmp_path / "a.svg")
-    frontier_chart(rows, tmp_path / "b.svg")
+    frontier_chart(ROWS, tmp_path / "a.svg")
+    frontier_chart(ROWS, tmp_path / "b.svg")
     assert (tmp_path / "a.svg").read_bytes() == (tmp_path / "b.svg").read_bytes()
     svg = (tmp_path / "a.svg").read_text()
-    assert "best" in svg
-    assert "dominated" not in svg  # only the frontier is named
+    assert ">best</text>" in svg
+    assert ">dominated</text>" not in svg  # only the frontier is named
     assert "Size of the weights" in svg
     assert "Dense" in svg  # the legend names both kinds of model
     assert "Mixture of experts" in svg
     assert "#257de0" in svg  # and each kind has its own color
     assert "#f47230" in svg
+
+
+def test_every_point_has_one_title_saying_which_model_it_is(tmp_path: Path) -> None:
+    frontier_chart(ROWS, tmp_path / "chart.svg")
+    svg = (tmp_path / "chart.svg").read_text()
+    assert sorted(re.findall(r"<title>([^<]*)</title>", svg)) == [
+        "best (chat): score 0.850, 60.0 GB, FP8, dense",
+        "dominated &amp; co: score 0.820, 70.0 GB, bfloat16, mixture of experts",
+        "small-base: score 0.800, 2.0 GB, bfloat16, dense",
+    ]
+    # a title is in the group that draws its own point: left to right, the points are in order of size
+    marked = re.findall(r'<title>(\w+)[^<]*</title>.*?<use [^>]* x="([\d.]+)"', svg, flags=re.DOTALL)
+    left_to_right = [name for name, _ in sorted(marked, key=lambda point: float(point[1]))]
+    assert left_to_right == ["small", "best", "dominated"]
 
 
 def test_a_label_left_on_a_marker_or_on_a_kept_label_does_not_fit() -> None:
