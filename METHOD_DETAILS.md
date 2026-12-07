@@ -4,6 +4,8 @@
 
 ## Documents
 
+**This branch is a trial on the sources with almost no AI writing.** Its documents are 212 of November 2026's 616: law, finance, dialogue and fiction whole, and of news only EFF Deeplinks. A blind read by Claude Opus scored 4 of these 212 at 50 or more in 100 for prose an LLM wrote or rewrote, against 109 of the other 404. The scores are the ones `main` already had; nothing was rescored. The rest of this section describes `main`.
+
 The target is 50 full-length documents in each of 13 domains, all first published in the month. November 2026 has 616: 48 to 50 per domain, except specs with 25 (at most two proposals per project). Collecting runs once the month is over:
 
 1. `et find --month YYYY-MM` runs each source module in `src/everything_is_tokens/collect/sources/` and lists its documents in `inputs/documents.csv`: one row per document, with its domain, source, URL and file name.
