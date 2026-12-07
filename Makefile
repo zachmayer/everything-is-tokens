@@ -40,7 +40,7 @@ collect: ## MONTH's documents: lists them in inputs/documents.csv, then writes t
 	uv run --locked et find --month $(MONTH)
 	uv run --locked et collect --month $(MONTH)
 
-report: ## outputs/results/, the README's ranking and docs/index.html, from the cached scores (no GPU)
+report: ## outputs/results/, the README's ranking and its chart, from the cached scores (no GPU)
 	uv run --locked et report
 
 calibrate: ## A new model's models.toml entry, on Modal: make calibrate NAME=short-name HF=org/name [ARGS=--chat]

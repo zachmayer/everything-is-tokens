@@ -106,7 +106,7 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
 
 @main.command("report")
 def report_command() -> None:
-    """Rebuild outputs/results/, the README's ranking and docs/index.html from the cached scores."""
+    """Rebuild outputs/results/, the README's ranking and its chart from the cached scores."""
     results.report()
 
 

@@ -1,5 +1,5 @@
-"""outputs/results/, the README's ranking and the domain page, from the cached scores. analysis.py turns
-one (document, model) pair into numbers; everything here is a pandas aggregate of those pairs."""
+"""outputs/results/, the README's ranking and its chart, from the cached scores. analysis.py turns one
+(document, model) pair into numbers; everything here is a pandas aggregate of those pairs."""
 
 import json
 from pathlib import Path
@@ -14,11 +14,7 @@ from everything_is_tokens.score import cache, gpu_usd_per_hour
 
 RESULTS = Path("outputs/results")
 README = Path("README.md")
-PAGE_TEMPLATE = Path(__file__).with_name("page.html")
-PAGE = Path("docs/index.html")  # GitHub Pages serves docs/ from main
-# For all documents, and each domain when there are several: <key>.svg against cost (all.svg is the
-# README's), <key>-size.svg against size
-CHARTS = Path("docs/charts")
+CHART = Path("docs/charts/all.svg")  # the README's: each model's score against its cost
 EXAMPLE_MODEL = "apertus-8b"  # make one's default; its score of the first document goes in git as an example
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 PAIR_COLUMNS = ["doc_id", "model", "cross_entropy", "seconds"]
@@ -27,13 +23,13 @@ DOCUMENT_COLUMNS = ["doc_id", "domain", "bytes", "baseline"]
 
 def report() -> None:
     """Write documents.csv, pairs.csv, models.csv and example_score.json (one pair's raw scores, as
-    outputs/scores/ keeps them) to outputs/results/, the ranking into README.md, and the domain page
-    (docs/index.html) with a cost chart and a size chart for each of its views (docs/charts/)."""
+    outputs/scores/ keeps them) to outputs/results/, the ranking into README.md, and the README's chart
+    of score against cost (docs/charts/all.svg)."""
     models, documents = inputs.load()
-    month = documents[0].published[:7]  # inputs.load checked that every document shares it
     scored = pairs(models, documents)
     labels = {model.name: model.name if model.base else f"{model.name} (chat)" for model in models}
-    tables = views(scored, models)
+    table = model_table(scored, models)
+    table["rank_low"], table["rank_high"] = rank_ranges(scored, list(table.index))
 
     RESULTS.mkdir(exist_ok=True)
     scored.drop_duplicates("doc_id")[DOCUMENT_COLUMNS].to_csv(RESULTS / "documents.csv", index=False)
@@ -41,17 +37,14 @@ def report() -> None:
     (example,) = [model for model in models if model.name == EXAMPLE_MODEL]
     record = cache.cached(documents[0], example)
     (RESULTS / "example_score.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-    tables["all"].reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
+    table.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
     README.write_text(
-        replace_table(README.read_text(encoding="utf-8"), ranking(tables["all"], labels)), encoding="utf-8"
+        replace_table(README.read_text(encoding="utf-8"), ranking(table, labels)), encoding="utf-8"
     )
-    CHARTS.mkdir(parents=True, exist_ok=True)
+    CHART.parent.mkdir(parents=True, exist_ok=True)
     # the chart's labels drop "-base" (only chat models are marked) to leave room in its crowded middle
     short = {model.name: labels[model.name].replace("-base", "", 1) for model in models}
-    for key, table in tables.items():
-        frontier_chart(table.rename(index=short), "usd_per_1000", CHARTS / f"{key}.svg")
-        frontier_chart(table.rename(index=short), "size_gb", CHARTS / f"{key}-size.svg")
-    PAGE.write_text(domain_page(tables, scored, models, month), encoding="utf-8")
+    frontier_chart(table.rename(index=short), "usd_per_1000", CHART)
 
 
 def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
@@ -118,20 +111,6 @@ def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
     return table.sort_values("score", ascending=False)
 
 
-def views(pairs: pd.DataFrame, models: list[Model]) -> dict[str, pd.DataFrame]:
-    """The model table, with each model's rank range, for all the documents ("all") and, when they span
-    more than one domain, for each domain's documents alone: a lone domain's table would repeat "all"."""
-    subsets = {"all": pairs}
-    if pairs["domain"].nunique() > 1:
-        subsets |= {str(domain): group for domain, group in pairs.groupby("domain")}
-    tables = {}
-    for key, subset in subsets.items():
-        table = model_table(subset, models)
-        table["rank_low"], table["rank_high"] = rank_ranges(subset, list(table.index))
-        tables[key] = table
-    return tables
-
-
 def rank_label(low: int, high: int) -> str:
     """A rank range as the tables show it: "3", or "4\u20135" when resamples disagree."""
     return f"{low}" if low == high else f"{low}\u2013{high}"
@@ -178,67 +157,3 @@ def replace_table(readme: str, table: str) -> str:
     before, rest = readme.split(START)
     _, after = rest.split(END)
     return f"{before}{START}\n{table}\n{END}{after}"
-
-
-def domain_page(tables: dict[str, pd.DataFrame], pairs: pd.DataFrame, models: list[Model], month: str) -> str:
-    """The domain page: the template with each view's ranking filled in, and for its Custom view each
-    domain's means, from which the page recomputes the All table's numbers under any domain weights.
-    Numbers go in unrounded; the page rounds them as the README does."""
-    chat = {model.name: not model.base for model in models}
-    documents = pairs.drop_duplicates("doc_id").groupby("domain")
-    means = pairs.groupby(["model", "domain"])[["cross_entropy", "seconds"]].mean()
-    domains = [str(domain) for domain in documents.groups]
-    views = [
-        {
-            "key": key,
-            "label": "All" if key == "all" else key.capitalize(),
-            "documents": int(table["documents"].iloc[0]),
-            "rows": [
-                {
-                    "rank": rank_label(int(low), int(high)),
-                    "model": str(name),
-                    "chat": chat[str(name)],
-                    "score": float(score),
-                    "cross_entropy": float(cross_entropy),
-                    "usd": float(usd),
-                    "size_gb": float(size_gb),
-                }
-                for name, low, high, score, cross_entropy, usd, size_gb in zip(
-                    table.index,
-                    table["rank_low"],
-                    table["rank_high"],
-                    table["score"],
-                    table["cross_entropy"],
-                    table["usd_per_1000"],
-                    table["size_gb"],
-                    strict=True,
-                )
-            ],
-        }
-        for key, table in tables.items()
-    ]
-    custom = {
-        "domains": [
-            {
-                "key": domain,
-                "label": domain.capitalize(),
-                "documents": int(documents.size()[domain]),
-                "baseline": float(documents["baseline"].mean()[domain]),
-            }
-            for domain in domains
-        ],
-        "models": [
-            {
-                "model": model.name,
-                "chat": not model.base,
-                "load_seconds": float(tables["all"].loc[model.name, "load_seconds"]),
-                "usd_per_hour": gpu_usd_per_hour(model.gpu),
-                "size_gb": model.size_gb,
-                "cross_entropy": {d: float(means.loc[(model.name, d), "cross_entropy"]) for d in domains},
-                "seconds": {d: float(means.loc[(model.name, d), "seconds"]) for d in domains},
-            }
-            for model in models
-        ],
-    }
-    data = {"month": month, "views": views, "custom": custom}
-    return PAGE_TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", json.dumps(data))

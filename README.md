@@ -75,8 +75,6 @@ Scores range 0-1. Higher = more intelligent.
 
 ![Score against cost per 1,000 documents, with the Pareto frontier](docs/charts/all.svg)
 
-[Scores, cost and size, with a filter for your GPU's memory](https://zachmayer.github.io/everything-is-tokens/)
-
 ## Details
 
 LLMs are fundamentally next-token predictors. This is their core skill, and it is remarkably powerful. All of an LLM's capabilities come from its ability to put together long sequences of tokens. String together the right sequence of tokens, and you can prove the Riemann hypothesis (which is, itself, a sequence of perplexing tokens).
