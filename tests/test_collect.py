@@ -66,6 +66,17 @@ def test_html_to_markdown_keeps_math_and_drops_wrapping() -> None:
     assert markdown.strip() == "## Intro\n\nLet $x^2$ be a long sentence that would otherwise wrap."
 
 
+def test_html_to_markdown_keeps_a_links_web_address_only_when_asked() -> None:
+    html = (
+        '<p>See <a href="https://example.com/a_b?x=1">the <strong>post</strong></a>, <a href="#s1">below</a>'
+        ' and <a href="https://example.com/i.png"><img src="i.png"></a>.</p>'
+    )
+    assert html_to_markdown(html).strip() == "See the **post**, below and ."
+    assert html_to_markdown(html, links=True).strip() == (
+        "See [the **post**](https://example.com/a_b?x=1), below and ."
+    )
+
+
 def test_html_to_markdown_keeps_punctuation_as_written() -> None:
     html = (
         "<p>It costs $5 and $10 \u2013 “quoted” … a*b [1] #tag &lt;x&gt; and $x_1^{*}$.</p>"

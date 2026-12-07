@@ -26,5 +26,5 @@ Ctrl-C stops a run; the pairs it finished stay cached.
 
 ## Costs
 
-- **GPU time,** at Modal's list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`): about $55 for a new month's documents (616 documents and 64 models in November 2026), plus a minute or two of container startup per model. The README's cost column counts one load and 1,000 documents' scoring per model.
+- **GPU time,** at Modal's list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`): about $10 to load each model once and score a new month's documents (22 posts and 64 models in November 2026), plus a minute or two of container startup per model. The README's cost column counts one load and 1,000 documents' scoring per model.
 - **Storage:** free up to 1 TiB a month, then $0.09 per GiB-month ([pricing](https://modal.com/pricing), checked 2026-12-01). The weights go past that during a run, so `make prune` deletes their Volume afterwards, and the next run downloads them again.
