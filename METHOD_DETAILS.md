@@ -63,8 +63,8 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 
 - **Per document:** the cross-entropy (natural log) summed over every token, divided by the document's UTF-8 bytes. Models split the text into different tokens, but every total covers the whole document, so the totals compare the way two compressors' file sizes do.
 - **Baseline:** an order-zero Markov chain. It splits the document with OpenAI's `cl100k_base` tokenizer (which none of these models use) and charges each token −ln of its frequency in WikiText-103 (120M tokens of English Wikipedia, `inputs/baseline/cl100k_wikitext103.json`), with add-one smoothing. On November 2026's posts it costs 4.7 nats per byte on link addresses and 2.1 on the rest.
-- **Per model:** 1 − (mean model cross-entropy ÷ mean baseline cross-entropy) over all the documents, each weighing the same: McFadden's pseudo-R², pooled. Models rank exactly by mean cross-entropy; the baseline sets the scale but can't reorder them.
-- **Rank ranges:** the posts are resampled with replacement, 10,000 times, and the models ranked each time. A rank like 4–5 is the middle 95% of a model's ranks. This treats the posts as independent, though one author wrote them all.
+- **Per model:** the documents count as one text. The score is 1 − (the model's total cross-entropy ÷ the baseline's total) over all of them: McFadden's pseudo-R², pooled. A long post counts for more than a short one. Models rank exactly by total cross-entropy; the baseline sets the scale but can't reorder them.
+- **Rank ranges:** the posts are resampled with replacement, 10,000 times, and the models ranked each time on the posts drawn, as one text. A rank like 4–5 is the middle 95% of a model's ranks. This treats the posts as independent, though one author wrote them all.
 - **Across months:** the baseline is fixed, so scores compare as long as the posts' mix of text holds: his own words, what he quotes, and link addresses.
 
 ## Cost

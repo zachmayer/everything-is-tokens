@@ -38,13 +38,13 @@ def save(model: Model, document: Document, nats: float, seconds: float) -> None:
     )
 
 
-def test_pairs_and_models_average_over_documents_and_rank_best_first(
+def test_pairs_and_models_pool_the_documents_and_rank_best_first(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     work_in(tmp_path, monkeypatch)
-    documents = [  # 8 bytes each
+    documents = [  # 8 bytes and 13
         Document("code_a_1", "# T\nword", domain="code"),
-        Document("math_b_2", "# T\nword", domain="math"),
+        Document("math_b_2", "# T\nword word", domain="math"),
     ]
     weak, strong = model("weak"), model("strong")
     save(weak, documents[0], 8, 0.1)
@@ -55,7 +55,7 @@ def test_pairs_and_models_average_over_documents_and_rank_best_first(
     assert len(pairs) == 2 * len(documents)
     table = results.model_table(pairs, [weak, strong])
     assert list(table.index) == ["strong", "weak"]
-    assert math.isclose(table.loc["weak", "cross_entropy"], (8 / 8 + 4 / 8) / 2)
+    assert math.isclose(table.loc["weak", "cross_entropy"], (8 + 4) / (8 + 13))
     assert math.isclose(table.loc["strong", "scoring_seconds"], 0.4)
     assert math.isclose(table.loc["strong", "load_seconds"], 100.0)
 
@@ -68,24 +68,13 @@ def test_pairs_names_every_unscored_pair(tmp_path: Path, monkeypatch: pytest.Mon
         results.pairs([model("strong")], documents)
 
 
-def test_the_pooled_score_divides_mean_losses_not_averages_ratios() -> None:
-    pairs = pd.DataFrame(
-        {"model": "m", "domain": "news", "cross_entropy": [1.0, 1.0], "baseline": [2.0, 4.0]}
+def test_the_pooled_score_scores_the_documents_as_one_text() -> None:
+    pairs = pd.DataFrame(  # a short document and one three times as long
+        {"model": "m", "bytes": [10, 30], "cross_entropy": [1.0, 2.0], "baseline": [4.0, 4.0]}
     )
-    assert math.isclose(results.pooled(pairs, "model")["m"], 1 - 1 / 3)
-
-
-def test_every_document_weighs_the_same_whatever_its_domain() -> None:
-    pairs = pd.DataFrame(
-        {
-            "model": "m",
-            "domain": ["code", "news", "news", "news"],
-            "cross_entropy": [1.0, 2.0, 2.0, 2.0],
-            "baseline": [4.0, 4.0, 4.0, 4.0],
-        }
-    )
-    assert math.isclose(results.pooled(pairs, "model")["m"], 1 - 1.75 / 4.0)
-    assert math.isclose(results.pooled(pairs, ["model", "domain"])["m", "news"], 1 - 2.0 / 4.0)
+    pooled = results.pooled(pairs)
+    assert math.isclose(pooled.loc["m", "score"], 1 - (10 + 60) / (40 + 120))  # not 1 - 1.5 / 4
+    assert math.isclose(pooled.loc["m", "cross_entropy"], (10 + 60) / (10 + 30))
 
 
 def test_the_ranking_is_a_markdown_table_best_first() -> None:
@@ -136,8 +125,20 @@ def test_rank_ranges_tell_a_clear_lead_from_a_tie() -> None:
             noise = rng.normal(0, 0.01)
             loss = difficulty + edge + noise
             rows.append(
-                {"doc_id": f"d{doc}", "domain": domain, "model": name, "baseline": 4.0, "cross_entropy": loss}
+                {"doc_id": f"d{doc}", "domain": domain, "bytes": 1000, "model": name, "cross_entropy": loss}
             )
     low, high = results.rank_ranges(pd.DataFrame(rows), ["leader", "twin_a", "twin_b"], resamples=2000)
     assert (low[0], high[0]) == (1, 1)
     assert (low[1:], high[1:]) == ([2, 2], [3, 3])
+
+
+def test_rank_ranges_rank_each_resample_as_one_text() -> None:
+    # One document per domain, so every resample is these two. The short one favours a by more per byte
+    # than the long one favours b, but b's total loss is lower: 1,150 nats against 1,200.
+    rows = [
+        {"doc_id": "long", "domain": "law", "bytes": 1000, "model": "a", "cross_entropy": 1.1},
+        {"doc_id": "long", "domain": "law", "bytes": 1000, "model": "b", "cross_entropy": 1.0},
+        {"doc_id": "short", "domain": "news", "bytes": 100, "model": "a", "cross_entropy": 1.0},
+        {"doc_id": "short", "domain": "news", "bytes": 100, "model": "b", "cross_entropy": 1.5},
+    ]
+    assert results.rank_ranges(pd.DataFrame(rows), ["a", "b"], resamples=50) == ([2, 1], [2, 1])

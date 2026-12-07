@@ -82,26 +82,30 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def pooled(pairs: pd.DataFrame, by: str | list[str]) -> pd.Series:
-    """Each group's score: 1 - its mean cross-entropy / its mean baseline, every document weighing the
-    same (McFadden's pseudo-R2, pooled)."""
-    means = pairs.groupby(by)[["cross_entropy", "baseline"]].mean()
-    return 1 - means["cross_entropy"] / means["baseline"]
+def pooled(pairs: pd.DataFrame) -> pd.DataFrame:
+    """Each model on all the documents as one text: its score, 1 - its total loss / the baseline's total
+    loss (McFadden's pseudo-R2, pooled), and its cross-entropy per byte, total loss / total bytes. A long
+    document counts for more than a short one."""
+    nats = pairs[["cross_entropy", "baseline"]].mul(pairs["bytes"], axis=0)  # each pair's loss, not per byte
+    totals = nats.assign(bytes=pairs["bytes"]).groupby(pairs["model"]).sum()
+    return pd.DataFrame(
+        {
+            "score": 1 - totals["cross_entropy"] / totals["baseline"],
+            "cross_entropy": totals["cross_entropy"] / totals["bytes"],
+        }
+    )
 
 
 def model_table(pairs: pd.DataFrame, models: list[Model]) -> pd.DataFrame:
-    """One row per model, best first: its score, mean cross-entropy, documents, GPU seconds, cost and size.
-    A model's load time is the median over its loads (one per run). usd is the month's run: one load
-    and every document. usd_per_1000 is one load and 1,000 documents at the month's mean time each."""
+    """One row per model, best first: its score and cross-entropy per byte over all the documents as one
+    text, documents, GPU seconds, cost and size. A model's load time is the median over its loads (one
+    per run). usd is the month's run: one load and every document. usd_per_1000 is one load and 1,000
+    documents at the month's mean time each."""
     by_model = pairs.groupby("model")
-    table = pd.DataFrame(
-        {
-            "score": pooled(pairs, "model"),
-            "cross_entropy": by_model["cross_entropy"].mean(),
-            "documents": by_model.size(),
-            "load_seconds": pairs.drop_duplicates("call_id").groupby("model")["call_load_seconds"].median(),
-            "scoring_seconds": by_model["seconds"].sum(),
-        }
+    table = pooled(pairs).assign(
+        documents=by_model.size(),
+        load_seconds=pairs.drop_duplicates("call_id").groupby("model")["call_load_seconds"].median(),
+        scoring_seconds=by_model["seconds"].sum(),
     )
     usd_per_hour = pd.Series({model.name: gpu_usd_per_hour(model.gpu) for model in models})
     table["usd"] = (table["load_seconds"] + table["scoring_seconds"]) * usd_per_hour / 3600
@@ -135,18 +139,18 @@ def rank_ranges(
     pairs: pd.DataFrame, order: list[str], resamples: int = 10_000
 ) -> tuple[list[int], list[int]]:
     """Each model's rank as the middle 95% of its ranks over bootstrap resamples (documents drawn with
-    replacement within each domain, every model scored on the same draws): (low, high), the same when
-    every resample agrees. Within a draw every model shares the baseline, so the lowest summed
-    cross-entropy is the best score. It treats documents as independent, though several come from one
-    source."""
-    entropy = pairs.pivot(index="doc_id", columns="model", values="cross_entropy")[order]
-    domains = pairs.groupby("doc_id")["domain"].first().loc[entropy.index].to_numpy()
+    replacement within each domain, every model scored on the same draws, as one text): (low, high), the
+    same when every resample agrees. Within a draw every model shares the documents, so the lowest total
+    loss is the best score. It treats documents as independent, though several come from one source."""
+    nats = pairs.assign(nats=pairs["cross_entropy"] * pairs["bytes"])  # each pair's loss, not per byte
+    document_loss = nats.pivot(index="doc_id", columns="model", values="nats")[order]
+    domains = pairs.groupby("doc_id")["domain"].first().loc[document_loss.index].to_numpy()
     rng = np.random.default_rng(0)
     loss = np.zeros((resamples, len(order)))
     for domain in sorted(set(domains)):  # every resample keeps each domain's document count
         rows = np.flatnonzero(domains == domain)
         draws = rows[rng.integers(len(rows), size=(resamples, len(rows)))]
-        loss += entropy.to_numpy()[draws].sum(axis=1)
+        loss += document_loss.to_numpy()[draws].sum(axis=1)
     ranks = loss.argsort(axis=1).argsort(axis=1) + 1
     low, high = np.quantile(ranks, [0.025, 0.975], axis=0, method="inverted_cdf")
     return low.astype(int).tolist(), high.astype(int).tolist()
