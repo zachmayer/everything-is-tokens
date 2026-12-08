@@ -28,11 +28,9 @@ from everything_is_tokens.collect import (
     Item,
     cached_get,
     check,
-    classes,
     html_to_markdown,
     http_get,
     month_days,
-    remove,
     skip,
     url_hash,
 )
@@ -90,18 +88,18 @@ def body_markdown(body_html: str) -> str:
     """Markdown of a post's body without its embeds, its heading levels renumbered from ##. Raises
     UnknownEmbedError for a <div> that isn't one of EMBEDS: Substack puts the author's text in paragraphs,
     headings, lists and quotes, and everything else in a <div>."""
-    root = lxml.html.fromstring(f"<div>{body_html}</div>")
+    root: lxml.html.HtmlElement = lxml.html.fromstring(f"<div>{body_html}</div>")
     while (embed := root.find(".//div")) is not None:
-        if not classes(embed) & EMBEDS:
-            raise UnknownEmbedError(" ".join(sorted(classes(embed))) or "no class")
-        remove(embed)
+        if embed.classes.isdisjoint(EMBEDS):
+            raise UnknownEmbedError(" ".join(sorted(embed.classes)) or "no class")
+        embed.drop_tree()
     levels = sorted({element.tag for element in root.iter(*HEADINGS)})
     for heading in root.iter(*HEADINGS):
         heading.tag = f"h{levels.index(heading.tag) + 2}"
     for link in root.iter("a"):
         if address := link.get("href"):
             link.set("href", without_tracking(address))
-    return html_to_markdown(lxml.html.tostring(root, encoding="unicode"), links=True)
+    return html_to_markdown(lxml.html.tostring(root, encoding="unicode"))
 
 
 def post_item(publication: Publication, url: str, post: dict) -> Item | str:

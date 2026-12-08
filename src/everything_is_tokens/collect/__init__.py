@@ -3,12 +3,10 @@
 - Each module in sources/ finds one kind of document. Its find(month, limit) yields the URLs of up to
   limit documents per domain first published in the month, each one its fetch() and check() accept;
   its fetch(url) returns the document at a URL as an Item, or why it can't be one.
-- IN_USE names the sources a month's collection runs. The other modules are kept, not run.
 - find() below lists each source's documents in inputs/documents.csv (domain, source, URL, file), and
   fetch() below writes each listed document to inputs/documents/. Adding a row adds a document.
-- The rest is shared by the sources: fetching through a cache (outputs/cache/), turning HTML (pandoc),
-  JATS XML (jats.py) and arXiv's LaTeXML HTML (latexml.py) into Markdown, and check(), which every
-  document passes."""
+- The rest is shared by the sources: fetching through a cache (outputs/cache/), turning HTML into
+  Markdown (pandoc), and check(), which every document passes."""
 
 import csv
 import hashlib
@@ -44,25 +42,17 @@ CACHE = Path("outputs/cache")  # raw downloads, one folder per source; not in gi
 
 @dataclass(frozen=True)
 class Item:
-    domain: str  # one of DOMAINS
+    domain: str
     source: str  # the module name in everything_is_tokens.collect.sources
     url: str  # canonical, tracking stripped
     published: datetime  # first publication, timezone-aware
-    license: str  # SPDX id (CC-BY-4.0, CC-BY-SA-4.0, CC0-1.0), "public-domain", or the license URL
+    license: str  # the address of the page with its author's terms
     title: str
     body: str  # Markdown, without the title line
-    authors: tuple[str, ...] = ()  # names the license asks us to credit (CC BY 3.0 and BY-SA 3.0 do)
+    authors: tuple[str, ...]  # whom the terms ask us to name
 
-
-DOMAINS = {
-    "code", "math", "science", "biomed", "social", "law", "finance",
-    "reference", "news", "dialogue", "fiction", "specs", "multilingual", "commentary",
-}  # fmt: skip
 
 SOURCES = tuple(module.name for module in pkgutil.iter_modules(sources.__path__))
-# The sources a month's collection runs when none is named: the documents are one author's posts. The
-# other modules in sources/ are kept, not run.
-IN_USE = ("substack",)
 MANIFEST = Path("inputs/documents.csv")  # the month's documents, one row each
 
 
@@ -70,7 +60,7 @@ MANIFEST = Path("inputs/documents.csv")  # the month's documents, one row each
 class Listing:
     """A row of inputs/documents.csv: the document at url, fetched by source, is file in domain."""
 
-    domain: str  # one of DOMAINS
+    domain: str
     source: str  # the module in everything_is_tokens.collect.sources that fetches it
     url: str
     file: str  # its name in inputs/documents/
@@ -125,12 +115,11 @@ def backoff(state: RetryCallState) -> float:
 
 
 @retry(retry=retry_if_exception(transient), stop=stop_after_attempt(8), wait=backoff, reraise=True)
-def http_get(url: str, headers: dict[str, str] | None = None) -> bytes:
+def http_get(url: str) -> bytes:
     if not url.startswith("https://"):
         msg = f"https only: {url}"
         raise ValueError(msg)
-    headers = {"User-Agent": USER_AGENT, **(headers or {})}
-    request = urllib.request.Request(url, headers=headers)  # noqa: S310 -- https checked above
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310 -- https checked above
     with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 -- https checked above
         return response.read()
 
@@ -168,67 +157,36 @@ def cached_get(url: str, folder: str, *, spacing: float = 0.0, missing_ok: bool 
 MARKDOWN = (
     "commonmark_x-smart-raw_html-attributes-bracketed_spans-fenced_divs-superscript-subscript-strikeout"
 )
-PANDOC_ARGS = ["--wrap=none", "--quiet", f"--lua-filter={Path(__file__).with_name('flat_tables.lua')}"]
 NO_LANGUAGE = "nolanguage"  # the class fence_code gives a <pre> with no language, dropped after
 
 
-def html_to_markdown(html: str, *, links: bool = False) -> str:
-    """CommonMark with pipe tables and $TeX$ math, unwrapped. Links keep only their text, or with
-    `links` their address too when it is a web address ([text](https://...)); images, scripts, styles
-    and navigation go. Remove a source's own boilerplate before calling this."""
+def html_to_markdown(html: str) -> str:
+    """CommonMark with $TeX$ math, unwrapped, its prose read as written (unescape). A link to a web address
+    keeps it ([text](https://...)), and any other only its text; images, scripts, styles and navigation go.
+    Remove a source's own boilerplate before calling this."""
     tree = lxml.html.fromstring(html)
     lxml.etree.strip_elements(tree, "img", "script", "style", "nav", "svg", "noscript", with_tail=False)
-    if links:
-        for anchor in tree.iter("a"):
-            if not web_link(anchor):
-                anchor.tag = "unlinked"
-        lxml.etree.strip_tags(tree, "unlinked")
-    else:
-        lxml.etree.strip_tags(tree, "a")
+    for anchor in tree.iter("a"):
+        if not web_link(anchor):
+            anchor.tag = "unlinked"
+    lxml.etree.strip_tags(tree, "unlinked")
     for pre in tree.iter("pre"):
         fence_code(pre)
-    html = lxml.html.tostring(tree, encoding="unicode")
-    markdown = pandoc(html, "html+tex_math_dollars-native_divs-native_spans")
-    return re.sub(rf"^([ \t]*```+) ?{NO_LANGUAGE}$", r"\1", markdown, flags=re.MULTILINE)
+    markdown = pypandoc.convert_text(
+        lxml.html.tostring(tree, encoding="unicode"),
+        MARKDOWN,
+        format="html+tex_math_dollars-native_divs-native_spans",
+        extra_args=["--wrap=none", "--quiet"],
+        sandbox=True,  # pandoc reads no file the page names, only what it's given
+    )
+    markdown = re.sub(r"^&nbsp;$", "", markdown, flags=re.MULTILINE)  # pandoc's spacer between two lists
+    return re.sub(rf"^([ \t]*```+) ?{NO_LANGUAGE}$", r"\1", unescape(markdown), flags=re.MULTILINE)
 
 
 def web_link(anchor: lxml.etree._Element) -> bool:
     """Whether a link has text and leads to a web address, not to a place in its own page."""
     address = anchor.get("href") or ""
     return address.startswith(("https://", "http://")) and bool(text_of(anchor))
-
-
-def pandoc(text: str, source_format: str, *args: str) -> str:
-    """text as MARKDOWN, prose read as written (unescape), without pandoc's spacers: the empty HTML
-    comment it puts between math and a digit ($\\leq$`<!-- -->`{=html}50% reads $\\leq$50%), and the
-    &nbsp; paragraph it puts between two lists."""
-    # sandbox: pandoc reads no file a document names (an RST include, an HTML image), only what it's given
-    markdown = pypandoc.convert_text(
-        text, MARKDOWN, format=source_format, extra_args=[*PANDOC_ARGS, *args], sandbox=True
-    )
-    markdown = re.sub(r"^&nbsp;$", "", markdown, flags=re.MULTILINE)  # its spacer between two lists
-    return unescape(markdown.replace("`<!-- -->`{=html}", ""))
-
-
-def plain_label(label: str, *, ordered: bool) -> bool:
-    """A list item's label Markdown writes itself: a bullet, with no letter or digit outside TeX
-    commands (a dot, a dash, $\\circ$), or in an ordered list a plain number ("1." or "1")."""
-    bullet = not re.search(r"[^\W_]", re.sub(r"\\[A-Za-z]+", "", label))
-    return bullet or (ordered and bool(re.fullmatch(r"\d+\.?", label)))
-
-
-def notes_html(notes: list[str]) -> str:
-    """A closing "Notes" section of numbered notes, as HTML; nothing without notes."""
-    return "<h2>Notes</h2><ol>" + "".join(f"<li>{note}</li>" for note in notes) + "</ol>" if notes else ""
-
-
-def cc_license(url: str) -> str:
-    """The SPDX id of a CC BY, CC BY-SA or CC0 license URL, or ""."""
-    if match := re.search(r"creativecommons\.org/licenses/(by|by-sa)/(\d\.\d)", url):
-        return f"CC-{match[1].upper()}-{match[2]}"
-    if "creativecommons.org/publicdomain/zero/1.0" in url:
-        return "CC0-1.0"
-    return ""
 
 
 def fence_code(pre: lxml.html.HtmlElement) -> None:
@@ -267,27 +225,9 @@ def unescape_prose(text: str) -> str:
     return re.sub(r"\\([!-/:-@\[-`{-~\n])", r"\1", text)
 
 
-def classes(element: lxml.etree._Element) -> set[str]:
-    return set((element.get("class") or "").split())
-
-
 def text_of(element: lxml.etree._Element) -> str:
     """The element's text, without its tail, whitespace collapsed."""
     return " ".join("".join(map(str, element.itertext())).split())
-
-
-def remove(element: lxml.etree._Element, text: str = "") -> None:
-    """Take element out of its tree, leaving text and the element's tail in its place."""
-    parent = element.getparent()
-    if parent is None:
-        return
-    rest = text + (element.tail or "")
-    previous = element.getprevious()
-    if previous is not None:
-        previous.tail = (previous.tail or "") + rest
-    else:
-        parent.text = (parent.text or "") + rest
-    parent.remove(element)
 
 
 def normalize(text: str) -> str:
@@ -297,67 +237,23 @@ def normalize(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip("\n")
 
 
-# Disclosed AI help with the writing. A sentence discloses it when it names an AI tool, says it was
-# used, and doesn't negate either: "ChatGPT was used to edit the language" does; "Generative AI was not
-# used" and "funded by an artificial intelligence institute" don't.
-AI_USE = re.compile(
-    r"\b(used|use|using|utili[sz]ed|employed|assist\w*|help\w*|generated|asked|fed|prompted)\b", re.IGNORECASE
-)
-AI_TOOL = re.compile(
-    r"generative ai|artificial intelligence|\bAI\b|ChatGPT|GPT-?\d|large language model|\bLLMs?\b"
-    r"|Claude|Gemini|Copilot|DeepSeek|Grammarly|Quillbot",
-    re.IGNORECASE,
-)
-# Assistants an acknowledgement names without an AI heading. Narrow on purpose: an acknowledgement
-# also thanks people named Claude and telescopes named Gemini.
-NAMED_TOOL = re.compile(
-    r"ChatGPT|GPT-?\d|OpenAI|Anthropic|Copilot|DeepSeek|Grammarly|Quill[Bb]ot"
-    r"|\bClaude (?:AI|\d|Sonnet|Opus|Haiku)|Google Gemini|\bGemini (?:AI|\d|Pro|Flash|Ultra)"
-)
-NEGATION = re.compile(r"\b(not|no|none|never|neither|nor)\b|n['\u2019]t\b", re.IGNORECASE)
-ALT_TEXT = re.compile(r"alt(ernative)? text", re.IGNORECASE)
-
-
-def ai_declared(statements: Iterable[str], acknowledgements: Iterable[str]) -> bool:
-    """Whether a declaration says an AI tool helped, or an acknowledgement thanks a named AI assistant
-    for help, judged sentence by sentence. Publishers' notes on machine-written alt text don't count."""
-    return any(discloses(statement, AI_TOOL) for statement in statements) or any(
-        discloses(text, NAMED_TOOL) for text in acknowledgements
-    )
-
-
-def discloses(text: str, tools: re.Pattern[str]) -> bool:
-    """Whether a sentence of the text names one of the tools as used, and isn't a negation or a note on
-    machine-written alt text."""
-    return any(
-        tools.search(sentence)
-        and AI_USE.search(sentence)
-        and not NEGATION.search(sentence)
-        and not ALT_TEXT.search(sentence)
-        for sentence in re.split(r"(?<=[.;])\s+", text)
-    )
-
-
 def doc_id(item: Item) -> str:
     return f"{item.domain}_{item.source}_{url_hash(item.url)[:12]}"
 
 
 def render(item: Item) -> str:
     """The document file: front matter (not scored), then "# Title" and the body."""
-    authors = f"authors: {'; '.join(item.authors)}\n" if item.authors else ""
     published = item.published.astimezone(UTC).isoformat()
     front = (
-        f"---\nurl: {item.url}\npublished: {published}\nsource: {item.source}\n"
-        f"domain: {item.domain}\nlicense: {item.license}\n{authors}---\n\n"
+        f"---\nurl: {item.url}\npublished: {published}\nsource: {item.source}\ndomain: {item.domain}\n"
+        f"license: {item.license}\nauthors: {'; '.join(item.authors)}\n---\n\n"
     )
     title = normalize(item.title).replace("\n", " ")
     return front + f"# {title}\n\n{normalize(item.body)}\n"
 
 
-def check(item: Item, month: str) -> str | None:  # noqa: PLR0911 -- one return per rule, in order
+def check(item: Item, month: str) -> str | None:
     """Why the item can't be a document, or None."""
-    if item.domain not in DOMAINS:
-        return f"unknown domain {item.domain!r}"
     if item.published.tzinfo is None:
         return "published has no timezone"
     if not in_month(item.published, month):
@@ -371,11 +267,6 @@ def check(item: Item, month: str) -> str | None:  # noqa: PLR0911 -- one return 
     if re.search(r"!\[|\]\(#|data:image|</?(?:div|span|img|a|table|p|br)\b", prose):
         return "an image, an internal link, a data URI or HTML left outside code and math"
     return None
-
-
-def refusal(item: Item | str, month: str) -> str | None:
-    """Why a source's fetch() answer can't be one of the month's documents: its own reason, or check()'s."""
-    return item if isinstance(item, str) else check(item, month)
 
 
 def repeated_share(text: str) -> float:

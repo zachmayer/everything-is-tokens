@@ -3,7 +3,6 @@
 .PHONY: help install one modal-one all prune collect report calibrate lint test check
 
 MODEL ?= apertus-8b
-OS := $(shell uname -s)
 # uv's installer puts uv in ~/.local/bin
 export PATH := $(HOME)/.local/bin:$(PATH)
 
@@ -11,14 +10,8 @@ help: ## This list
 	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Reproduce one result on this machine (Linux with an NVIDIA GPU, or a Mac with Apple silicon)
-install: ## pdftotext and uv (apt on Linux, Homebrew on a Mac), then the Python packages with vLLM (the gpu extra)
-ifeq ($(OS),Darwin)
-	brew install poppler
-	command -v uv || brew install uv
-else
-	sudo apt-get install -y poppler-utils
+install: ## uv, then the Python packages with vLLM (the gpu extra)
 	command -v uv || curl -LsSf https://astral.sh/uv/install.sh | sh
-endif
 	uv sync --locked --extra gpu
 
 one: ## Score the first document with MODEL (default apertus-8b) and print it beside the committed result; saves nothing

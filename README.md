@@ -115,7 +115,7 @@ Requirements:
 
 ```sh
 make help       # every target
-make install    # pdftotext, uv, the Python packages and vLLM
+make install    # uv, the Python packages and vLLM
 make one        # one document, one small model, on this machine (make one MODEL=ministral-3-14b-base for another)
 make modal-one  # the same on Modal
 make all        # everything, on Modal

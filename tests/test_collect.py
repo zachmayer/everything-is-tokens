@@ -14,7 +14,6 @@ from everything_is_tokens.collect import (
     html_to_markdown,
     month_bounds,
     normalize,
-    pandoc,
     render,
     transient,
     unescape,
@@ -24,13 +23,14 @@ from everything_is_tokens.inputs import split_front_matter
 
 def item(body: str, published: datetime = datetime(2026, 11, 15, tzinfo=UTC)) -> Item:
     return Item(
-        domain="reference",
-        source="wikipedia",
-        url="https://en.wikipedia.org/wiki/Example",
+        domain="commentary",
+        source="substack",
+        url="https://thezvi.substack.com/p/example",
         published=published,
-        license="CC-BY-SA-4.0",
+        license="https://thezvi.substack.com/about",
         title="Example",
         body=body,
+        authors=("Zvi Mowshowitz",),
     )
 
 
@@ -42,8 +42,16 @@ def test_normalize_collapses_blank_lines_and_trailing_space() -> None:
     assert normalize("a  \r\n\n\n\nb\n") == "a\n\nb"
 
 
-def test_rendered_document_scores_from_the_title() -> None:
-    _, text = split_front_matter(render(item("Body text.")))
+def test_a_rendered_document_names_its_source_then_is_scored_from_the_title() -> None:
+    front, text = split_front_matter(render(item("Body text.")))
+    assert front == {
+        "url": "https://thezvi.substack.com/p/example",
+        "published": "2026-11-15T00:00:00+00:00",
+        "source": "substack",
+        "domain": "commentary",
+        "license": "https://thezvi.substack.com/about",
+        "authors": "Zvi Mowshowitz",
+    }
     assert text == "# Example\n\nBody text.\n"
 
 
@@ -66,15 +74,12 @@ def test_html_to_markdown_keeps_math_and_drops_wrapping() -> None:
     assert markdown.strip() == "## Intro\n\nLet $x^2$ be a long sentence that would otherwise wrap."
 
 
-def test_html_to_markdown_keeps_a_links_web_address_only_when_asked() -> None:
+def test_html_to_markdown_keeps_a_links_web_address() -> None:
     html = (
         '<p>See <a href="https://example.com/a_b?x=1">the <strong>post</strong></a>, <a href="#s1">below</a>'
         ' and <a href="https://example.com/i.png"><img src="i.png"></a>.</p>'
     )
-    assert html_to_markdown(html).strip() == "See the **post**, below and ."
-    assert html_to_markdown(html, links=True).strip() == (
-        "See [the **post**](https://example.com/a_b?x=1), below and ."
-    )
+    assert html_to_markdown(html).strip() == "See [the **post**](https://example.com/a_b?x=1), below and ."
 
 
 def test_html_to_markdown_keeps_punctuation_as_written() -> None:
@@ -100,14 +105,6 @@ def test_html_to_markdown_fences_every_code_block() -> None:
 def test_html_to_markdown_writes_plain_text_for_inline_markup() -> None:
     markdown = html_to_markdown('<p>5 m<sup>2</sup> of <abbr title="x">NASA</abbr> <small>land</small></p>')
     assert markdown.strip() == "5 m\u00b2 of NASA land"
-
-
-def test_html_to_markdown_writes_merged_cells_as_a_pipe_table() -> None:
-    markdown = html_to_markdown(
-        '<table><tr><th colspan="2">Group</th></tr><tr><td><p>a</p><p>b</p></td><td>c<br>d</td></tr></table>'
-    )
-    assert "[TABLE]" not in markdown
-    assert "| a b   | c d |" in markdown
 
 
 def test_only_transient_errors_are_retried() -> None:
@@ -165,12 +162,8 @@ def test_math_keeps_its_tex_escapes() -> None:
     assert html_to_markdown(html) == r"From $\$14$ to $\$4$, a $10\%$ tax." + f"\n\n{display}\n"
 
 
-def test_pandoc_drops_its_spacers() -> None:
-    lists = "".join(f'<list list-type="bullet"><list-item><p>{x}</p></list-item></list>' for x in "ab")
-    jats = (
-        f"<article><body><p>Under <inline-formula><tex-math>\\leq</tex-math></inline-formula>50%</p>{lists}"
-    )
-    assert normalize(pandoc(f"{jats}</body></article>", "jats")) == "Under $\\leq$50%\n\n- a\n\n- b"
+def test_html_to_markdown_puts_nothing_between_two_lists() -> None:
+    assert normalize(html_to_markdown("<ul><li>a</li></ul><ul><li>b</li></ul>")) == "- a\n\n- b"
 
 
 def test_a_rate_limited_server_is_given_the_wait_it_asks_for() -> None:
@@ -181,35 +174,11 @@ def test_a_rate_limited_server_is_given_the_wait_it_asks_for() -> None:
     assert collect.retry_after(None) == 0
 
 
-def test_merged_table_cells_leave_every_value_under_its_header() -> None:
-    html = (
-        '<table><thead><tr><th rowspan="2">Model</th><th colspan="2">Inputs</th><th>Score</th></tr>'
-        "<tr><th>Integrals</th><th>J-couplings</th><th>R2</th></tr></thead>"
-        "<tbody><tr><td>Vanilla</td><td>yes</td><td>no</td><td>0.8</td></tr></tbody></table>"
-    )
-    rows = [
-        [cell.strip() for cell in line.strip("|").split("|")] for line in html_to_markdown(html).splitlines()
-    ]
-    assert rows[0] == ["Model", "Inputs", "", "Score"]
-    assert rows[2] == ["", "Integrals", "J-couplings", "R2"]
-    assert rows[3] == ["Vanilla", "yes", "no", "0.8"]
-
-
 def test_check_rejects_a_document_that_repeats_itself() -> None:
     paragraph = "A paragraph long enough to count as one that repeats. " * 5
     unique = "\n\n".join(f"Paragraph {i}: {paragraph}" for i in range(20))
-    published = datetime(2026, 11, 2, tzinfo=UTC)
-    item = Item("reference", "wikipedia", "https://example.org/a", published, "CC-BY-SA-4.0", "T", unique)
-    assert check(item, "2026-11") is None
-    doubled = Item(
-        "reference",
-        "wikipedia",
-        "https://example.org/b",
-        published,
-        "CC-BY-SA-4.0",
-        "T",
-        f"{unique}\n\n{unique}",
-    )
+    assert check(item(unique), "2026-11") is None
+    doubled = item(f"{unique}\n\n{unique}")
     assert check(doubled, "2026-11") == "over 25% of its text repeats an earlier paragraph verbatim"
 
 
@@ -218,11 +187,11 @@ class FakeSource:
 
     @staticmethod
     def find(_month: str, _limit: int) -> list[str]:
-        return ["https://en.wikipedia.org/wiki/Example", "https://en.wikipedia.org/wiki/Gone"]
+        return ["https://thezvi.substack.com/p/example", "https://thezvi.substack.com/p/gone"]
 
     @staticmethod
     def fetch(url: str) -> Item | str:
-        return item("word " * 1000) if url.endswith("Example") else "gone"
+        return item("word " * 1000) if url.endswith("example") else "gone"
 
 
 def test_find_lists_documents_and_collect_writes_each_one_listed(
@@ -233,25 +202,19 @@ def test_find_lists_documents_and_collect_writes_each_one_listed(
     monkeypatch.setattr(collect, "source", lambda _name: FakeSource)
     collect.write_manifest([collect.Listing("news", "news", "https://example.org/a", "news_news_a.md")])
 
-    collect.find("2026-11", ["wikipedia"], 50)
+    collect.find("2026-11", ["substack"], 50)
     listed = collect.read_manifest()
-    file = f"reference_wikipedia_{collect.url_hash('https://en.wikipedia.org/wiki/Example')[:12]}.md"
+    file = f"commentary_substack_{collect.url_hash('https://thezvi.substack.com/p/example')[:12]}.md"
     assert listed == [
+        collect.Listing("commentary", "substack", "https://thezvi.substack.com/p/example", file),
         collect.Listing("news", "news", "https://example.org/a", "news_news_a.md"),  # another source's row
-        collect.Listing("reference", "wikipedia", "https://en.wikipedia.org/wiki/Example", file),
     ]
 
-    collect.write_manifest([replace(listed[1], domain="multilingual")])  # the list decides the domain
-    collect.fetch("2026-11", ["wikipedia"])
+    collect.write_manifest([replace(listed[0], domain="multilingual")])  # the list decides the domain
+    collect.fetch("2026-11", ["substack"])
     written = (tmp_path / "documents" / file).read_text(encoding="utf-8")
     assert "\ndomain: multilingual\n" in written
     assert split_front_matter(written)[1].startswith("# Example\n")
     (tmp_path / "documents" / file).write_text("kept", encoding="utf-8")
-    collect.fetch("2026-11", ["wikipedia"])  # a rerun leaves a written document alone
+    collect.fetch("2026-11", ["substack"])  # a rerun leaves a written document alone
     assert (tmp_path / "documents" / file).read_text(encoding="utf-8") == "kept"
-
-
-def test_render_credits_the_authors_when_the_license_names_them() -> None:
-    credited = replace(item("Body text."), license="CC-BY-SA-3.0", authors=("Ann", "Bo"))
-    assert "license: CC-BY-SA-3.0\nauthors: Ann; Bo\n---" in render(credited)
-    assert "authors:" not in render(item("Body text."))

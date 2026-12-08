@@ -15,7 +15,7 @@ Collecting runs once the month is over:
 
 A post can change after it's collected, so the committed documents are the benchmark's input, not a rerun.
 
-The other modules in `src/everything_is_tokens/collect/sources/` (papers, code, law, news and others) stay in the code, unused. `IN_USE` in `collect/__init__.py` names the sources a month runs, and another runs only when named, as in `et find --month YYYY-MM arxiv`. Of those, `github` and `specs` need `gh auth login`, and `law` needs `pdftotext`, which `make install` installs.
+Commit `deff1e1` has collectors for eleven other sources: papers, code, law, news and others.
 
 Each document is a whole post, the text it quotes and its links' addresses included. Of what the author publishes:
 
