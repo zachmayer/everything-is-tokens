@@ -1,14 +1,13 @@
 import re
 from pathlib import Path
 
-import pandas as pd
 from hypothesis import given
 from hypothesis import strategies as st
 from matplotlib.transforms import Bbox
 
-from everything_is_tokens.chart import fitting, frontier_chart, pareto
+from everything_is_tokens.chart import Point, fitting, frontier_chart, pareto
 
-POINTS = st.dictionaries(
+SIZES_AND_LOSSES = st.dictionaries(
     st.text(alphabet="abcdefgh", min_size=1, max_size=3),
     st.tuples(st.integers(1, 20).map(float), st.integers(1, 20).map(float)),
     min_size=1,
@@ -20,7 +19,7 @@ def dominates(a: tuple[float, float], b: tuple[float, float]) -> bool:
     return a[0] <= b[0] and a[1] <= b[1] and a != b
 
 
-@given(POINTS)
+@given(SIZES_AND_LOSSES)
 def test_the_frontier_is_exactly_the_undominated_points(points: dict[str, tuple[float, float]]) -> None:
     frontier = pareto(points)
     for name in frontier:
@@ -31,25 +30,21 @@ def test_the_frontier_is_exactly_the_undominated_points(points: dict[str, tuple[
     assert costs == sorted(costs)
 
 
-ROWS = pd.DataFrame(
-    {
-        "size_gb": [2.0, 60.0, 70.0],
-        "score": [0.80, 0.85, 0.82],
-        "precision": ["bfloat16", "FP8", "bfloat16"],
-        "moe": [False, False, True],
-        "label": ["small-base", "best (chat)", "dominated & co"],  # the table's names; & is escaped in SVG
-    },
-    index=["small", "best", "dominated"],
-)
+POINTS = [
+    Point("small-base", size_gb=2.0, score=0.80, precision="bfloat16", moe=False),
+    Point("best (chat)", size_gb=60.0, score=0.85, precision="FP8", moe=False),
+    Point("dominated & co", size_gb=70.0, score=0.82, precision="bfloat16", moe=True),  # SVG escapes the &
+]
 
 
 def test_the_chart_is_the_same_svg_every_time(tmp_path: Path) -> None:
-    frontier_chart(ROWS, tmp_path / "a.svg")
-    frontier_chart(ROWS, tmp_path / "b.svg")
+    frontier_chart(POINTS, tmp_path / "a.svg")
+    frontier_chart(POINTS, tmp_path / "b.svg")
     assert (tmp_path / "a.svg").read_bytes() == (tmp_path / "b.svg").read_bytes()
     svg = (tmp_path / "a.svg").read_text()
-    assert ">best</text>" in svg
-    assert ">dominated</text>" not in svg  # only the frontier is named
+    assert ">small</text>" in svg  # without its -base
+    assert ">best (chat)</text>" in svg
+    assert not re.search(r">dominated[^<]*</text>", svg)  # only the frontier is named
     assert "Size of the weights" in svg
     assert "Dense" in svg  # the legend names both kinds of model
     assert "Mixture of experts" in svg
@@ -58,7 +53,7 @@ def test_the_chart_is_the_same_svg_every_time(tmp_path: Path) -> None:
 
 
 def test_every_point_has_one_title_saying_which_model_it_is(tmp_path: Path) -> None:
-    frontier_chart(ROWS, tmp_path / "chart.svg")
+    frontier_chart(POINTS, tmp_path / "chart.svg")
     svg = (tmp_path / "chart.svg").read_text()
     assert sorted(re.findall(r"<title>([^<]*)</title>", svg)) == [
         "best (chat): score 0.850, 60.0 GB, FP8, dense",

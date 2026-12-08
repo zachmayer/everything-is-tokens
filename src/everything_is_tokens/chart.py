@@ -1,9 +1,11 @@
 """The chart: each model's score against the size of its weights, with the Pareto frontier (the models no
 other model beats on both) and the mixture-of-experts models marked."""
 
+from dataclasses import dataclass
 from html import escape
 from io import StringIO
 from pathlib import Path
+from typing import NamedTuple
 
 import matplotlib as mpl
 from adjustText import adjust_text
@@ -12,16 +14,41 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter, LogLocator, NullLocator
 from matplotlib.transforms import Bbox
-from pandas import DataFrame
 
-# The two kinds of model: each has its own color and its own marker, so neither carries the kind alone.
-DENSE = ("Dense", "#257de0", "o", 8)
-EXPERTS = ("Mixture of experts", "#f47230", "D", 7)  # a diamond this size covers what the circle does
+
+class Kind(NamedTuple):
+    """A kind of model, with its own color and its own marker, so neither carries the kind alone."""
+
+    name: str
+    color: str
+    marker: str
+    marker_size: int
+
+
+DENSE = Kind("Dense", "#257de0", "o", 8)
+EXPERTS = Kind("Mixture of experts", "#f47230", "D", 7)  # a diamond this size covers what the circle does
 MARKER = 4  # half a marker, in points; its white ring reaches a point further
 RULE = "#9c9c9c"
 INK = "#191919"  # text stays in the ink colors, whatever it labels
 MUTED = "#666666"  # and the frontier line, which belongs to neither kind of model
 SURFACE = "#ffffff"
+
+
+@dataclass(frozen=True)
+class Point:
+    """A model on the chart."""
+
+    name: str  # as the README's table has it
+    size_gb: float
+    score: float
+    precision: str
+    moe: bool
+
+    @property
+    def label(self) -> str:
+        """Its name without "-base", which the chart's crowded middle has no room for: chat models are the
+        ones marked."""
+        return self.name.replace("-base", "", 1)
 
 
 def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
@@ -35,17 +62,13 @@ def pareto(points: dict[str, tuple[float, float]]) -> list[str]:
     return frontier
 
 
-def frontier_chart(models: DataFrame, path: Path) -> None:
-    """An SVG scatter of score against size_gb, one point per row (index: the label to show; columns score,
-    size_gb, precision, moe, whether the model is a mixture of experts, and label, the model as the table
-    names it), the frontier as a step line with its models named where a label fits; the table names them
-    all. Each point's title says which model it is: a browser shows it when the pointer is on the point.
-    The log scale spreads out the small models. The SVG is byte-identical for the same rows."""
-    points = {
-        name: (size, score)
-        for name, size, score in zip(models.index, models["size_gb"], models["score"], strict=True)
-    }
-    frontier = pareto({name: (size, -score) for name, (size, score) in points.items()})
+def frontier_chart(points: list[Point], path: Path) -> None:
+    """An SVG scatter of score against size, the frontier as a step line with its models named where a label
+    fits; the table names them all. Each point's title says which model it is: a browser shows it when the
+    pointer is on the point. The log scale spreads out the small models. The SVG is byte-identical for the
+    same points."""
+    by_name = {point.name: point for point in points}
+    frontier = [by_name[name] for name in pareto({p.name: (p.size_gb, -p.score) for p in points})]
     figure = Figure(figsize=(9, 8), facecolor=SURFACE)
     FigureCanvasAgg(figure)  # adjust_text measures labels with this canvas's renderer
     axes = figure.add_subplot()
@@ -54,8 +77,8 @@ def frontier_chart(models: DataFrame, path: Path) -> None:
     axes.xaxis.set_minor_locator(NullLocator())
     axes.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g} GB"))
     axes.step(
-        [points[name][0] for name in frontier],
-        [points[name][1] for name in frontier],
+        [point.size_gb for point in frontier],
+        [point.score for point in frontier],
         where="post",
         color=MUTED,
         linewidth=2,
@@ -63,22 +86,23 @@ def frontier_chart(models: DataFrame, path: Path) -> None:
         label="Pareto frontier",
     )
     titles: dict[str, str] = {}  # each point's group in the SVG, and its title
-    for (kind, color, marker, size), experts in ((DENSE, False), (EXPERTS, True)):
-        for place, row in enumerate(models[models["moe"] == experts].itertuples()):
+    for kind, moe in ((DENSE, False), (EXPERTS, True)):
+        for place, point in enumerate(point for point in points if point.moe == moe):
             gid = f"model_{len(titles) + 1}"
             titles[gid] = (
-                f"{row.label}: score {row.score:.3f}, {row.size_gb:.1f} GB, {row.precision}, {kind.lower()}"
+                f"{point.name}: score {point.score:.3f}, {point.size_gb:.1f} GB, {point.precision}, "
+                f"{kind.name.lower()}"
             )
             axes.plot(  # a line of one point: the SVG gives each line a group, which can carry a title
-                row.size_gb,
-                row.score,
-                marker,
-                markersize=size,
-                color=color,
+                point.size_gb,
+                point.score,
+                kind.marker,
+                markersize=kind.marker_size,
+                color=kind.color,
                 markeredgecolor=SURFACE,
                 markeredgewidth=2,
                 zorder=2,
-                label=kind if place == 0 else None,  # the legend shows each kind once
+                label=kind.name if place == 0 else None,  # the legend shows each kind once
                 gid=gid,
             )
     axes.set_xlabel("Size of the weights as scored (GB)", color=INK)
@@ -94,9 +118,10 @@ def frontier_chart(models: DataFrame, path: Path) -> None:
     figure.tight_layout()  # the axes take their final place before the labels are fitted into them
     # A frontier has nothing above and to the left of it, so each label starts there, off its point's corner.
     texts = [
-        axes.text(*points[name], name, fontsize=8, color=INK, ha="right", va="bottom") for name in frontier
+        axes.text(point.size_gb, point.score, point.label, fontsize=8, color=INK, ha="right", va="bottom")
+        for point in frontier
     ]
-    placed = list(points.values())
+    placed = [(point.size_gb, point.score) for point in points]
     to_data = axes.transData.inverted()  # adjust_text takes the boxes to avoid in data coordinates
     labels, leaders = adjust_text(  # labels move off each other and off every marker and its ring
         texts,

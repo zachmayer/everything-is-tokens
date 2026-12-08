@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from everything_is_tokens import cross_entropy, inputs
-from everything_is_tokens.chart import frontier_chart
+from everything_is_tokens.chart import Point, frontier_chart
 from everything_is_tokens.inputs import Document, Model
 from everything_is_tokens.score import cache, gpu_usd_per_hour
 
@@ -40,10 +40,8 @@ def report() -> None:
     table.reset_index(names="model").to_csv(RESULTS / "models.csv", index=False)
     README.write_text(replace_table(README.read_text(encoding="utf-8"), ranked), encoding="utf-8")
     CHART.parent.mkdir(parents=True, exist_ok=True)
-    # the chart's labels drop "-base" (only chat models are marked) to leave room in its crowded middle;
-    # a point's title has the room for the name the table shows
-    short = {model.name: labels[model.name].replace("-base", "", 1) for model in models}
-    frontier_chart(table.assign(label=table.index.map(labels)).rename(index=short), CHART)
+    charted = table[["size_gb", "score", "precision", "moe"]].to_dict("index")
+    frontier_chart([Point(labels[name], **columns) for name, columns in charted.items()], CHART)
 
 
 def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
