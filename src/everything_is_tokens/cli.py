@@ -8,7 +8,7 @@ from types import ModuleType
 
 import click
 
-from everything_is_tokens import collect, inputs, results
+from everything_is_tokens import collect, inputs, report
 from everything_is_tokens.score import TRANSFORMERS_VERSION, VLLM_VERSION, cache
 
 
@@ -130,7 +130,7 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
 @main.command("report")
 def report_command() -> None:
     """Rebuild outputs/results/, the README's ranking and its chart from the cached scores."""
-    results.report()
+    report.report()
 
 
 def gpu_engine(*, saves: bool) -> ModuleType:

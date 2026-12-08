@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from everything_is_tokens import analysis, results
+from everything_is_tokens import analysis, report
 from everything_is_tokens.inputs import Document, Model
 from everything_is_tokens.score import TextResult, cache
 
@@ -52,9 +52,9 @@ def test_pairs_and_models_pool_the_documents_and_rank_best_first(
     save(weak, documents[1], 4, 0.1)
     save(strong, documents[0], 2, 0.2)
     save(strong, documents[1], 2, 0.2)
-    pairs = results.pairs([weak, strong], documents)
+    pairs = report.pairs([weak, strong], documents)
     assert len(pairs) == 2 * len(documents)
-    table = results.model_table(pairs, [weak, strong])
+    table = report.model_table(pairs, [weak, strong])
     assert list(table.index) == ["strong", "weak"]
     assert math.isclose(table.loc["weak", "cross_entropy"], (8 + 4) / (8 + 13))
     assert math.isclose(table.loc["strong", "scoring_seconds"], 0.4)
@@ -66,14 +66,14 @@ def test_pairs_names_every_unscored_pair(tmp_path: Path, monkeypatch: pytest.Mon
     documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]
     save(model("strong"), documents[0], 2, 0.2)
     with pytest.raises(ValueError, match="d2 x strong"):
-        results.pairs([model("strong")], documents)
+        report.pairs([model("strong")], documents)
 
 
 def test_the_pooled_score_scores_the_documents_as_one_text() -> None:
     pairs = pd.DataFrame(  # a short document and one three times as long
         {"model": "m", "bytes": [10, 30], "cross_entropy": [1.0, 2.0], "baseline": [4.0, 4.0]}
     )
-    pooled = results.pooled(pairs)
+    pooled = report.pooled(pairs)
     assert math.isclose(pooled.loc["m", "score"], 1 - (10 + 60) / (40 + 120))  # not 1 - 1.5 / 4
     assert math.isclose(pooled.loc["m", "cross_entropy"], (10 + 60) / (10 + 30))
 
@@ -90,7 +90,7 @@ def test_the_ranking_is_a_markdown_table_best_first() -> None:
         },
         index=["big", "small"],
     )
-    lines = results.ranking(table, {"big": "big", "small": "small (chat)"}).splitlines()
+    lines = report.ranking(table, {"big": "big", "small": "small (chat)"}).splitlines()
     assert [cell.strip() for cell in lines[0].strip("|").split("|")] == [
         "Rank",
         "Model",
@@ -123,14 +123,14 @@ def test_the_ranking_is_a_markdown_table_best_first() -> None:
 def test_replace_table_rewrites_only_between_markers() -> None:
     readme = "intro\n<!-- results:start -->\nold\n<!-- results:end -->\noutro\n"
     assert (
-        results.replace_table(readme, "new")
+        report.replace_table(readme, "new")
         == "intro\n<!-- results:start -->\nnew\n<!-- results:end -->\noutro\n"
     )
 
 
 def test_replace_table_needs_the_markers() -> None:
     with pytest.raises(ValueError, match="unpack"):
-        results.replace_table("no markers", "new")
+        report.replace_table("no markers", "new")
 
 
 def swap_pairs(loss: dict[str, list[float]], baseline: list[float]) -> pd.DataFrame:
@@ -153,13 +153,13 @@ def test_the_swap_gap_is_twice_the_standard_error_of_the_neighbours_score_gap() 
     # b loses 0, 10, 0 and 10 nats more than a, against a baseline of 200 nats a document: a gap of 20 / 800,
     # which every document would share as 5 nats. The residuals are -5, 5, -5 and 5.
     pairs = swap_pairs({"a": [1.0, 1.0, 1.0, 1.0], "b": [1.0, 1.1, 1.0, 1.1]}, [2.0, 2.0, 2.0, 2.0])
-    assert math.isclose(results.swap_gap(pairs, ["a", "b"]), 2 * math.sqrt(4 / 3 * 100) / 800)
+    assert math.isclose(report.swap_gap(pairs, ["a", "b"]), 2 * math.sqrt(4 / 3 * 100) / 800)
 
 
 def test_a_gap_every_document_shares_cannot_swap() -> None:
     # b loses a tenth of the baseline more than a on every document, long or short
     pairs = swap_pairs({"a": [1.0, 2.0, 3.0], "b": [1.2, 2.4, 3.1]}, [2.0, 4.0, 1.0])
-    assert math.isclose(results.swap_gap(pairs, ["a", "b"]), 0.0, abs_tol=1e-12)
+    assert math.isclose(report.swap_gap(pairs, ["a", "b"]), 0.0, abs_tol=1e-12)
 
 
 def test_the_swap_gap_is_the_median_over_neighbouring_pairs() -> None:
@@ -167,16 +167,16 @@ def test_the_swap_gap_is_the_median_over_neighbouring_pairs() -> None:
     pairs = swap_pairs(
         {"a": [1.0, 1.0, 1.0, 1.0], "b": steady, "c": noisy, "d": [x + 0.1 for x in noisy]}, [2.0] * 4
     )
-    one = results.swap_gap(swap_pairs({"b": steady, "c": noisy}, [2.0] * 4), ["b", "c"])
+    one = report.swap_gap(swap_pairs({"b": steady, "c": noisy}, [2.0] * 4), ["b", "c"])
     assert one > 0
     # a-b and c-d never move; b-c does: the median of 0, one and 0
-    assert math.isclose(results.swap_gap(pairs, ["a", "b", "c", "d"]), 0.0, abs_tol=1e-12)
-    assert math.isclose(results.swap_gap(pairs, ["a", "b", "c"]), one / 2)  # of two pairs: their mean
+    assert math.isclose(report.swap_gap(pairs, ["a", "b", "c", "d"]), 0.0, abs_tol=1e-12)
+    assert math.isclose(report.swap_gap(pairs, ["a", "b", "c"]), one / 2)  # of two pairs: their mean
 
 
 def test_the_swap_note_gives_the_gap_to_one_significant_figure() -> None:
-    assert results.swap_note(0.00104) == (
+    assert report.swap_note(0.00104) == (
         "Models within about 0.001 of each other could swap on another month's posts: the ranking is noisy."
     )
-    assert "about 0.003 of" in results.swap_note(0.0026)
-    assert "about 0.00005 of" in results.swap_note(0.000049)
+    assert "about 0.003 of" in report.swap_note(0.0026)
+    assert "about 0.00005 of" in report.swap_note(0.000049)
