@@ -29,7 +29,7 @@ def report() -> None:
     scored = pairs(models, documents)
     labels = {model.name: model.name if model.base else f"{model.name} (chat)" for model in models}
     table = model_table(scored, models)
-    ranked = f"{ranking(table, labels)}\n\n{swap_note(swap_gap(scored, list(table.index)))}"
+    ranked = f"{ranking(table, labels)}\n\n{swap_note(pooled_swap_gap(scored, list(table.index)))}"
 
     RESULTS.mkdir(exist_ok=True)
     scored.drop_duplicates("doc_id")[DOCUMENT_COLUMNS].to_csv(RESULTS / "documents.csv", index=False)
@@ -133,21 +133,30 @@ def ranking(table: pd.DataFrame, labels: dict[str, str]) -> str:
     return shown.to_markdown(index=False, colalign=aligned, disable_numparse=True)
 
 
-def swap_gap(pairs: pd.DataFrame, order: list[str]) -> float:
+def swap_gap(numerators: pd.DataFrame, denominators: pd.Series) -> float:
     """How close in score two models must be for another month's documents to plausibly swap them: twice
-    the standard error of the score gap between neighbours in the ranking (order, best first), the median
-    over the neighbouring pairs. Documents are the unit. A gap is a ratio, the two models' difference in
-    total loss over the baseline's total loss, so its error comes from the ratio's linearized residuals:
-    how far each document's difference is from its share of the gap. It treats documents as independent."""
-    nats = pairs.assign(loss=pairs["cross_entropy"] * pairs["bytes"], base=pairs["baseline"] * pairs["bytes"])
-    loss = nats.pivot(index="doc_id", columns="model", values="loss")[order]
-    base = nats.groupby("doc_id")["base"].first().loc[loss.index].to_numpy()  # each document's baseline loss
-    # [document, pair]: the worse neighbour's loss less the better's
-    difference = np.diff(loss.to_numpy(), axis=1)
-    residual = difference - np.outer(base, difference.sum(axis=0) / base.sum())
-    documents = len(base)
-    error = np.sqrt(documents / (documents - 1) * (residual**2).sum(axis=0)) / base.sum()
+    the standard error of the score gap between neighbours in the ranking, the median over the neighbouring
+    pairs. Documents are the unit, treated as independent.
+
+    A score is a ratio of totals over the documents: a model's loss over the baseline's, say, or its points
+    over its questions. numerators has a row per document and a column per model, best first; denominators
+    has a value per document. A gap between two scores is such a ratio too, so its error comes from the
+    ratio's linearized residuals: how far each document's difference is from its share of the gap."""
+    total = denominators.sum()
+    # [document, pair]: the worse neighbour's numerator less the better's
+    difference = np.diff(numerators.to_numpy(), axis=1)
+    residual = difference - np.outer(denominators.loc[numerators.index], difference.sum(axis=0) / total)
+    documents = len(numerators)
+    error = np.sqrt(documents / (documents - 1) * (residual**2).sum(axis=0)) / total
     return float(2 * np.median(error))
+
+
+def pooled_swap_gap(pairs: pd.DataFrame, order: list[str]) -> float:
+    """The swap gap of the pooled score, with the models in order, best first."""
+    by_pair = pairs.set_index(["doc_id", "model"])
+    loss = (by_pair["cross_entropy"] * by_pair["bytes"]).unstack()
+    baseline = (by_pair["baseline"] * by_pair["bytes"]).unstack()  # the same for every model
+    return swap_gap(loss[order], baseline[order[0]])
 
 
 def swap_note(gap: float) -> str:

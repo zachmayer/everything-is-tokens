@@ -133,45 +133,52 @@ def test_replace_table_needs_the_markers() -> None:
         report.replace_table("no markers", "new")
 
 
-def swap_pairs(loss: dict[str, list[float]], baseline: list[float]) -> pd.DataFrame:
-    """One row per (document, model): 100-byte documents with these cross-entropies per byte."""
-    rows = [
-        {
-            "doc_id": f"d{doc}",
-            "bytes": 100,
-            "model": name,
-            "cross_entropy": per_byte,
-            "baseline": baseline[doc],
-        }
-        for name, losses in loss.items()
-        for doc, per_byte in enumerate(losses)
-    ]
-    return pd.DataFrame(rows)
-
-
 def test_the_swap_gap_is_twice_the_standard_error_of_the_neighbours_score_gap() -> None:
     # b loses 0, 10, 0 and 10 nats more than a, against a baseline of 200 nats a document: a gap of 20 / 800,
     # which every document would share as 5 nats. The residuals are -5, 5, -5 and 5.
-    pairs = swap_pairs({"a": [1.0, 1.0, 1.0, 1.0], "b": [1.0, 1.1, 1.0, 1.1]}, [2.0, 2.0, 2.0, 2.0])
-    assert math.isclose(report.swap_gap(pairs, ["a", "b"]), 2 * math.sqrt(4 / 3 * 100) / 800)
+    loss = pd.DataFrame({"a": [100.0, 100.0, 100.0, 100.0], "b": [100.0, 110.0, 100.0, 110.0]})
+    baseline = pd.Series([200.0, 200.0, 200.0, 200.0])
+    assert math.isclose(report.swap_gap(loss, baseline), 2 * math.sqrt(4 / 3 * 100) / 800)
 
 
 def test_a_gap_every_document_shares_cannot_swap() -> None:
     # b loses a tenth of the baseline more than a on every document, long or short
-    pairs = swap_pairs({"a": [1.0, 2.0, 3.0], "b": [1.2, 2.4, 3.1]}, [2.0, 4.0, 1.0])
-    assert math.isclose(report.swap_gap(pairs, ["a", "b"]), 0.0, abs_tol=1e-12)
+    loss = pd.DataFrame({"a": [100.0, 200.0, 300.0], "b": [120.0, 240.0, 310.0]})
+    baseline = pd.Series([200.0, 400.0, 100.0])
+    assert math.isclose(report.swap_gap(loss, baseline), 0.0, abs_tol=1e-12)
 
 
 def test_the_swap_gap_is_the_median_over_neighbouring_pairs() -> None:
-    steady, noisy = [1.1, 1.1, 1.1, 1.1], [1.2, 1.4, 1.2, 1.4]
-    pairs = swap_pairs(
-        {"a": [1.0, 1.0, 1.0, 1.0], "b": steady, "c": noisy, "d": [x + 0.1 for x in noisy]}, [2.0] * 4
-    )
-    one = report.swap_gap(swap_pairs({"b": steady, "c": noisy}, [2.0] * 4), ["b", "c"])
+    noisy = pd.Series([120.0, 140.0, 120.0, 140.0])
+    loss = pd.DataFrame({"a": 100.0, "b": 110.0, "c": noisy, "d": noisy + 10})
+    baseline = pd.Series([200.0] * 4)
+    one = report.swap_gap(loss[["b", "c"]], baseline)
     assert one > 0
     # a-b and c-d never move; b-c does: the median of 0, one and 0
-    assert math.isclose(report.swap_gap(pairs, ["a", "b", "c", "d"]), 0.0, abs_tol=1e-12)
-    assert math.isclose(report.swap_gap(pairs, ["a", "b", "c"]), one / 2)  # of two pairs: their mean
+    assert math.isclose(report.swap_gap(loss, baseline), 0.0, abs_tol=1e-12)
+    assert math.isclose(report.swap_gap(loss[["a", "b", "c"]], baseline), one / 2)  # of two pairs: their mean
+
+
+def test_the_swap_gap_matches_documents_by_name() -> None:
+    loss = pd.DataFrame({"a": [100.0, 200.0], "b": [110.0, 240.0]}, index=["short", "long"])
+    baseline = pd.Series({"long": 400.0, "short": 200.0})
+    assert report.swap_gap(loss, baseline) == report.swap_gap(loss, baseline[["short", "long"]])
+
+
+def test_the_pooled_swap_gap_is_of_the_models_losses_over_the_baselines() -> None:
+    pairs = pd.DataFrame(  # a document of 100 bytes and one of 200
+        {
+            "doc_id": ["d1", "d1", "d2", "d2"],
+            "model": ["a", "b", "a", "b"],
+            "bytes": [100, 100, 200, 200],
+            "cross_entropy": [1.0, 1.1, 1.0, 1.2],
+            "baseline": [2.0, 2.0, 3.0, 3.0],
+        }
+    )
+    loss = pd.DataFrame({"a": [100.0, 200.0], "b": [110.0, 240.0]}, index=["d1", "d2"])
+    gap = report.pooled_swap_gap(pairs, ["a", "b"])
+    assert gap > 0
+    assert math.isclose(gap, report.swap_gap(loss, pd.Series({"d1": 200.0, "d2": 600.0})))
 
 
 def test_the_swap_note_gives_the_gap_to_one_significant_figure() -> None:
