@@ -67,7 +67,7 @@ select = [
 
 [tool.ty.analysis]
 # The gpu extra's packages, as Any: ty checks the same whether or not the extra is installed.
-replace-imports-with-any = ["vllm", "vllm.**", "transformers", "transformers.**", "huggingface_hub", "huggingface_hub.**"]
+replace-imports-with-any = ["vllm", "vllm.**", "transformers", "transformers.**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

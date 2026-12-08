@@ -41,7 +41,7 @@ def new_model(  # noqa: PLR0913 -- one parameter per command-line option
     model = Model(
         name=name,
         hf=hf,
-        revision=info.sha,
+        revision=info.sha,  # ty: ignore[invalid-argument-type] -- Hugging Face always says
         gpu=gpu,
         start_token=None,
         trust_remote_code=trust_remote_code,
@@ -51,7 +51,8 @@ def new_model(  # noqa: PLR0913 -- one parameter per command-line option
         precision=precision,
         moe=moe,
     )
-    return model, max(file.last_commit.date for file in weights)
+    # expand=True asks for each file's last commit
+    return model, max(file.last_commit.date for file in weights)  # ty: ignore[missing-union-attribute]
 
 
 def calibrate(model: Model, weights_committed: datetime, calibrator: Calibrator) -> str:
