@@ -22,7 +22,7 @@ Every document:
 
 - has a body of 4,000 to 256,000 UTF-8 bytes
 - has at most a quarter of its bytes in paragraphs of 200 or more characters that repeat an earlier one
-- has no images, links to a place in its own page, data URIs or HTML outside code and math
+- has no images, links to a place in its own page, data URIs, HTML or unconverted tables outside code and math
 
 Don't Worry About the Vase has no license. Its [About page](https://thezvi.substack.com/about) lets anyone quote or republish a post who names Zvi Mowshowitz as the author and links back to it, and each document's front matter does both. The page also reserves his right to demand compensation, and asks it of sites that pay guest authors and of anyone who trains an AI on the posts: this benchmark scores models on them and trains none. It says nothing of modified copies, and converting a post to Markdown changes its format.
 

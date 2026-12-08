@@ -109,6 +109,10 @@ def test_a_rerun_downloads_no_post_again_and_keeps_the_documents_written(
         ({"canonical_url": f"{SITE}/p/elsewhere"}, "no post at this URL"),
         ({"body_html": f'<div class="poll"></div><p>{LONG}</p>'}, "an embed of a kind not in EMBEDS: poll"),
         ({"body_html": "<p>Short.</p>"}, "6 bytes, outside [4000, 256000]"),
+        (
+            {"body_html": f"<table><tr><td><ul><li>A list</li></ul></td></tr></table><p>{LONG}</p>"},
+            "an image, an internal link, a data URI, HTML or an unconverted table outside code and math",
+        ),
     ],
 )
 def test_collect_says_why_it_skips_a_post(
