@@ -79,7 +79,10 @@ def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
     return sorted(candidates, key=lambda candidate: candidate["nats"])
 
 
-def load(spec: ModelSpec) -> tuple[PreTrainedTokenizerBase, LLM]:
+def load(spec: ModelSpec, *, prefix_caching: bool = False) -> tuple[PreTrainedTokenizerBase, LLM]:
+    """The model's tokenizer and the model on this GPU. Scoring leaves prefix_caching off: no document's
+    score may reuse another's computation. A caller that continues one prompt several times turns it on,
+    so the prompt is read once."""
     tokenizer = AutoTokenizer.from_pretrained(
         spec["hf"],
         revision=spec["revision"],
@@ -102,7 +105,7 @@ def load(spec: ModelSpec) -> tuple[PreTrainedTokenizerBase, LLM]:
         max_model_len=MAX_MODEL_LEN,
         max_num_batched_tokens=BATCHED_TOKENS,
         language_model_only=True,  # text only: no vision or audio encoder, which would need bigger batches
-        enable_prefix_caching=False,  # no document's score may reuse another's computation
+        enable_prefix_caching=prefix_caching,
         enforce_eager=True,
     )
     return tokenizer, llm
