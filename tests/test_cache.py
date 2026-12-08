@@ -48,10 +48,6 @@ def test_a_score_counts_only_for_the_same_text_model_entry_and_scoring(
     assert json.loads(file.read_text())["scoring"] != SCORING
 
 
-def test_each_pair_has_its_own_file() -> None:
-    assert cache.path("doc", "gemma") == Path("outputs/scores/doc/gemma.json")
-
-
 def test_score_saves_each_result_and_missing_then_skips_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

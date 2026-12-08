@@ -4,10 +4,10 @@ spec or SCORING changes. Scoring writes here wherever it runs, on your GPU or on
 import csv
 import functools
 import json
-import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from everything_is_tokens import atomic
 from everything_is_tokens.analysis import cross_entropy
 from everything_is_tokens.inputs import Document, Model
 from everything_is_tokens.score import SCORING, ModelSpec, TextResult
@@ -61,10 +61,8 @@ def check(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[s
 
 
 def save(model: Model, document: Document, result: TextResult) -> None:
-    """One pair's JSON, written whole or not at all. seconds is the document's own scoring time; the
-    model's load time is recorded beside it, not split across documents."""
-    file = path(document.doc_id, model.name)
-    file.parent.mkdir(parents=True, exist_ok=True)
+    """One pair's JSON. seconds is the document's own scoring time; the model's load time is recorded
+    beside it, not split across documents."""
     record = {
         "doc_id": document.doc_id,
         "text_sha256": document.sha256,
@@ -76,9 +74,7 @@ def save(model: Model, document: Document, result: TextResult) -> None:
         "seconds": result["seconds"],
         "logprob": result["logprobs"],
     }
-    with tempfile.NamedTemporaryFile("w", dir=file.parent, suffix=".partial", delete=False) as partial:
-        partial.write(json.dumps(record) + "\n")
-    Path(partial.name).replace(file)
+    atomic.write(path(document.doc_id, model.name), f"{json.dumps(record)}\n".encode())
 
 
 def describe(model: Model, document: Document, logprobs: list[float]) -> str:
