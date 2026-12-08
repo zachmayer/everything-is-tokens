@@ -74,3 +74,13 @@ def windows(n: int, size: int = WINDOW) -> list[tuple[int, int, int]]:
             return spans
         scored_to = end
         start += size // 2
+
+
+def places(n: int, size: int = WINDOW) -> list[tuple[int, int]]:
+    """(window, place) for each of n tokens: the window that scores it, and its place in that window's
+    prompt, whose place 0 is the start token."""
+    return [
+        (window, position - start + 1)
+        for window, (start, end, first_scored) in enumerate(windows(n, size))
+        for position in range(first_scored, end)
+    ]

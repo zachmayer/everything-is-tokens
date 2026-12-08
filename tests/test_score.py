@@ -7,7 +7,13 @@ from hypothesis import given
 from hypothesis import strategies as st
 from packaging.markers import Marker
 
-from everything_is_tokens.score import GPU_PACKAGES_SHA256, TRANSFORMERS_VERSION, VLLM_VERSION, windows
+from everything_is_tokens.score import (
+    GPU_PACKAGES_SHA256,
+    TRANSFORMERS_VERSION,
+    VLLM_VERSION,
+    places,
+    windows,
+)
 
 
 @given(st.integers(1, 5000), st.integers(2, 600))
@@ -20,6 +26,13 @@ def test_windows_score_every_token_once_with_half_a_window_of_context(n: int, si
         assert end - start <= size
         if index:
             assert first - start >= size // 2
+
+
+@given(st.integers(1, 5000), st.integers(2, 600))
+def test_each_token_is_read_at_its_own_place_in_a_prompt(n: int, size: int) -> None:
+    tokens = list(range(1, n + 1))  # all different, so any other place would read another token
+    prompts = [[0, *tokens[start:end]] for start, end, _ in windows(n, size)]
+    assert [prompts[window][place] for window, place in places(n, size)] == tokens
 
 
 def test_a_short_document_is_one_window() -> None:

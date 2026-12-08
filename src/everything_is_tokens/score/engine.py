@@ -23,6 +23,7 @@ from everything_is_tokens.score import (
     Candidate,
     ModelSpec,
     TextResult,
+    places,
     skipped_files,
     windows,
 )
@@ -164,11 +165,9 @@ def encode(tokenizer: PreTrainedTokenizerBase, text: str) -> list[int]:
 def document_scores(llm: LLM, start: int, ids: list[int]) -> list[float]:
     """Each token's log-probability, each window's prompt being the start token and then the window's
     tokens."""
-    spans = windows(len(ids))
-    prompts = [TokensPrompt(prompt_token_ids=[start, *ids[a:b]]) for a, b, _ in spans]
+    prompts = [TokensPrompt(prompt_token_ids=[start, *ids[a:b]]) for a, b, _ in windows(len(ids))]
     outputs = llm.generate(prompts, SamplingParams(max_tokens=1, prompt_logprobs=1), use_tqdm=False)
     return [
-        output.prompt_logprobs[position - a + 1][ids[position]].logprob  # position 0 is the start token
-        for (a, b, first), output in zip(spans, outputs, strict=True)
-        for position in range(first, b)
+        outputs[window].prompt_logprobs[place][token].logprob
+        for token, (window, place) in zip(ids, places(len(ids)), strict=True)
     ]
