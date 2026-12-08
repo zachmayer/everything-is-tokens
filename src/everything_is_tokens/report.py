@@ -1,5 +1,5 @@
-"""outputs/results/, the README's ranking and its chart, from the cached scores. analysis.py turns one
-(document, model) pair into numbers; everything here is a pandas aggregate of those pairs."""
+"""outputs/results/, the README's ranking and its chart, from the cached scores. cross_entropy.py turns
+one (document, model) pair into numbers; everything here is a pandas aggregate of those pairs."""
 
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from everything_is_tokens import analysis, inputs
+from everything_is_tokens import cross_entropy, inputs
 from everything_is_tokens.chart import frontier_chart
 from everything_is_tokens.inputs import Document, Model
 from everything_is_tokens.score import cache, gpu_usd_per_hour
@@ -52,13 +52,12 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
     cached score."""
     rows, unscored = [], []
     for document in documents:
-        baseline = analysis.baseline_cross_entropy(document.text)
+        baseline = cross_entropy.baseline_per_byte(document.text)
         for model in models:
             record = cache.cached(document, model)
             if record is None:
                 unscored.append(f"{document.doc_id} x {model.name}")
                 continue
-            cross_entropy = analysis.cross_entropy(document.text, record["logprob"])
             rows.append(
                 {
                     "doc_id": document.doc_id,
@@ -66,7 +65,7 @@ def pairs(models: list[Model], documents: list[Document]) -> pd.DataFrame:
                     "bytes": len(document.text.encode("utf-8")),
                     "baseline": baseline,
                     "model": model.name,
-                    "cross_entropy": cross_entropy,
+                    "cross_entropy": cross_entropy.per_byte(document.text, record["logprob"]),
                     "seconds": record["seconds"],
                     "call_id": record["call_id"],
                     "call_load_seconds": record["call_load_seconds"],

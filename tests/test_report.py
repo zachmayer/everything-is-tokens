@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from everything_is_tokens import analysis, report
+from everything_is_tokens import cross_entropy, report
 from everything_is_tokens.inputs import Document, Model
 from everything_is_tokens.score import TextResult, cache
 
@@ -32,7 +32,7 @@ def document(doc_id: str, text: str) -> Document:
 
 def work_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run in tmp_path, where the scores go, still reading the repo's baseline token counts."""
-    monkeypatch.setattr(analysis, "ENGLISH", analysis.ENGLISH.resolve())
+    monkeypatch.setattr(cross_entropy, "BASELINE_COUNTS", cross_entropy.BASELINE_COUNTS.resolve())
     monkeypatch.chdir(tmp_path)
 
 

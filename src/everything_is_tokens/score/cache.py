@@ -7,8 +7,7 @@ import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from everything_is_tokens import atomic
-from everything_is_tokens.analysis import cross_entropy
+from everything_is_tokens import atomic, cross_entropy
 from everything_is_tokens.inputs import Document, Model
 from everything_is_tokens.score import SCORING, ModelSpec, TextResult
 
@@ -80,7 +79,7 @@ def save(model: Model, document: Document, result: TextResult) -> None:
 def describe(model: Model, document: Document, logprobs: list[float]) -> str:
     """A freshly scored pair's cross-entropy per byte beside the committed one in pairs.csv, so a rerun
     shows whether it reproduces the published result."""
-    mine = cross_entropy(document.text, logprobs)
+    mine = cross_entropy.per_byte(document.text, logprobs)
     line = f"{model.name}  {document.doc_id}  {mine:.5f} nats per byte"
     if (theirs := committed().get((document.doc_id, model.name))) is not None:
         line += f"; committed {theirs:.5f} ({abs(mine - theirs) / theirs:.3%} apart)"

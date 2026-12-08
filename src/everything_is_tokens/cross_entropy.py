@@ -1,4 +1,4 @@
-"""From token log-probs to a document's cross-entropy per byte, and the same for a naive baseline."""
+"""A document's cross-entropy per byte, for a model (from its token log-probs) and for a naive baseline."""
 
 import json
 import math
@@ -7,10 +7,10 @@ from pathlib import Path
 
 import tiktoken
 
-ENGLISH = Path("inputs/baseline/cl100k_wikitext103.json")  # cl100k_base token counts over WikiText-103
+BASELINE_COUNTS = Path("inputs/baseline/cl100k_wikitext103.json")  # cl100k_base tokens in WikiText-103
 
 
-def cross_entropy(text: str, logprobs: list[float]) -> float:
+def per_byte(text: str, logprobs: list[float]) -> float:
     """The document's average cross-entropy per UTF-8 byte (natural log): surprisal summed over the
     model's tokens, which is -ln p(document) as the model's own tokenizer splits it, divided by the
     document's bytes, which every model shares."""
@@ -21,7 +21,7 @@ def cross_entropy(text: str, logprobs: list[float]) -> float:
 def english_unigram() -> tuple[tiktoken.Encoding, dict[int, float]]:
     """cl100k_base, and each token's surprisal under English unigram frequencies with add-one
     smoothing: a token WikiText-103 never uses costs a little more than its rarest one."""
-    table = json.loads(ENGLISH.read_text())
+    table = json.loads(BASELINE_COUNTS.read_text())
     encoding = tiktoken.get_encoding("cl100k_base")
     total = table["tokens"] + encoding.n_vocab
     counts = {int(token): count for token, count in table["counts"].items()}
@@ -30,7 +30,7 @@ def english_unigram() -> tuple[tiktoken.Encoding, dict[int, float]]:
     }
 
 
-def baseline_cross_entropy(text: str) -> float:
+def baseline_per_byte(text: str) -> float:
     """The document's cross-entropy per byte for the naive model that picks every token by its English
     frequency, ignoring context: an old-school Markov chain of order zero."""
     encoding, surprisal = english_unigram()
