@@ -17,33 +17,18 @@ def main() -> None:
     """Everything is Tokens Benchmark: how well open-weight LLMs predict text published after training."""
 
 
-def month(_context: click.Context, _parameter: click.Parameter, value: str) -> str:
-    """A --month option's value, checked to be YYYY-MM."""
-    try:
-        datetime.strptime(value, "%Y-%m")  # noqa: DTZ007 -- a month's name, not a time
-    except ValueError as error:
-        msg = f"{value!r} isn't YYYY-MM"
-        raise click.BadParameter(msg) from error
-    return value
-
-
-@main.command("find")
-@click.argument("sources", nargs=-1, type=click.Choice(collect.SOURCES))
-@click.option("--month", required=True, callback=month, help="YYYY-MM: documents first published that month.")
-@click.option("--limit", default=50, show_default=True, help="Most documents per domain.")
-def find_command(sources: tuple[str, ...], month: str, limit: int) -> None:
-    """List MONTH's documents in inputs/documents.csv, one row each (domain, source, URL, file): from every
-    source, or just SOURCES (module names in src/everything_is_tokens/collect/sources/)."""
-    collect.find(month, sources or collect.SOURCES, limit)
-
-
 @main.command("collect")
-@click.argument("sources", nargs=-1, type=click.Choice(collect.SOURCES))
-@click.option("--month", required=True, callback=month, help="YYYY-MM: documents first published that month.")
-def collect_command(sources: tuple[str, ...], month: str) -> None:
-    """Write a document to inputs/documents/ for every row of inputs/documents.csv not written yet: every
-    source's, or just SOURCES'. Trash a document to fetch it again."""
-    collect.fetch(month, sources or collect.SOURCES)
+@click.option(
+    "--month",
+    required=True,
+    type=click.DateTime(["%Y-%m"]),
+    metavar="YYYY-MM",
+    help="The month the posts were first published in.",
+)
+def collect_command(month: datetime) -> None:
+    """Write MONTH's posts to inputs/documents/ and list them in inputs/documents.csv, printing each post
+    skipped and why. A document already there stays as it is: trash it to write it again."""
+    collect.collect(f"{month:%Y-%m}")
 
 
 @main.command("score")

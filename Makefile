@@ -29,8 +29,7 @@ prune: ## After a month's run, delete the models' weights from Modal, keeping it
 	uv run --locked modal volume delete everything-is-tokens-weights --yes --allow-missing
 
 ##@ The monthly update (.claude/skills/monthly-run/SKILL.md walks through it)
-collect: ## MONTH's documents: lists them in inputs/documents.csv, then writes the ones not yet in inputs/documents/: make collect MONTH=YYYY-MM
-	uv run --locked et find --month $(MONTH)
+collect: ## A month's documents, to inputs/documents/: make collect MONTH=YYYY-MM
 	uv run --locked et collect --month $(MONTH)
 
 report: ## outputs/results/, the README's ranking and its chart, from the cached scores (no GPU)

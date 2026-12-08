@@ -8,12 +8,7 @@ The documents are one author's posts: all that Zvi Mowshowitz published in the m
 
 The point is an author who writes without AI. A blind read by Claude Opus scored the own prose of every November 2026 post 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for Global Voices articles of the same month read beside them. Just over half of the posts' text is quoted from other people, some of it from AI models, and an eighth is link addresses. [outputs/results/hard-words.md](outputs/results/hard-words.md) lists each of those posts with its score and ten hardest words. It was made once, with the Shannon Game's word code.
 
-Collecting runs once the month is over:
-
-1. `et find --month YYYY-MM` lists the month's posts in `inputs/documents.csv`: one row per post, with its domain (`commentary`), source (`substack`), URL and file name.
-2. `et collect --month YYYY-MM` fetches every listed post not yet in `inputs/documents/` and writes it there as Markdown.
-
-A post can change after it's collected, so the committed documents are the benchmark's input, not a rerun.
+Once the month is over, `et collect --month YYYY-MM` writes each of its posts to `inputs/documents/` as Markdown and lists them in `inputs/documents.csv`. A post can change after it's collected, so the committed documents are the benchmark's input, not a rerun.
 
 Commit `deff1e1` has collectors for eleven other sources: papers, code, law, news and others.
 

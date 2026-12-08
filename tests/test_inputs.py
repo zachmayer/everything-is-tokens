@@ -1,3 +1,4 @@
+import csv
 import json
 from pathlib import Path
 
@@ -148,13 +149,12 @@ def test_parse_models_wants_a_full_commit_hash() -> None:
 
 
 def test_every_document_is_listed_with_its_domain_source_and_url() -> None:
-    listed = {listing.file: listing for listing in collect.read_manifest()}
-    paths = sorted(DOCUMENTS.glob("*.md"))
-    assert sorted(listed) == [path.name for path in paths]
-    for path in paths:
-        front, _ = split_front_matter(path.read_text(encoding="utf-8"))
-        row = listed[path.name]
-        assert (front["domain"], front["source"], front["url"]) == (row.domain, row.source, row.url)
+    with collect.MANIFEST.open(encoding="utf-8", newline="") as file:
+        listed = {row.pop("file"): row for row in csv.DictReader(file)}
+    assert sorted(listed) == sorted(path.name for path in DOCUMENTS.glob("*.md"))
+    for name, row in listed.items():
+        front, _ = split_front_matter((DOCUMENTS / name).read_text(encoding="utf-8"))
+        assert row == {key: front[key] for key in ("domain", "source", "url")}
 
 
 def test_models_toml_matches_its_calibrations() -> None:
