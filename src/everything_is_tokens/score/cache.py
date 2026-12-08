@@ -53,8 +53,8 @@ def score(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[s
         yield describe(model, document, result["logprobs"])
 
 
-def check(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[str]:
-    """Score the documents with the model without saving anything, so a check never stands in for the
+def reproduce(model: Model, documents: list[Document], scorer: Scorer) -> Iterator[str]:
+    """Score the documents with the model without saving anything, so a rerun never stands in for the
     benchmark's own scores; yields a line per pair, beside the committed result."""
     for document, result in zip(documents, scorer(model.spec, [doc.text for doc in documents]), strict=True):
         yield describe(model, document, result["logprobs"])

@@ -1,7 +1,7 @@
 """Teacher-forced token log-probs with vLLM on one GPU: each model loaded once, each document's scores
 returned as it finishes, a document longer than one window scored in overlapping windows. The same code
 runs on Modal (modal/app.py) and on your machine (et score), with the packages uv.lock pins for the gpu
-extra; on a Mac, that extra installs vLLM's Metal build, for et check only."""
+extra; on a Mac, that extra installs vLLM's Metal build, for et reproduce only."""
 
 import gc
 import re

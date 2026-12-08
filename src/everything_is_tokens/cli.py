@@ -42,7 +42,7 @@ def score_command(names: tuple[str, ...], limit: int | None) -> None:
     todo = cache.missing(models, documents)
     if not todo:
         click.echo(
-            "Every pair is already scored, in outputs/scores/. To check one again, saving nothing: make one."
+            "Every pair is already scored, in outputs/scores/. To score one again, saving nothing: make one."
         )
     for model, missing in todo.items():
         engine.download(model.spec)
@@ -50,17 +50,17 @@ def score_command(names: tuple[str, ...], limit: int | None) -> None:
             click.echo(line)
 
 
-@main.command("check")
+@main.command("reproduce")
 @click.option("--model", "name", required=True, help="The model, by its short name in inputs/models.toml.")
 @click.option("--limit", default=1, show_default=True, help="Only the first LIMIT documents.")
-def check_command(name: str, limit: int) -> None:
+def reproduce_command(name: str, limit: int) -> None:
     """Score MODEL on the first LIMIT documents with this machine's GPU and print each beside the
     committed result, saving no scores: the quick way to confirm your setup reproduces the published
     numbers. The weights stay in your Hugging Face cache."""
     engine = gpu_engine(saves=False)
     (model,), documents = inputs.load((name,), limit)
     engine.download(model.spec)
-    for line in cache.check(model, documents, engine.score):
+    for line in cache.reproduce(model, documents, engine.score):
         click.echo(line)
 
 
@@ -119,10 +119,10 @@ def report_command() -> None:
 
 def gpu_engine(*, saves: bool) -> ModuleType:
     """score/engine.py, which needs vLLM (the gpu extra). Commands that save run only on Linux, so every
-    saved score and calibration comes from an NVIDIA GPU; a Mac can check a score, not save one."""
+    saved score and calibration comes from an NVIDIA GPU; a Mac can reproduce a score, not save one."""
     run_it = "Run it with the gpu extra, as `make one` does: uv run --locked --extra gpu et <command>"
     if saves and sys.platform != "linux":
-        msg = "Saved scores all come from NVIDIA GPUs: run this on Linux or Modal. On a Mac, make one checks."
+        msg = "Saved scores all come from NVIDIA GPUs: run this on Linux or Modal. A Mac runs only make one."
         raise click.ClickException(msg)
     if importlib.util.find_spec("vllm") is None:
         msg = f"This command runs vLLM. {run_it}. No GPU: modal/README.md."

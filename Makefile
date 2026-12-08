@@ -15,11 +15,11 @@ install: ## uv, then the Python packages with vLLM (the gpu extra)
 	uv sync --locked --extra gpu
 
 one: ## Score the first document with MODEL (default apertus-8b) and print it beside the committed result; saves nothing
-	uv run --locked --extra gpu et check --model $(MODEL)
+	uv run --locked --extra gpu et reproduce --model $(MODEL)
 
 ##@ Run on Modal (set it up first: modal/README.md)
-modal-one: ## The same check on Modal, for about 10 cents; saves nothing
-	uv run --locked modal run modal/app.py::check --model $(MODEL)
+modal-one: ## The same on Modal, for about 10 cents; saves nothing
+	uv run --locked modal run modal/app.py::reproduce --model $(MODEL)
 
 all: ## Score every missing (document, model) pair on Modal, then rebuild the results (cost: modal/README.md)
 	uv run --locked modal run modal/app.py::score

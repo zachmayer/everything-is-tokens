@@ -62,14 +62,14 @@ def test_score_saves_each_result_and_missing_then_skips_it(
     assert cache.missing([model()], documents) == {}
 
 
-def test_check_scores_without_saving(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reproduce_scores_without_saving(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     documents = [document("# A\n\nx")]
 
     def scorer(_spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
         yield from (result(1.0) for _ in texts)
 
-    assert len(list(cache.check(model(), documents, scorer))) == 1
+    assert len(list(cache.reproduce(model(), documents, scorer))) == 1
     assert list(cache.missing([model()], documents)) == [model()]
 
 

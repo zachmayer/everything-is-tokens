@@ -1,5 +1,5 @@
-"""The GPU work on Modal: the engine and the cache that `et score` and `et check` use, on Modal's GPUs. Scores
-land in outputs/scores/ on your machine. Setup, commands and costs: README.md beside this file."""
+"""The GPU work on Modal: the engine and the cache that `et score` and `et reproduce` use, on Modal's GPUs.
+Scores land in outputs/scores/ on your machine. Setup, commands and costs: README.md beside this file."""
 
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -54,12 +54,12 @@ def download_and_score(model: inputs.Model, documents: list[inputs.Document]) ->
 
 
 @app.local_entrypoint()
-def check(model: str, limit: int = 1) -> None:
-    """et check on Modal: score one model on the first documents and print each beside the committed
+def reproduce(model: str, limit: int = 1) -> None:
+    """et reproduce on Modal: score one model on the first documents and print each beside the committed
     result, saving no scores."""
     (chosen,), documents = inputs.load([model], limit)
     downloader(gated=chosen.gated).remote(chosen.spec)
-    for line in cache.check(chosen, documents, score_texts.with_options(gpu=chosen.gpu).remote_gen):
+    for line in cache.reproduce(chosen, documents, score_texts.with_options(gpu=chosen.gpu).remote_gen):
         print(line)
 
 
