@@ -94,7 +94,7 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
     engine = gpu_engine(saves=True)
     spec, committed, size_gb = inputs.new_spec(name, hf, revision, gpu, trust_remote_code=trust_remote_code)
     engine.download(spec)
-    candidates = engine.calibrate(spec, inputs.read_document(inputs.CALIBRATION).text)
+    candidates = engine.calibrate(spec, inputs.calibration_text())
     gated = inputs.gated_on_hub(hf)
     click.echo(
         inputs.save_calibration(

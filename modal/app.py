@@ -81,9 +81,7 @@ def calibrate(  # noqa: PLR0913 -- one parameter per command-line option, as et 
     )
     gated = inputs.gated_on_hub(hf)
     downloader(gated=gated).remote(spec)
-    candidates = calibrate_on_gpu.with_options(gpu=gpu).remote(
-        spec, inputs.read_document(inputs.CALIBRATION).text
-    )
+    candidates = calibrate_on_gpu.with_options(gpu=gpu).remote(spec, inputs.calibration_text())
     print(
         inputs.save_calibration(
             name,

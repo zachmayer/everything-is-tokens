@@ -1,5 +1,6 @@
 import csv
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,6 @@ from everything_is_tokens.inputs import (
     Model,
     check_fresh,
     parse_models,
-    read_document,
     read_documents,
     split_front_matter,
 )
@@ -93,11 +93,13 @@ def test_read_documents_requires_a_title_and_a_body(tmp_path: Path) -> None:
 
 
 def test_read_documents_names_each_by_its_file_and_skips_front_matter(tmp_path: Path) -> None:
-    (tmp_path / "doc_b.md").write_text("---\nurl: u\n---\n\n# B\n\nbody b\n")
-    (tmp_path / "doc_a.md").write_text("# A\n\nbody a\n")
+    front = "---\nurl: u\npublished: 2026-11-05T09:30:00+00:00\ndomain: news\n---\n\n"
+    (tmp_path / "doc_b.md").write_text(f"{front}# B\n\nbody b\n")
+    (tmp_path / "doc_a.md").write_text(f"{front}# A\n\nbody a\n")
+    published = datetime(2026, 11, 5, 9, 30, tzinfo=UTC)
     assert read_documents(tmp_path) == [
-        Document("doc_a", "# A\n\nbody a\n"),
-        Document("doc_b", "# B\n\nbody b\n"),
+        Document("doc_a", "# A\n\nbody a\n", published, "news"),
+        Document("doc_b", "# B\n\nbody b\n", published, "news"),
     ]
 
 
@@ -105,6 +107,10 @@ def test_parse_models_explains_an_unquoted_dotted_name() -> None:
     with pytest.raises(ValueError, match="quote a name with dots"):
         parse_models(GEMMA.replace("[gemma]", "[gemma.4]"))
     assert parse_models(GEMMA.replace("[gemma]", '["gemma.4"]'))[0].name == "gemma.4"
+
+
+def published(day: datetime) -> Document:
+    return Document("doc", "# A\nx", day, "news")
 
 
 def test_check_fresh_wants_one_month_and_weights_from_before_it(
@@ -121,26 +127,18 @@ def test_check_fresh_wants_one_month_and_weights_from_before_it(
         }
     )
     (calibrations / "gemma.json").write_text(record)
-    november = [Document("a", "# A\nx", "2026-11-02T00:00:00+00:00"), Document("b", "# B\ny", "2026-11-30")]
+    november = [published(datetime(2026, 11, day, tzinfo=UTC)) for day in (1, 30)]
+    october = published(datetime(2026, 10, 30, tzinfo=UTC))
     assert check_fresh(november, [model("<bos>")]) == "2026-11"
     with pytest.raises(ValueError, match="one month"):
-        check_fresh([*november, Document("c", "# C\nz", "2026-10-30")], [model("<bos>")])
+        check_fresh([*november, october], [model("<bos>")])
     with pytest.raises(ValueError, match="not eligible"):
-        check_fresh([Document("a", "# A\nx", "2026-10-15")], [model("<bos>")])
+        check_fresh([october], [model("<bos>")])
     (calibrations / "gemma.json").write_text(
         record.replace("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
     )
     with pytest.raises(ValueError, match="recalibrate"):
         check_fresh(november, [model("<bos>")])
-
-
-def test_read_document_keeps_the_publication_date(tmp_path: Path) -> None:
-    path = tmp_path / "news_x_1.md"
-    path.write_text(
-        "---\nurl: https://example.com/a\npublished: 2026-11-05T00:00:00+00:00\n---\n\n# Title\nBody\n"
-    )
-    document = read_document(path)
-    assert (document.text, document.published) == ("# Title\nBody\n", "2026-11-05T00:00:00+00:00")
 
 
 def test_parse_models_wants_a_full_commit_hash() -> None:

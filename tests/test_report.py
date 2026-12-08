@@ -1,4 +1,5 @@
 import math
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -25,6 +26,10 @@ def model(name: str) -> Model:
     )
 
 
+def document(doc_id: str, text: str) -> Document:
+    return Document(doc_id, text, datetime(2026, 11, 2, tzinfo=UTC), "news")
+
+
 def work_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run in tmp_path, where the scores go, still reading the repo's baseline token counts."""
     monkeypatch.setattr(analysis, "ENGLISH", analysis.ENGLISH.resolve())
@@ -43,10 +48,7 @@ def test_pairs_and_models_pool_the_documents_and_rank_best_first(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     work_in(tmp_path, monkeypatch)
-    documents = [  # 8 bytes and 13
-        Document("code_a_1", "# T\nword", domain="code"),
-        Document("math_b_2", "# T\nword word", domain="math"),
-    ]
+    documents = [document("d1", "# T\nword"), document("d2", "# T\nword word")]  # 8 bytes and 13
     weak, strong = model("weak"), model("strong")
     save(weak, documents[0], 8, 0.1)
     save(weak, documents[1], 4, 0.1)
@@ -63,7 +65,7 @@ def test_pairs_and_models_pool_the_documents_and_rank_best_first(
 
 def test_pairs_names_every_unscored_pair(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     work_in(tmp_path, monkeypatch)
-    documents = [Document("d1", "# T\nword"), Document("d2", "# T\nword")]
+    documents = [document("d1", "# T\nword"), document("d2", "# T\nword")]
     save(model("strong"), documents[0], 2, 0.2)
     with pytest.raises(ValueError, match="d2 x strong"):
         report.pairs([model("strong")], documents)

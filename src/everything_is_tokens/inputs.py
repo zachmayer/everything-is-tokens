@@ -25,8 +25,8 @@ NAME = r"[A-Za-z0-9._-]+"  # a model's short name: its models.toml table, its fi
 class Document:
     doc_id: str
     text: str  # what's scored: everything from the "# Title" line on
-    published: str = ""  # the front matter's first-publication timestamp
-    domain: str = ""  # the front matter's domain
+    published: datetime  # first, in UTC
+    domain: str
 
     @property
     def sha256(self) -> str:
@@ -86,13 +86,18 @@ def split_front_matter(markdown: str) -> tuple[dict[str, str], str]:
 
 
 def read_document(path: Path) -> Document:
-    """A "# Title" line, then a body."""
+    """Front matter, a "# Title" line, then a body."""
     front, text = split_front_matter(path.read_text(encoding="utf-8"))
     title, _, body = text.partition("\n")
     if not title.startswith("# ") or not body.strip():
         msg = f"{path}: a document is a '# Title' line, then a body"
         raise ValueError(msg)
-    return Document(path.stem, text, front.get("published", ""), front.get("domain", ""))
+    return Document(path.stem, text, datetime.fromisoformat(front["published"]), front["domain"])
+
+
+def calibration_text() -> str:
+    _, text = split_front_matter(CALIBRATION.read_text(encoding="utf-8"))
+    return text
 
 
 def read_documents(directory: Path) -> list[Document]:
@@ -108,8 +113,8 @@ def check_fresh(documents: list[Document], models: list[Model]) -> str:
     """The one month (YYYY-MM) all the documents were first published in. Raises unless there is
     exactly one, and unless every model's weights were committed before it began: a model can't have
     trained on text published after its weights existed."""
-    months = sorted({doc.published[:7] for doc in documents})
-    if len(months) != 1 or not months[0]:
+    months = sorted({f"{doc.published:%Y-%m}" for doc in documents})
+    if len(months) != 1:
         msg = f"inputs/documents/ should hold one month's documents; first published in {months}"
         raise ValueError(msg)
     start = datetime.strptime(months[0], "%Y-%m").replace(tzinfo=UTC)
