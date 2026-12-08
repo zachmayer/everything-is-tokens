@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from email.message import Message
 from pathlib import Path
 
+import click
 import pytest
 
 from everything_is_tokens.collect import collect, substack, web
@@ -109,10 +110,6 @@ def test_a_rerun_downloads_no_post_again_and_keeps_the_documents_written(
         ({"canonical_url": f"{SITE}/p/elsewhere"}, "no post at this URL"),
         ({"body_html": f'<div class="poll"></div><p>{LONG}</p>'}, "an embed of a kind not in EMBEDS: poll"),
         ({"body_html": "<p>Short.</p>"}, "6 bytes, outside [4000, 256000]"),
-        (
-            {"body_html": f"<table><tr><td><ul><li>A list</li></ul></td></tr></table><p>{LONG}</p>"},
-            "an image, an internal link, a data URI, HTML or an unconverted table outside code and math",
-        ),
     ],
 )
 def test_collect_says_why_it_skips_a_post(
@@ -134,6 +131,18 @@ def test_collect_skips_a_post_the_api_no_longer_has(
     serve(monkeypatch, tmp_path, {"gone": "2026-11-26"}, {})
     collect("2026-11")
     assert capsys.readouterr().err == f"skip {SITE}/p/gone: no post at this URL\n"
+
+
+def test_collect_fails_over_a_lost_table_once_the_other_posts_are_written(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    table = f"<table><tr><td><ul><li>A list</li></ul></td></tr></table><p>{LONG}</p>"
+    posts = {"table": api_post("table", body_html=table), "other": api_post("other")}
+    serve(monkeypatch, tmp_path, {"table": "2026-11-25", "other": "2026-11-26"}, posts)
+    with pytest.raises(click.ClickException, match=f"pandoc lost a table in {SITE}/p/table:"):
+        collect("2026-11")
+    assert f"{SITE}/p/other" in Path("inputs/documents.csv").read_text()
+    assert len(list(Path("inputs/documents").iterdir())) == 1
 
 
 def item(body: str = LONG, published: datetime = datetime(2026, 11, 15, tzinfo=UTC)) -> Item:

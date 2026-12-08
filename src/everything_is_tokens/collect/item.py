@@ -45,9 +45,8 @@ def rejection(item: Item, month: str) -> str | None:
     if repeated_share(item.body) > MAX_REPEATED:
         return f"over {MAX_REPEATED:.0%} of its text repeats an earlier paragraph verbatim"
     prose = LITERAL.sub("", item.body)
-    # pandoc writes [TABLE] in place of a table Markdown can't hold
-    if re.search(r"!\[|\]\(#|data:image|\[TABLE\]|</?(?:div|span|img|a|table|p|br)\b", prose):
-        return "an image, an internal link, a data URI, HTML or an unconverted table outside code and math"
+    if re.search(r"!\[|\]\(#|data:image|</?(?:div|span|img|a|table|p|br)\b", prose):
+        return "an image, an internal link, a data URI or HTML left outside code and math"
     return None
 
 
