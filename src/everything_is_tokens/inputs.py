@@ -1,24 +1,20 @@
-"""What a run reads, the month's documents (inputs/documents/*.md) and the models (inputs/models.toml),
-and the calibration that adds a model."""
+"""What a run reads: the month's documents (inputs/documents/*.md) and the models (inputs/models.toml)."""
 
-import fnmatch
 import hashlib
 import json
 import re
 import tomllib
-import urllib.request
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import get_type_hints
 
-from everything_is_tokens.score import GPU_USD_PER_HOUR, Candidate, ModelSpec, skipped_files
+from everything_is_tokens.score import GPU_USD_PER_HOUR, ModelSpec
 
 DOCUMENTS = Path("inputs/documents")
 MODELS = Path("inputs/models.toml")
 CALIBRATIONS = Path("inputs/calibrations")
-CALIBRATION = CALIBRATIONS / "calibration.md"  # a fixed text for picking start tokens, not a test document
-NAME = r"[A-Za-z0-9._-]+"  # a model's short name: its models.toml table, its file names, its rows
 
 
 @dataclass(frozen=True)
@@ -35,17 +31,19 @@ class Document:
 
 @dataclass(frozen=True)
 class Model:
-    name: str  # the short name in reports and score paths
+    """A table of inputs/models.toml, whose header says what each key means. Its name is the table's."""
+
+    name: str
     hf: str
     revision: str
     gpu: str
-    start_token: str
+    start_token: str | None  # None only when calibrating
     trust_remote_code: bool
-    base: bool  # a pretrained checkpoint, not chat-tuned; for reports only, not part of the cache key
-    gated: bool  # its download needs an accepted licence and a Hugging Face token; not part of the cache key
-    size_gb: float  # its weights as scored, in GB, which a GPU must hold; not part of the cache key
-    precision: str  # how those weights are stored, as "bfloat16" or "FP8"; for reports only
-    moe: bool  # a mixture of experts; for reports only
+    base: bool
+    gated: bool
+    size_gb: float
+    precision: str
+    moe: bool
 
     @property
     def spec(self) -> ModelSpec:
@@ -59,19 +57,7 @@ class Model:
         )
 
 
-# A models.toml table's keys and their types: every Model field but its name, which is the table's.
-MODEL_KEYS: dict[str, type] = {
-    "hf": str,
-    "revision": str,
-    "gpu": str,
-    "start_token": str,
-    "trust_remote_code": bool,
-    "base": bool,
-    "gated": bool,
-    "size_gb": float,
-    "precision": str,
-    "moe": bool,
-}
+MODEL_KEYS = {key: kind for key, kind in get_type_hints(Model).items() if key != "name"}
 
 
 def split_front_matter(markdown: str) -> tuple[dict[str, str], str]:
@@ -93,11 +79,6 @@ def read_document(path: Path) -> Document:
         msg = f"{path}: a document is a '# Title' line, then a body"
         raise ValueError(msg)
     return Document(path.stem, text, datetime.fromisoformat(front["published"]), front["domain"])
-
-
-def calibration_text() -> str:
-    _, text = split_front_matter(CALIBRATION.read_text(encoding="utf-8"))
-    return text
 
 
 def read_documents(directory: Path) -> list[Document]:
@@ -147,7 +128,7 @@ def weights_committed(model: Model) -> datetime:
 
 
 def check_name_and_gpu(name: str, gpu: str) -> None:
-    if not re.fullmatch(NAME, name):
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
         msg = f"Model name {name!r}: use letters, digits, '.', '_' or '-'"
         raise ValueError(msg)
     if gpu.rstrip("!") not in GPU_USD_PER_HOUR:
@@ -156,7 +137,7 @@ def check_name_and_gpu(name: str, gpu: str) -> None:
 
 
 def parse_models(text: str) -> list[Model]:
-    """One TOML table per model, named by its short name, with exactly the keys in MODEL_KEYS."""
+    """One TOML table per model, named by its short name, with every other field of Model as a key."""
     models = []
     for name, table in tomllib.loads(text).items():
         if table and all(isinstance(value, dict) for value in table.values()):
@@ -167,7 +148,7 @@ def parse_models(text: str) -> list[Model]:
             raise ValueError(msg)
         for key, kind in MODEL_KEYS.items():
             if not isinstance(table[key], kind):
-                msg = f"[{name}] {key} should be a {kind.__name__}"
+                msg = f"[{name}] {key} should be {kind}"
                 raise ValueError(msg)  # noqa: TRY004 -- a bad input file, reported like the others
         if not re.fullmatch(r"[0-9a-f]{40}", table["revision"]):
             msg = f"[{name}] revision {table['revision']!r}: a full commit hash, so the weights can't move"
@@ -191,72 +172,3 @@ def load(names: Collection[str] = (), limit: int | None = None) -> tuple[list[Mo
     documents = read_documents(DOCUMENTS)
     check_fresh(documents, chosen)
     return chosen, documents[:limit]
-
-
-def new_spec(
-    name: str, hf: str, revision: str | None, gpu: str, *, trust_remote_code: bool
-) -> tuple[ModelSpec, str, float]:
-    """A model to calibrate, at the commit the given revision (a branch, tag or hash; default the main
-    branch) points to now, when its weights were committed and their size in GB. Checks the name and GPU,
-    and asks Hugging Face, before any download or GPU time is spent."""
-    check_name_and_gpu(name, gpu)
-    commit = commit_of(hf, revision or "main")
-    spec = ModelSpec(hf=hf, revision=commit, gpu=gpu, start_token=None, trust_remote_code=trust_remote_code)
-    return spec, *weights_on_hub(hf, commit)
-
-
-def save_calibration(  # noqa: PLR0913 -- the calibration, plus models.toml's five keys it doesn't hold
-    name: str,
-    spec: ModelSpec,
-    committed: str,
-    candidates: list[Candidate],
-    *,
-    base: bool,
-    gated: bool,
-    size_gb: float,
-    precision: str,
-    moe: bool,
-) -> str:
-    """Write inputs/calibrations/<name>.json: the best start token, every candidate's loss and when the
-    weights were committed. Returns the candidates and the models.toml entry, to print."""
-    record = {
-        **spec,
-        "weights_committed": committed,
-        "start_token": candidates[0]["token"],
-        "candidates": candidates,
-    }
-    CALIBRATIONS.mkdir(exist_ok=True)
-    (CALIBRATIONS / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n")
-    lines = [f"{candidate['nats']:10.2f} nats  {candidate['token']!r}" for candidate in candidates]
-    lines += ["", f"[{json.dumps(name)}]"]
-    flags = {"base": base, "gated": gated, "size_gb": size_gb, "precision": precision, "moe": moe}
-    lines += [f"{key} = {json.dumps(flags[key] if key in flags else record[key])}" for key in MODEL_KEYS]
-    return "\n".join(lines)
-
-
-def gated_on_hub(hf: str) -> bool:
-    """Whether the Hugging Face repo asks for an accepted licence before its files download."""
-    with urllib.request.urlopen(f"https://huggingface.co/api/models/{hf}", timeout=30) as response:
-        return json.load(response)["gated"] is not False
-
-
-def commit_of(hf: str, revision: str) -> str:
-    """The full commit hash a branch, tag or hash of the Hugging Face repo points to."""
-    url = f"https://huggingface.co/api/models/{hf}/revision/{revision}"
-    with urllib.request.urlopen(url, timeout=30) as response:
-        return json.load(response)["sha"]
-
-
-def weights_on_hub(hf: str, revision: str) -> tuple[str, float]:
-    """When the revision's weight files were last committed (the latest commit touching any of them) and
-    the size in GB of the ones a run downloads, over every page of the repo's file listing."""
-    url: str | None = f"https://huggingface.co/api/models/{hf}/tree/{revision}?recursive=true&expand=true"
-    files = []
-    while url:
-        with urllib.request.urlopen(url, timeout=60) as response:
-            files += json.load(response)
-            next_page = re.search(r'<([^>]+)>;\s*rel="next"', response.headers.get("Link", ""))
-        url = next_page and next_page.group(1)
-    weights = [file for file in files if file["path"].endswith(".safetensors")]
-    loaded = [w for w in weights if not any(fnmatch.fnmatch(w["path"], p) for p in skipped_files(hf))]
-    return max(w["lastCommit"]["date"] for w in weights), round(sum(w["size"] for w in loaded) / 1e9, 1)

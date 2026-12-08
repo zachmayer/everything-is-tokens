@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import modal
 
-from everything_is_tokens import inputs, on_modal
+from everything_is_tokens import calibration, inputs, on_modal
 from everything_is_tokens.on_modal import GPU_ENV, HF_HOME, downloader, image, weights
 from everything_is_tokens.score import Candidate, ModelSpec, TextResult, cache
 
@@ -76,22 +76,16 @@ def calibrate(  # noqa: PLR0913 -- one parameter per command-line option, as et 
     moe: bool = False,
 ) -> None:
     """et calibrate on Modal: a new model's start token, calibration file and models.toml entry."""
-    spec, committed, size_gb = inputs.new_spec(
-        name, hf, revision or None, gpu, trust_remote_code=trust_remote_code
+    model, weights_committed = calibration.new_model(
+        name,
+        hf,
+        revision or None,
+        gpu,
+        precision,
+        trust_remote_code=trust_remote_code,
+        base=not chat,
+        moe=moe,
     )
-    gated = inputs.gated_on_hub(hf)
-    downloader(gated=gated).remote(spec)
-    candidates = calibrate_on_gpu.with_options(gpu=gpu).remote(spec, inputs.calibration_text())
-    print(
-        inputs.save_calibration(
-            name,
-            spec,
-            committed,
-            candidates,
-            base=not chat,
-            gated=gated,
-            size_gb=size_gb,
-            precision=precision,
-            moe=moe,
-        )
-    )
+    downloader(gated=model.gated).remote(model.spec)
+    calibrator = calibrate_on_gpu.with_options(gpu=model.gpu).remote
+    print(calibration.calibrate(model, weights_committed, calibrator))

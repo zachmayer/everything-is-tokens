@@ -8,7 +8,7 @@ from types import ModuleType
 
 import click
 
-from everything_is_tokens import collect, inputs, report
+from everything_is_tokens import calibration, collect, inputs, report
 from everything_is_tokens.score import TRANSFORMERS_VERSION, VLLM_VERSION, cache
 
 
@@ -92,23 +92,11 @@ def calibrate_command(  # noqa: PLR0913 -- one parameter per command-line option
     """Pick a new model's start token on this machine's GPU, save its calibration to
     inputs/calibrations/NAME.json and print its inputs/models.toml entry."""
     engine = gpu_engine(saves=True)
-    spec, committed, size_gb = inputs.new_spec(name, hf, revision, gpu, trust_remote_code=trust_remote_code)
-    engine.download(spec)
-    candidates = engine.calibrate(spec, inputs.calibration_text())
-    gated = inputs.gated_on_hub(hf)
-    click.echo(
-        inputs.save_calibration(
-            name,
-            spec,
-            committed,
-            candidates,
-            base=not chat,
-            gated=gated,
-            size_gb=size_gb,
-            precision=precision,
-            moe=moe,
-        )
+    model, weights_committed = calibration.new_model(
+        name, hf, revision, gpu, precision, trust_remote_code=trust_remote_code, base=not chat, moe=moe
     )
+    engine.download(model.spec)
+    click.echo(calibration.calibrate(model, weights_committed, engine.calibrate))
 
 
 @main.command("report")
