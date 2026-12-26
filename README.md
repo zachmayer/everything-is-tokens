@@ -2,7 +2,7 @@
 
 Simple, effective benchmark for local LLMs, runable on a single workstation or a high-memory laptop.
 
-Scores range 0-1. Higher = more intelligent.
+A perfect model scores 1, and the [baseline](METHOD_DETAILS.md#score) scores 0. Higher = more intelligent.
 
 <!-- results:start -->
 |   Rank | Model                                  |   Score |   Size (GB) |   Cost per 1,000 documents | Precision   | Mixture of experts   |
