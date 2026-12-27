@@ -1,6 +1,6 @@
 # Everything is Tokens Benchmark
 
-Simple, effective benchmark for local LLMs, runable on a single workstation or a high-memory laptop.
+Simple, effective benchmark for local LLMs, runnable on a single workstation or a high-memory laptop.
 
 A perfect model scores 1, and the [baseline](METHOD_DETAILS.md#score) scores 0. Higher = more intelligent.
 
