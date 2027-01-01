@@ -89,6 +89,13 @@ def test_collect_writes_and_lists_the_months_posts(monkeypatch: pytest.MonkeyPat
     )
 
 
+def test_a_sponsors_blurb_goes_with_the_line_that_introduces_it() -> None:
+    blurb = '<div class="sponsorship-campaign-embed" data-attrs="{}"></div>'
+    line = "<p>The following is sponsored, but the opinions are my own:</p>"
+    assert substack.body_markdown(f"<p>Before.</p>{line}{blurb}<p>After.</p>").strip() == "Before.\n\nAfter."
+    assert substack.body_markdown(f"<p>Before.</p>{blurb}<p>After.</p>").strip() == "Before.\n\nAfter."
+
+
 def test_a_rerun_downloads_no_post_again_and_keeps_the_documents_written(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

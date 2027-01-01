@@ -4,7 +4,7 @@
 
 ## Documents
 
-The documents are one author's posts: what Zvi Mowshowitz published in the month on [Don't Worry About the Vase](https://thezvi.substack.com/), long posts on AI and policy that quote and link heavily. December 2026 has 30, of 18,304 to 135,627 bytes each. He published 31: the other, [AI #198](https://thezvi.substack.com/p/ai-198-introduction-to-cryptography), holds a sponsor's embed, so it is skipped, as below.
+The documents are one author's posts: all that Zvi Mowshowitz published in the month on [Don't Worry About the Vase](https://thezvi.substack.com/), long posts on AI and policy that quote and link heavily. December 2026 has 31, of 18,304 to 135,627 bytes each.
 
 The point is an author who writes his own words, though he [edits with Opus](https://thezvi.substack.com/p/fable-52-is-the-new-bazooka). A blind read by Claude Opus scored the own prose of every November 2026 post 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for Global Voices articles of the same month read beside them. Just over half of November's text is quoted from other people, some of it from AI models, and an eighth is link addresses.
 
@@ -15,7 +15,7 @@ Commit `deff1e1` has collectors for eleven other sources: papers, code, law, new
 Each document is a whole post, the text it quotes and its links' addresses included. Of what the author publishes:
 
 - **Kept as written:** headings, lists, quotes, and links with their addresses, less the parameters that track who shared a link (`utm_*`, and Substack's `r`).
-- **Dropped:** images with their captions, and embedded videos and prediction markets.
+- **Dropped:** images with their captions, embedded videos and prediction markets, and sponsors' blurbs: December 2026 has one, in [AI #198](https://thezvi.substack.com/p/ai-198-introduction-to-cryptography).
 - **Skipped:** posts for paying subscribers; podcasts, threads and videos; and a post with any other kind of embed, until someone decides whether that kind holds the author's text.
 
 Every document:
