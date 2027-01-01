@@ -1,0 +1,14 @@
+{
+  "hf": "Aleph-Alpha/Bienenelfe-1.1",
+  "revision": "240734afff498ddbb37064bd4f37e98cde4dd2bf",
+  "gpu": "H200",
+  "start_token": "<|im_end|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-11-23T14:59:27+00:00",
+  "candidates": [
+    {
+      "token": "<|im_end|>",
+      "nats": 786.4055264528815
+    }
+  ]
+}

@@ -779,3 +779,27 @@ gated = false
 size_gb = 0.7
 precision = "bfloat16"
 moe = false
+
+[inkling-2-mini]
+hf = "thinkingmachines/Inkling-2-Mini"
+revision = "5703cc202c340ac1bfcaa761345d5fd4cfc1d21c"
+gpu = "H100!"
+start_token = "<|begin_of_text|>"
+trust_remote_code = false
+base = false
+gated = false
+size_gb = 20.2
+precision = "NVFP4"
+moe = true
+
+["bienenelfe-1.1"]
+hf = "Aleph-Alpha/Bienenelfe-1.1"
+revision = "240734afff498ddbb37064bd4f37e98cde4dd2bf"
+gpu = "H200"
+start_token = "<|im_end|>"
+trust_remote_code = false
+base = false
+gated = false
+size_gb = 77.5
+precision = "FP8"
+moe = true

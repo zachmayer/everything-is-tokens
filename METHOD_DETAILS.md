@@ -30,7 +30,7 @@ Don't Worry About the Vase has no license. Its [About page](https://thezvi.subst
 
 - **One GPU each:** phone-class models, up to about 16 GB of weights, run on an L4 (24 GB); every other model fits on one H100 or H200. Most run in bfloat16. A model whose bfloat16 weights don't fit runs in a lower-precision release from its own lab (`precision` in `inputs/models.toml` names each model's):
   - 8-bit (FP8): mistral-small-4-119b, nemotron-3-super-120b-a12b, nemotron-labs-3-puzzle-75b-a9b, qwen3.5-122b-a10b, qwen3-next-80b-a3b, qwen3-coder-next-80b-a3b, glm-4.5-air, glm-4.6v, bienenelfe-1, bienenelfe-1.1, longcat-flash-lite and ling-2.6-flash-base.
-  - 4-bit: gpt-oss-120b and gpt-oss-20b (MXFP4, their only release), qwen3-235b-a22b (GPTQ), and nemotron-3.5-super-vl-120b-a12b and laguna-s-2.1 (NVFP4). On these Hopper GPUs NVFP4 weights run with bfloat16 activations, so scores may differ on a Blackwell GPU. How much lower precision costs a model wasn't measured.
+  - 4-bit: gpt-oss-120b and gpt-oss-20b (MXFP4, their only release), qwen3-235b-a22b (GPTQ), and nemotron-3.5-super-vl-120b-a12b, laguna-s-2.1 and inkling-2-mini (NVFP4). On these Hopper GPUs NVFP4 weights run with bfloat16 activations, so scores may differ on a Blackwell GPU. How much lower precision costs a model wasn't measured.
 
   Marin's float32 weights are rounded to bfloat16. The biggest, qwen3-235b-a22b, has 235B parameters in 125 GB of 4-bit weights.
 - **Size:** each model's weights as scored, in GB (`size_gb` in `inputs/models.toml`): what a GPU must hold. Bonsai and Ternary Bonsai are the exception: the size is the packed build's, and the scores and costs come from their weights written out in bfloat16, about 13 times bigger for Bonsai 4B.

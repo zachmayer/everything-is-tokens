@@ -1,0 +1,18 @@
+{
+  "hf": "thinkingmachines/Inkling-2-Mini",
+  "revision": "5703cc202c340ac1bfcaa761345d5fd4cfc1d21c",
+  "gpu": "H100!",
+  "start_token": "<|begin_of_text|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-11-20T22:02:14+00:00",
+  "candidates": [
+    {
+      "token": "<|begin_of_text|>",
+      "nats": 675.3710396103534
+    },
+    {
+      "token": "<|content_model_end_sampling|>",
+      "nats": 685.3200073968023
+    }
+  ]
+}
