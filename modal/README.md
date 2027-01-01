@@ -21,10 +21,10 @@ Ctrl-C stops a run; the pairs it finished stay cached.
 ## What it makes on your account
 
 - **An image** with the packages [`uv.lock`](../uv.lock) pins, the `gpu` extra included. The first run builds it in a few minutes; later runs reuse it.
-- **A Volume named `everything-is-tokens-weights`** with the models' weights: 16 GB for apertus-8b, about 3.3 TB for November 2026's 64 models. Each model downloads once, on a CPU-only container, so no GPU waits for it.
+- **A Volume named `everything-is-tokens-weights`** with the models' weights: 16 GB for apertus-8b, about 3.4 TB for December 2026's 67 models. Each model downloads once, on a CPU-only container, so no GPU waits for it.
 - **One GPU container per model:** an L4, H100 or H200, as `inputs/models.toml` says, with the weights mounted read-only and no network. The models run all at once.
 
 ## Costs
 
-- **GPU time,** at Modal's list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`): about $10 to load each model once and score a new month's documents (22 posts and 64 models in November 2026), plus a minute or two of container startup per model. The README's cost column counts one load and 1,000 documents' scoring per model.
+- **GPU time,** at Modal's list prices (`GPU_USD_PER_HOUR` in `src/everything_is_tokens/score/__init__.py`): about $12 to load each model once and score a new month's documents (31 posts and 67 models in December 2026), plus a minute or two of container startup per model. The README's cost column counts one load and 1,000 documents' scoring per model.
 - **Storage:** free up to 1 TiB a month, then $0.09 per GiB-month ([pricing](https://modal.com/pricing), checked 2026-12-01). The weights go past that during a run, so `make prune` deletes their Volume afterwards, and the next run downloads them again.
