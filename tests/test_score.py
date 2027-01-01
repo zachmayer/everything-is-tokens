@@ -89,6 +89,6 @@ def test_the_gpu_extra_pins_the_versions_in_the_cache_key() -> None:
 
 def test_the_gpu_packages_are_the_ones_the_scores_were_made_with() -> None:
     """A changed version in uv.lock (a Dependabot bump of torch, say) can change every score without
-    changing SCORING: bump SCORER_VERSION, which redoes every score, and update GPU_PACKAGES_SHA256."""
+    changing SCORING's other parts: set GPU_PACKAGES_SHA256 to the new hash, which redoes every score."""
     locked = "\n".join(gpu_packages_on_linux()).encode("utf-8")
     assert hashlib.sha256(locked).hexdigest() == GPU_PACKAGES_SHA256, hashlib.sha256(locked).hexdigest()

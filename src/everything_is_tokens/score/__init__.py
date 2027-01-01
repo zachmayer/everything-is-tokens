@@ -5,13 +5,13 @@ needs vLLM, which only the gpu extra installs."""
 
 from typing import TypedDict
 
-VLLM_VERSION = "0.34.0"
-TRANSFORMERS_VERSION = "5.22.2"
+VLLM_VERSION = "0.36.0"
+TRANSFORMERS_VERSION = "5.27.1"
 SCORER_VERSION = 6  # bump when a change alters scores, so every cached score is redone
 # Every package the scores ran with: vllm, transformers and their dependencies on Linux, as uv.lock's gpu
-# extra pins them, hashed. A change to any of them can change scores, so it needs SCORER_VERSION bumped
-# (every score redone) and this updated; tests/test_score.py holds the two together.
-GPU_PACKAGES_SHA256 = "74e7e8081b7889bf46e46e67448f6c40c89bef8ff02cf6f1aee3caf65eb4026a"
+# extra pins them, hashed. A change to any of them can change scores, so the hash is part of SCORING, and a
+# new one redoes every score; tests/test_score.py holds it to uv.lock.
+GPU_PACKAGES_SHA256 = "1dc5dfd14e9262b29ae434e20820ebfbbe5dd75a39caacf6bab40744e0d123d9"
 MAX_MODEL_LEN = 4096  # fixed for every model and document; every model here supports at least this
 # Text tokens per prompt: the start token comes first, and vLLM needs room for the one generated token.
 WINDOW = MAX_MODEL_LEN - 2
@@ -21,7 +21,7 @@ BATCHED_TOKENS = 2048
 # Everything that decides a score besides the text and the model's entry: part of every cache key.
 SCORING = (
     f"vllm {VLLM_VERSION}, transformers {TRANSFORMERS_VERSION}, scorer {SCORER_VERSION}, "
-    f"bfloat16, {WINDOW}-token windows"
+    f"packages {GPU_PACKAGES_SHA256[:12]}, bfloat16, {WINDOW}-token windows"
 )
 GPU_USD_PER_HOUR = {"L4": 0.80, "H100": 3.95, "H200": 4.54}  # Modal list prices, checked 2026-12-01
 # Copies of the weights vLLM doesn't load: the original checkpoint (gpt-oss) and Apple Metal weights.

@@ -1,12 +1,12 @@
 # Method details
 
-*Written by Claude (Opus 5.5 and Fable 5.2).*
+*Written by Claude (Opus 5.5, Opus 5.6 and Fable 5.2).*
 
 ## Documents
 
-The documents are one author's posts: all that Zvi Mowshowitz published in the month on [Don't Worry About the Vase](https://thezvi.substack.com/), long posts on AI and policy that quote and link heavily. November 2026 has 22, of 24,523 to 116,057 bytes each.
+The documents are one author's posts: what Zvi Mowshowitz published in the month on [Don't Worry About the Vase](https://thezvi.substack.com/), long posts on AI and policy that quote and link heavily. December 2026 has 30, of 18,304 to 135,627 bytes each. He published 31: the other, [AI #198](https://thezvi.substack.com/p/ai-198-introduction-to-cryptography), holds a sponsor's embed, so it is skipped, as below.
 
-The point is an author who writes his own words, though he [edits with Opus](https://thezvi.substack.com/p/fable-52-is-the-new-bazooka). A blind read by Claude Opus scored the own prose of every November 2026 post 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for Global Voices articles of the same month read beside them. Just over half of the posts' text is quoted from other people, some of it from AI models, and an eighth is link addresses. [outputs/results/hard-words.md](outputs/results/hard-words.md) lists each of those posts with its score and ten hardest words. It was made once, with the Shannon Game's word code.
+The point is an author who writes his own words, though he [edits with Opus](https://thezvi.substack.com/p/fable-52-is-the-new-bazooka). A blind read by Claude Opus scored the own prose of every November 2026 post 3 or 4 in 100 for LLM writing, and what the posts quote 9 on average, against 46 for Global Voices articles of the same month read beside them. Just over half of November's text is quoted from other people, some of it from AI models, and an eighth is link addresses.
 
 Once the month is over, `et collect --month YYYY-MM` writes each of its posts to `inputs/documents/` as Markdown and lists them in `inputs/documents.csv`. A post can change after it's collected, so the committed documents are the benchmark's input, not a rerun.
 
@@ -29,7 +29,7 @@ Don't Worry About the Vase has no license. Its [About page](https://thezvi.subst
 ## Models
 
 - **One GPU each:** phone-class models, up to about 16 GB of weights, run on an L4 (24 GB); every other model fits on one H100 or H200. Most run in bfloat16. A model whose bfloat16 weights don't fit runs in a lower-precision release from its own lab (`precision` in `inputs/models.toml` names each model's):
-  - 8-bit (FP8): mistral-small-4-119b, nemotron-3-super-120b-a12b, nemotron-labs-3-puzzle-75b-a9b, qwen3.5-122b-a10b, qwen3-next-80b-a3b, qwen3-coder-next-80b-a3b, glm-4.5-air, glm-4.6v, kolibri-1, longcat-flash-lite and ling-2.6-flash-base.
+  - 8-bit (FP8): mistral-small-4-119b, nemotron-3-super-120b-a12b, nemotron-labs-3-puzzle-75b-a9b, qwen3.5-122b-a10b, qwen3-next-80b-a3b, qwen3-coder-next-80b-a3b, glm-4.5-air, glm-4.6v, bienenelfe-1, bienenelfe-1.1, longcat-flash-lite and ling-2.6-flash-base.
   - 4-bit: gpt-oss-120b and gpt-oss-20b (MXFP4, their only release), qwen3-235b-a22b (GPTQ), and nemotron-3.5-super-vl-120b-a12b and laguna-s-2.1 (NVFP4). On these Hopper GPUs NVFP4 weights run with bfloat16 activations, so scores may differ on a Blackwell GPU. How much lower precision costs a model wasn't measured.
 
   Marin's float32 weights are rounded to bfloat16. The biggest, qwen3-235b-a22b, has 235B parameters in 125 GB of 4-bit weights.
@@ -51,7 +51,7 @@ The scoring code is `src/everything_is_tokens/score/engine.py`. It runs the same
 - **On a Mac:** `make one` runs vLLM on the Mac's GPU through vllm-metal. On apertus-8b, two documents landed within 0.07% of the H100 scores. Saved scores only come from NVIDIA GPUs.
 - **Checked against transformers,** once, on one document:
   - 13 models agreed with vLLM within 0.08%.
-  - Nemotron agreed once a minimum Mamba time step, which transformers 5.22 applies and vLLM doesn't, was removed. Transformers' main branch has the fix.
+  - Nemotron agreed once a minimum Mamba time step, which transformers 5.22 applies and vLLM doesn't, was removed. Transformers 5.25 has the fix.
   - GLM-4.7-Flash differed by 0.5%, and SmolLM3 3B Base by 0.6% over the document's first 4,094 tokens, on an L4.
   - Ling, Kimi Linear and gpt-oss-120b don't run correctly in transformers on one GPU. For them, the check is that vLLM scores two documents that share their first 1,300 tokens identically on those tokens.
 
