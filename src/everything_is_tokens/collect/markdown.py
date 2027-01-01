@@ -7,11 +7,9 @@ import lxml.etree
 import lxml.html
 import pypandoc
 
-# Plain CommonMark plus pipe tables and math: -smart keeps “typographic” punctuation as written; the
-# rest stop pandoc's own markup ([x]{.class}, ::: divs, m^2^, ~~x~~) in favor of plain text (m², x).
-MARKDOWN = (
-    "commonmark_x-smart-raw_html-attributes-bracketed_spans-fenced_divs-superscript-subscript-strikeout"
-)
+# Plain CommonMark plus pipe tables, ~~struck~~ text and math. -smart keeps “typographic” punctuation as
+# written; the rest stop pandoc's own markup ([x]{.class}, ::: divs, m^2^) in favor of plain text (m²).
+MARKDOWN = "commonmark_x-smart-raw_html-attributes-bracketed_spans-fenced_divs-superscript-subscript"
 NO_LANGUAGE = "nolanguage"  # the class fence_code gives a <pre> with no language, dropped after
 # Spans pandoc writes literally: fenced code, inline code, display and inline math. In pandoc's
 # output an unescaped $ always delimits math, since it escapes literal dollars; inside inline math a
@@ -30,6 +28,9 @@ def html_to_markdown(html: str) -> str:
     for anchor in tree.iter("a"):
         if not web_link(anchor):
             anchor.tag = "unlinked"
+        elif (address := anchor.get("href", "")).count("(") != address.count(")"):
+            # left open, a parenthesis would end the link early or late
+            anchor.set("href", address.replace("(", "%28").replace(")", "%29"))
     lxml.etree.strip_tags(tree, "unlinked")
     for pre in tree.iter("pre"):
         fence_code(pre)

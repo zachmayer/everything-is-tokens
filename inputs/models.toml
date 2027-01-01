@@ -803,3 +803,15 @@ gated = false
 size_gb = 77.5
 precision = "FP8"
 moe = true
+
+["minicpm5-15b-a2.5b-base"]
+hf = "openbmb/MiniCPM5-15B-A2.5B-Base"
+revision = "68a7552930bdd2d49e6e3bb596551d6d7d687fee"
+gpu = "H100!"
+start_token = "<s>"
+trust_remote_code = false
+base = true
+gated = false
+size_gb = 30.0
+precision = "bfloat16"
+moe = true
