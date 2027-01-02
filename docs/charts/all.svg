@@ -639,64 +639,64 @@ z
      <use xlink:href="#m674729b2da" x="604.768824" y="69.742413" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_53"><title>qwen3-next-80b-a3b (chat): score 0.746, 82.1 GB, FP8, mixture of experts</title>
+   <g id="model_53"><title>qwen3-235b-a22b (chat): score 0.748, 124.5 GB, GPTQ 4-bit, mixture of experts</title>
+    <g clip-path="url(#p269c4a8eaf)">
+     <use xlink:href="#m674729b2da" x="607.665739" y="69.966497" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="model_54"><title>qwen3-next-80b-a3b (chat): score 0.746, 82.1 GB, FP8, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="566.557998" y="73.089452" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_54"><title>minicpm5-15b-a2.5b-base: score 0.746, 30.0 GB, bfloat16, mixture of experts</title>
+   <g id="model_55"><title>minicpm5-15b-a2.5b-base: score 0.746, 30.0 GB, bfloat16, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="467.163082" y="73.175376" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_55"><title>glm-4.5-air (chat): score 0.746, 112.6 GB, FP8, mixture of experts</title>
+   <g id="model_56"><title>glm-4.5-air (chat): score 0.746, 112.6 GB, FP8, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="597.746987" y="73.471661" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_56"><title>qwen3.5-122b-a10b (chat): score 0.742, 127.2 GB, FP8, mixture of experts</title>
+   <g id="model_57"><title>qwen3.5-122b-a10b (chat): score 0.742, 127.2 GB, FP8, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="609.783972" y="79.283184" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_57"><title>qwen3-coder-next-80b-a3b (chat): score 0.733, 80.4 GB, FP8, mixture of experts</title>
+   <g id="model_58"><title>qwen3-coder-next-80b-a3b (chat): score 0.733, 80.4 GB, FP8, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="564.4922" y="96.146032" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_58"><title>ling-3.0-tiny-base: score 0.730, 16.4 GB, bfloat16, mixture of experts</title>
+   <g id="model_59"><title>ling-3.0-tiny-base: score 0.730, 16.4 GB, bfloat16, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="407.538802" y="100.913583" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_59"><title>lfm2.5-24b-a2b-base: score 0.729, 47.9 GB, bfloat16, mixture of experts</title>
+   <g id="model_60"><title>lfm2.5-24b-a2b-base: score 0.729, 47.9 GB, bfloat16, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="513.360365" y="103.710512" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_60"><title>glm-4.7-flash (chat): score 0.728, 62.4 GB, bfloat16, mixture of experts</title>
+   <g id="model_61"><title>glm-4.7-flash (chat): score 0.728, 62.4 GB, bfloat16, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="539.469337" y="105.206858" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_61"><title>gpt-oss-120b (chat): score 0.725, 65.2 GB, MXFP4, mixture of experts</title>
+   <g id="model_62"><title>gpt-oss-120b (chat): score 0.725, 65.2 GB, MXFP4, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="543.802985" y="110.468534" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_62"><title>laguna-s-2.1 (chat): score 0.720, 99.7 GB, NVFP4, mixture of experts</title>
+   <g id="model_63"><title>laguna-s-2.1 (chat): score 0.720, 99.7 GB, NVFP4, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="585.733982" y="118.43197" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="model_63"><title>bienenelfe-1.1 (chat): score 0.700, 77.5 GB, FP8, mixture of experts</title>
+   <g id="model_64"><title>bienenelfe-1.1 (chat): score 0.700, 77.5 GB, FP8, mixture of experts</title>
     <g clip-path="url(#p269c4a8eaf)">
      <use xlink:href="#m674729b2da" x="560.865252" y="153.379025" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
-    </g>
-   </g>
-   <g id="model_64"><title>qwen3-235b-a22b (chat): score 0.668, 124.5 GB, GPTQ 4-bit, mixture of experts</title>
-    <g clip-path="url(#p269c4a8eaf)">
-     <use xlink:href="#m674729b2da" x="607.665739" y="209.870552" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="model_65"><title>longcat-flash-lite (chat): score 0.667, 101.8 GB, FP8, mixture of experts</title>

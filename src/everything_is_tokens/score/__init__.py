@@ -49,7 +49,7 @@ class TextResult(TypedDict):
 
 class Candidate(TypedDict):
     token: str
-    nats: float  # the calibration text's total cross-entropy (natural log), starting from this token
+    nats: float  # the calibration text's cross-entropy (natural log) from this token, over every start tried
 
 
 def gpu_usd_per_hour(gpu: str) -> float:

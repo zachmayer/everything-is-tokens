@@ -69,13 +69,14 @@ def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
 
 
 def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
-    """The calibration text's cross-entropy from each plausible start token, best first. The weights must
-    already be downloaded."""
+    """The calibration text's cross-entropy from each plausible start token, best first: read from its start
+    and from places inside it, since most windows start inside a text. There, <|endoftext|> doubles the loss
+    of a model that it suits at the start of one (Qwen3 235B). The weights must already be downloaded."""
     tokenizer, llm = load(spec)
     ids = encode(tokenizer, text)
     candidates = []
     for start in start_candidates(tokenizer, spec):
-        nats = -sum(document_scores(llm, start, ids))
+        nats = -sum(sum(document_scores(llm, start, ids[place:])) for place in range(0, len(ids) // 2, 8))
         candidates.append(Candidate(token=tokenizer.convert_ids_to_tokens(start), nats=nats))
     return sorted(candidates, key=lambda candidate: candidate["nats"])
 

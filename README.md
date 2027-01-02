@@ -39,43 +39,43 @@ A perfect model scores 1, and the [baseline](METHOD_DETAILS.md#score) scores 0. 
 |     30 | nemotron-labs-3-puzzle-75b-a9b (chat)  |   0.749 |        83.0 |                      $2.49 | FP8         | Yes                  |
 |     31 | qwen3-14b-base                         |   0.748 |        29.5 |                      $1.71 | bfloat16    | No                   |
 |     32 | mistral-small-4-119b (chat)            |   0.748 |       120.9 |                      $1.85 | FP8         | Yes                  |
-|     33 | gemma-4-e4b                            |   0.746 |        16.0 |                      $1.51 | bfloat16    | No                   |
-|     34 | qwen3-next-80b-a3b (chat)              |   0.746 |        82.1 |                      $2.41 | FP8         | Yes                  |
-|     35 | minicpm5-15b-a2.5b-base                |   0.746 |        30.0 |                      $1.50 | bfloat16    | Yes                  |
-|     36 | glm-4.5-air (chat)                     |   0.746 |       112.6 |                      $2.38 | FP8         | Yes                  |
-|     37 | qwen3.5-9b-base                        |   0.743 |        19.3 |                      $1.31 | bfloat16    | No                   |
-|     38 | apertus-8b                             |   0.743 |        16.1 |                      $1.56 | bfloat16    | No                   |
-|     39 | qwen3.5-122b-a10b (chat)               |   0.742 |       127.2 |                      $2.49 | FP8         | Yes                  |
-|     40 | ministral-3-3b-base                    |   0.737 |         7.7 |                      $0.98 | bfloat16    | No                   |
-|     41 | smollm3-3b-base                        |   0.736 |         6.2 |                      $0.88 | bfloat16    | No                   |
-|     42 | qwen3.5-4b-base                        |   0.734 |         9.3 |                      $1.25 | bfloat16    | No                   |
-|     43 | gemma-4-e2b                            |   0.733 |        10.2 |                      $0.96 | bfloat16    | No                   |
-|     44 | qwen3-coder-next-80b-a3b (chat)        |   0.733 |        80.4 |                      $2.53 | FP8         | Yes                  |
-|     45 | ling-3.0-tiny-base                     |   0.730 |        16.4 |                      $1.68 | bfloat16    | Yes                  |
-|     46 | granite-4.0-h-micro-base               |   0.729 |         6.4 |                      $0.90 | bfloat16    | No                   |
-|     47 | lfm2.5-24b-a2b-base                    |   0.729 |        47.9 |                      $1.08 | bfloat16    | Yes                  |
-|     48 | glm-4.7-flash (chat)                   |   0.728 |        62.4 |                      $1.57 | bfloat16    | Yes                  |
-|     49 | gpt-oss-120b (chat)                    |   0.725 |        65.2 |                      $2.69 | MXFP4       | Yes                  |
-|     50 | granite-4.0-h-1b-base                  |   0.724 |         2.9 |                      $0.49 | bfloat16    | No                   |
-|     51 | minicpm5-2b-base                       |   0.723 |         5.0 |                      $0.68 | bfloat16    | No                   |
-|     52 | laguna-s-2.1 (chat)                    |   0.720 |        99.7 |                      $2.61 | NVFP4       | Yes                  |
-|     53 | qwen3.5-2b-base                        |   0.718 |         4.5 |                      $0.72 | bfloat16    | No                   |
-|     54 | lfm3-1.7b-base                         |   0.710 |         3.5 |                      $0.50 | bfloat16    | No                   |
-|     55 | ternary-bonsai-8b (chat)               |   0.708 |         2.3 |                      $1.97 | ternary     | No                   |
-|     56 | minicpm5-1b-base                       |   0.706 |         2.2 |                      $0.36 | bfloat16    | No                   |
-|     57 | bienenelfe-1.1 (chat)                  |   0.700 |        77.5 |                      $3.43 | FP8         | Yes                  |
-|     58 | qwen3.5-0.8b-base                      |   0.698 |         1.7 |                      $0.50 | bfloat16    | No                   |
-|     59 | ternary-bonsai-4b (chat)               |   0.696 |         1.1 |                      $1.22 | ternary     | No                   |
-|     60 | bonsai-8b (chat)                       |   0.692 |         1.3 |                      $2.00 | 1-bit       | No                   |
-|     61 | granite-4.0-h-350m-base                |   0.685 |         0.7 |                      $0.27 | bfloat16    | No                   |
-|     62 | bonsai-4b (chat)                       |   0.683 |         0.6 |                      $1.21 | 1-bit       | No                   |
-|     63 | qwen3-235b-a22b (chat)                 |   0.668 |       124.5 |                      $4.73 | GPTQ 4-bit  | Yes                  |
+|     33 | qwen3-235b-a22b (chat)                 |   0.748 |       124.5 |                      $4.69 | GPTQ 4-bit  | Yes                  |
+|     34 | gemma-4-e4b                            |   0.746 |        16.0 |                      $1.51 | bfloat16    | No                   |
+|     35 | qwen3-next-80b-a3b (chat)              |   0.746 |        82.1 |                      $2.41 | FP8         | Yes                  |
+|     36 | minicpm5-15b-a2.5b-base                |   0.746 |        30.0 |                      $1.50 | bfloat16    | Yes                  |
+|     37 | glm-4.5-air (chat)                     |   0.746 |       112.6 |                      $2.38 | FP8         | Yes                  |
+|     38 | qwen3.5-9b-base                        |   0.743 |        19.3 |                      $1.31 | bfloat16    | No                   |
+|     39 | apertus-8b                             |   0.743 |        16.1 |                      $1.56 | bfloat16    | No                   |
+|     40 | qwen3.5-122b-a10b (chat)               |   0.742 |       127.2 |                      $2.49 | FP8         | Yes                  |
+|     41 | ministral-3-3b-base                    |   0.737 |         7.7 |                      $0.98 | bfloat16    | No                   |
+|     42 | smollm3-3b-base                        |   0.736 |         6.2 |                      $0.88 | bfloat16    | No                   |
+|     43 | qwen3.5-4b-base                        |   0.734 |         9.3 |                      $1.25 | bfloat16    | No                   |
+|     44 | gemma-4-e2b                            |   0.733 |        10.2 |                      $0.96 | bfloat16    | No                   |
+|     45 | qwen3-coder-next-80b-a3b (chat)        |   0.733 |        80.4 |                      $2.53 | FP8         | Yes                  |
+|     46 | ling-3.0-tiny-base                     |   0.730 |        16.4 |                      $1.68 | bfloat16    | Yes                  |
+|     47 | granite-4.0-h-micro-base               |   0.729 |         6.4 |                      $0.90 | bfloat16    | No                   |
+|     48 | lfm2.5-24b-a2b-base                    |   0.729 |        47.9 |                      $1.08 | bfloat16    | Yes                  |
+|     49 | glm-4.7-flash (chat)                   |   0.728 |        62.4 |                      $1.57 | bfloat16    | Yes                  |
+|     50 | gpt-oss-120b (chat)                    |   0.725 |        65.2 |                      $2.69 | MXFP4       | Yes                  |
+|     51 | granite-4.0-h-1b-base                  |   0.724 |         2.9 |                      $0.49 | bfloat16    | No                   |
+|     52 | minicpm5-2b-base                       |   0.723 |         5.0 |                      $0.68 | bfloat16    | No                   |
+|     53 | laguna-s-2.1 (chat)                    |   0.720 |        99.7 |                      $2.61 | NVFP4       | Yes                  |
+|     54 | qwen3.5-2b-base                        |   0.718 |         4.5 |                      $0.72 | bfloat16    | No                   |
+|     55 | lfm3-1.7b-base                         |   0.710 |         3.5 |                      $0.50 | bfloat16    | No                   |
+|     56 | ternary-bonsai-8b (chat)               |   0.708 |         2.3 |                      $1.97 | ternary     | No                   |
+|     57 | minicpm5-1b-base                       |   0.706 |         2.2 |                      $0.36 | bfloat16    | No                   |
+|     58 | bienenelfe-1.1 (chat)                  |   0.700 |        77.5 |                      $3.43 | FP8         | Yes                  |
+|     59 | qwen3.5-0.8b-base                      |   0.698 |         1.7 |                      $0.50 | bfloat16    | No                   |
+|     60 | ternary-bonsai-4b (chat)               |   0.696 |         1.1 |                      $1.22 | ternary     | No                   |
+|     61 | bonsai-8b (chat)                       |   0.692 |         1.3 |                      $2.00 | 1-bit       | No                   |
+|     62 | granite-4.0-h-350m-base                |   0.685 |         0.7 |                      $0.27 | bfloat16    | No                   |
+|     63 | bonsai-4b (chat)                       |   0.683 |         0.6 |                      $1.21 | 1-bit       | No                   |
 |     64 | longcat-flash-lite (chat)              |   0.667 |       101.8 |                      $2.19 | FP8         | Yes                  |
 |     65 | bienenelfe-1 (chat)                    |   0.626 |        78.8 |                      $2.81 | FP8         | Yes                  |
 |     66 | lfm3-vl-2b (chat)                      |   0.601 |         3.8 |                      $0.52 | bfloat16    | No                   |
 |     67 | gpt-oss-20b (chat)                     |   0.498 |        13.8 |                      $1.67 | MXFP4       | Yes                  |
 
-Models within about 0.0008 of each other could swap on another month's posts: the ranking is noisy.
+Models within about 0.0007 of each other could swap on another month's posts: the ranking is noisy.
 <!-- results:end -->
 
 [![Score against size in GB, with the Pareto frontier and the mixture-of-experts models marked](docs/charts/all.svg)](https://raw.githubusercontent.com/zachmayer/everything-is-tokens/main/docs/charts/all.svg)
