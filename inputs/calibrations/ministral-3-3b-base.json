@@ -2,17 +2,22 @@
   "hf": "mistralai/Ministral-3-3B-Base-2512",
   "revision": "6f9c4b12a95b139af68670a6713616b757923735",
   "gpu": "L4",
-  "start_token": "<s>",
+  "start_token": "</s>",
   "trust_remote_code": false,
-  "weights_committed": "2025-12-02T15:10:56.000Z",
+  "weights_committed": "2025-12-02T15:10:56+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
-      "token": "<s>",
-      "nats": 779.3684856056934
+      "token": "</s>",
+      "nats": 69775.23174559542
     },
     {
-      "token": "</s>",
-      "nats": 800.9864674732671
+      "token": "\u010a",
+      "nats": 69777.27665855356
+    },
+    {
+      "token": "<s>",
+      "nats": 69780.8882430813
     }
   ]
 }

@@ -2,13 +2,18 @@
   "hf": "Aleph-Alpha/Bienenelfe-1",
   "revision": "59859a13334b0de9ba328799db7ea49f5161f460",
   "gpu": "H200",
-  "start_token": "<|im_end|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2026-10-03T06:13:00.000Z",
+  "weights_committed": "2026-10-03T06:13:00+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 100996.59371696325
+    },
+    {
       "token": "<|im_end|>",
-      "nats": 1066.2154475488787
+      "nats": 101122.56753951799
     }
   ]
 }

@@ -2,17 +2,22 @@
   "hf": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4",
   "revision": "ae1368329b1fc76b71534c5d04b87b35d9cc6e15",
   "gpu": "H200",
-  "start_token": "<s>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2026-10-13T05:03:42.000Z",
+  "weights_committed": "2026-10-13T05:03:42+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
-      "token": "<s>",
-      "nats": 668.7552234896793
+      "token": "\u010a",
+      "nats": 62902.21244583716
     },
     {
       "token": "<|im_end|>",
-      "nats": 671.3349192085043
+      "nats": 62954.822846472445
+    },
+    {
+      "token": "<s>",
+      "nats": 62959.55473485684
     }
   ]
 }

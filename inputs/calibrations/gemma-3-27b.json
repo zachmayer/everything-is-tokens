@@ -4,15 +4,20 @@
   "gpu": "H100!",
   "start_token": "<bos>",
   "trust_remote_code": false,
-  "weights_committed": "2025-03-12T05:29:14.000Z",
+  "weights_committed": "2025-03-12T05:29:14+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<bos>",
-      "nats": 720.2968216555673
+      "nats": 63257.8512957229
     },
     {
       "token": "<eos>",
-      "nats": 1842.5352872624317
+      "nats": 80192.2641238136
+    },
+    {
+      "token": "\n",
+      "nats": 80446.35782460377
     }
   ]
 }

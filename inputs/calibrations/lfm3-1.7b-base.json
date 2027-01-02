@@ -2,17 +2,22 @@
   "hf": "LiquidAI/LFM3-1.7B-Base",
   "revision": "7bca5038823c0d0f14efe06439109354a10e014c",
   "gpu": "L4",
-  "start_token": "<|im_end|>",
+  "start_token": "<|startoftext|>",
   "trust_remote_code": true,
-  "weights_committed": "2026-10-27T17:35:24.000Z",
+  "weights_committed": "2026-10-27T17:35:24+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
-      "token": "<|im_end|>",
-      "nats": 832.3087942539132
+      "token": "<|startoftext|>",
+      "nats": 77052.20531191134
     },
     {
-      "token": "<|startoftext|>",
-      "nats": 845.0823812528979
+      "token": "<|im_end|>",
+      "nats": 77123.62587870295
+    },
+    {
+      "token": "\u010a",
+      "nats": 77153.21258426718
     }
   ]
 }

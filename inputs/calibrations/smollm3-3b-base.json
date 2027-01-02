@@ -2,17 +2,22 @@
   "hf": "HuggingFaceTB/SmolLM3-3B-Base",
   "revision": "d78a42f79198603e614095753484a04c10c2b940",
   "gpu": "L4",
-  "start_token": "<|begin_of_text|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2025-06-19T11:33:31.000Z",
+  "weights_committed": "2025-06-19T11:33:31+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 69588.05109886458
+    },
+    {
       "token": "<|begin_of_text|>",
-      "nats": 840.8258851777464
+      "nats": 69615.5808928712
     },
     {
       "token": "<|end_of_text|>",
-      "nats": 1865.8483660239726
+      "nats": 95153.03984839236
     }
   ]
 }

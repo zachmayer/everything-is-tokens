@@ -2,17 +2,22 @@
   "hf": "inclusionAI/Ling-3.0-tiny-base",
   "revision": "bab7297fa02713af237e378bf21107718b8e0e1a",
   "gpu": "H100!",
+  "start_token": "\u010a",
   "trust_remote_code": true,
-  "weights_committed": "2026-08-12T13:55:50.000Z",
-  "start_token": "<|endoftext|>",
+  "weights_committed": "2026-08-12T13:55:50+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
-      "token": "<|endoftext|>",
-      "nats": 821.5752665087293
+      "token": "\u010a",
+      "nats": 71279.58227531976
     },
     {
       "token": "<|startoftext|>",
-      "nats": 837.4014832984649
+      "nats": 71289.305040488
+    },
+    {
+      "token": "<|endoftext|>",
+      "nats": 71305.52347015566
     }
   ]
 }

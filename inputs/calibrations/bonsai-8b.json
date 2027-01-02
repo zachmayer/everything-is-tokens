@@ -2,13 +2,18 @@
   "hf": "prism-ml/Bonsai-8B-unpacked",
   "revision": "376f381570d6115bc03f82adcfa4af0c7672ae54",
   "gpu": "L4",
-  "start_token": "<|im_end|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2026-03-31T03:05:45.000Z",
+  "weights_committed": "2026-03-31T03:05:45+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 81030.16758286757
+    },
+    {
       "token": "<|im_end|>",
-      "nats": 1197.4187609478831
+      "nats": 81288.03329261184
     }
   ]
 }

@@ -2,13 +2,18 @@
   "hf": "ibm-granite/granite-4.0-h-350m-base",
   "revision": "dc555b6939c863bb96034d1eae7601da36bd42e4",
   "gpu": "L4",
-  "start_token": "<|end_of_text|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2025-10-14T00:14:35.000Z",
+  "weights_committed": "2025-10-14T00:14:35+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 80301.13213084867
+    },
+    {
       "token": "<|end_of_text|>",
-      "nats": 958.1638994081877
+      "nats": 83385.45591467406
     }
   ]
 }

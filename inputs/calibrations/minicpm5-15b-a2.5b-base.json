@@ -5,18 +5,23 @@
   "start_token": "<s>",
   "trust_remote_code": false,
   "weights_committed": "2026-11-20T08:09:37+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<s>",
-      "nats": 721.0899609240951
+      "nats": 67063.005881551
+    },
+    {
+      "token": "\u010a",
+      "nats": 67084.82216280964
     },
     {
       "token": "<|im_end|>",
-      "nats": 735.2967290625566
+      "nats": 67114.21876890335
     },
     {
       "token": "</s>",
-      "nats": 795.1711128731258
+      "nats": 73532.4749762749
     }
   ]
 }

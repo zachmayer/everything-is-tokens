@@ -2,17 +2,22 @@
   "hf": "thinkingmachines/Inkling-2-Mini",
   "revision": "5703cc202c340ac1bfcaa761345d5fd4cfc1d21c",
   "gpu": "H100!",
-  "start_token": "<|begin_of_text|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
   "weights_committed": "2026-11-20T22:02:14+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 65532.05360394575
+    },
+    {
       "token": "<|begin_of_text|>",
-      "nats": 675.3710396103534
+      "nats": 65596.21970835261
     },
     {
       "token": "<|content_model_end_sampling|>",
-      "nats": 685.3200073968023
+      "nats": 65610.96986413072
     }
   ]
 }

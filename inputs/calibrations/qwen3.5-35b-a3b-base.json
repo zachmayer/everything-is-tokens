@@ -2,13 +2,18 @@
   "hf": "Qwen/Qwen3.5-35B-A3B-Base",
   "revision": "0f0813072d2358973511097385626f21fcb6d422",
   "gpu": "H200",
-  "trust_remote_code": false,
-  "weights_committed": "2026-02-24T11:03:10.000Z",
   "start_token": "<|endoftext|>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-02-24T11:03:10+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<|endoftext|>",
-      "nats": 697.6257348494655
+      "nats": 65707.99170156293
+    },
+    {
+      "token": "\u010a",
+      "nats": 65715.67061807166
     }
   ]
 }

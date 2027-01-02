@@ -2,13 +2,18 @@
   "hf": "prism-ml/Ternary-Bonsai-4B-unpacked",
   "revision": "4485fae7a00129467b9329b738110d88b2942a1a",
   "gpu": "L4",
-  "start_token": "<|im_end|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2026-04-16T11:45:36.000Z",
+  "weights_committed": "2026-04-16T11:45:36+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 79777.22849013623
+    },
+    {
       "token": "<|im_end|>",
-      "nats": 933.1314665546379
+      "nats": 80247.64124809172
     }
   ]
 }

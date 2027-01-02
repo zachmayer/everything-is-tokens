@@ -2,13 +2,18 @@
   "hf": "allenai/Olmo-3-1125-32B",
   "revision": "c2b61dae89a1ad10e4ad5653d0e46b590902607b",
   "gpu": "H100!",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2025-11-17T21:25:56.000Z",
-  "start_token": "<|endoftext|>",
+  "weights_committed": "2025-11-17T21:25:56+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 62931.863942337855
+    },
+    {
       "token": "<|endoftext|>",
-      "nats": 745.4632871131344
+      "nats": 62944.09848089553
     }
   ]
 }

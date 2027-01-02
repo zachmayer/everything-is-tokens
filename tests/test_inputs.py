@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -6,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from everything_is_tokens import collect
+from everything_is_tokens.calibration import CALIBRATION_TEXT
 from everything_is_tokens.inputs import (
     CALIBRATIONS,
     DOCUMENTS,
@@ -137,7 +139,9 @@ def test_every_document_is_listed_with_its_domain_source_and_url() -> None:
 
 
 def test_models_toml_matches_its_calibrations() -> None:
-    """After adding a model or changing its revision, GPU or trust_remote_code: make calibrate."""
+    """After adding a model or changing its revision, GPU or trust_remote_code: make calibrate. After changing
+    the calibration text: make calibrate for every model, so that all are chosen the same way."""
+    _, text = split_front_matter(CALIBRATION_TEXT.read_text(encoding="utf-8"))
     for model in parse_models(MODELS.read_text()):
         path = CALIBRATIONS / f"{model.name}.json"
         assert path.exists(), f"{model.name}: no {path}; run make calibrate"
@@ -145,5 +149,6 @@ def test_models_toml_matches_its_calibrations() -> None:
         for key in ("hf", "revision", "gpu", "trust_remote_code"):
             assert calibration[key] == getattr(model, key), f"{model.name}: {key} differs from {path}"
         assert "weights_committed" in calibration, f"{model.name}: {path} has no weights_committed"
+        assert calibration["text_sha256"] == hashlib.sha256(text.encode()).hexdigest(), f"{path}: old text"
         best = min(calibration["candidates"], key=lambda candidate: candidate["nats"])
         assert model.start_token == best["token"], f"{model.name}: {path} picks {best['token']!r}"

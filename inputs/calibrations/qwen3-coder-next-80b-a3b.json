@@ -4,15 +4,20 @@
   "gpu": "H200",
   "start_token": "<|endoftext|>",
   "trust_remote_code": false,
-  "weights_committed": "2026-02-01T12:36:34.000Z",
+  "weights_committed": "2026-02-01T12:36:34+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<|endoftext|>",
-      "nats": 793.3375066848034
+      "nats": 70723.03618015196
+    },
+    {
+      "token": "\u010a",
+      "nats": 71005.40542241937
     },
     {
       "token": "<|im_end|>",
-      "nats": 811.5153149594303
+      "nats": 71025.16631371554
     }
   ]
 }
