@@ -5,7 +5,7 @@
   - `pairs.csv`: each (document, model)'s cross-entropy per byte and scoring seconds.
   - `models.csv`: the README table's rows, best first, with each model's cross-entropy per byte, load and scoring seconds and the month's cost.
   - `example_score.json`: one pair as `scores/` keeps it: the first document, scored by apertus-8b, which `make one` reproduces.
-- `scores/`: one `<doc_id>/<model>.json` per pair, from `et score` or Modal. Not in git: 0.6 GB for December 2026, so a fresh clone needs `make all` before `et report`.
+- `scores/`: one `<doc_id>/<model>.json` per pair, from `et score` or Modal. Not in git: 0.7 GB for December 2026, so a fresh clone needs `make all` before `et report`.
   - Each holds the log-probability of every token of the document, in the model's own tokens, with the model's spec, `SCORING` and the timing. Tokenizing the document with the model's pinned tokenizer shows which text each value belongs to.
   - A pair is rescored when its document's text changes, when `SCORING` changes, or when its model's `hf`, `revision`, `gpu`, `start_token` or `trust_remote_code` changes in `inputs/models.toml`. `SCORING`, in `src/everything_is_tokens/score/__init__.py`, names the vLLM and transformers versions, `SCORER_VERSION`, a hash of every package the scores ran with (`GPU_PACKAGES_SHA256`), the dtype and the window.
 - `downloads/`: each post as Substack's API gave it to `et collect`. Trash one to download it again. Not in git: 3.5 MB for December 2026.

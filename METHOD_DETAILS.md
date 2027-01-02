@@ -14,7 +14,7 @@ Commit `deff1e1` has collectors for eleven other sources: papers, code, law, new
 
 Each document is a whole post, the text it quotes and its links' addresses included. Of what the author publishes:
 
-- **Kept as written:** headings, lists, quotes, and links with their addresses, less the parameters that track who shared a link (`utm_*`, and Substack's `r`).
+- **Kept as written:** headings, lists, quotes, and links with their addresses, less the parameters that track who shared a link (`utm_*`, and `r` on a `substack.com` address).
 - **Dropped:** images with their captions, embedded videos and prediction markets, and sponsors' blurbs: December 2026 has one, in [AI #198](https://thezvi.substack.com/p/ai-198-introduction-to-cryptography).
 - **Skipped:** posts for paying subscribers; podcasts, threads and videos; and a post with any other kind of embed, until someone decides whether that kind holds the author's text.
 
