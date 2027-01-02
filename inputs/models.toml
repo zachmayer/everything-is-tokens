@@ -8,7 +8,7 @@
 # size_gb: the weights as scored, in GB, from `make calibrate`; Marin's float32 files count as bfloat16,
 # and Bonsai's size is its packed build's.
 # precision: how the weights scored are stored: "bfloat16", or the lower-precision release of a model too
-# big for one GPU in bfloat16 ("FP8", "MXFP4", "NVFP4", "GPTQ 4-bit"). Bonsai's files are 16-bit floats
+# big for one GPU in bfloat16, or that has no other release ("FP8", "MXFP4", "NVFP4", "GPTQ 4-bit"). Bonsai's files are 16-bit floats
 # holding its "1-bit" or "ternary" weights.
 # moe: whether the model is a mixture of experts: its config.json at the revision counts more than zero.
 

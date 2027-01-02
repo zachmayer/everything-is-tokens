@@ -75,7 +75,7 @@ def fetch(url: str) -> Item | str:
         license=f"{SITE}/about",
         title=post["title"],
         body=body,
-        author="Zvi Mowshowitz",
+        author=", ".join(byline["name"] for byline in post["publishedBylines"]),
     )
 
 

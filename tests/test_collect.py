@@ -23,21 +23,25 @@ IMAGE = (
 VIDEO = '<div class="youtube-wrap"><div class="youtube-inner"><iframe src="https://example.com/v"></iframe></div></div>'
 
 
-def api_post(slug: str, **changes: str) -> dict[str, str]:
+def api_post(slug: str, **changes: str) -> dict[str, object]:
     """A post as Substack's API gives it, with the fields the collector reads."""
-    post = {
+    post: dict[str, object] = {
         "canonical_url": f"{SITE}/p/{slug}",
         "audience": "everyone",
         "type": "newsletter",
         "post_date": "2026-11-26T15:01:21.417Z",
         "title": "AI #196: The Return ",
         "body_html": f"<p>{LONG}</p>",
+        "publishedBylines": [{"name": "Zvi Mowshowitz"}],
     }
     return post | changes
 
 
 def serve(
-    monkeypatch: pytest.MonkeyPatch, folder: Path, changed: dict[str, str], posts: dict[str, dict[str, str]]
+    monkeypatch: pytest.MonkeyPatch,
+    folder: Path,
+    changed: dict[str, str],
+    posts: dict[str, dict[str, object]],
 ) -> list[str]:
     """Collect into folder, from a Substack whose sitemap lists each slug with the day it last changed and
     whose API has a post for each slug in posts. Returns the list the slugs the API is asked for go in."""
