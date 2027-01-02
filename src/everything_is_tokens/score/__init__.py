@@ -11,7 +11,7 @@ SCORER_VERSION = 6  # bump when a change alters scores, so every cached score is
 # Every package the scores ran with: vllm, transformers and their dependencies on Linux, as uv.lock's gpu
 # extra pins them, hashed. A change to any of them can change scores, so the hash is part of SCORING, and a
 # new one redoes every score; tests/test_score.py holds it to uv.lock.
-GPU_PACKAGES_SHA256 = "1dc5dfd14e9262b29ae434e20820ebfbbe5dd75a39caacf6bab40744e0d123d9"
+GPU_PACKAGES_SHA256 = "6c3eb369952d85daa25ef7c1563ceae808b758b4acacc04739707cb8f487e56c"
 MAX_MODEL_LEN = 4096  # fixed for every model and document; every model here supports at least this
 # Text tokens per prompt: the start token comes first, and vLLM needs room for the one generated token.
 WINDOW = MAX_MODEL_LEN - 2
