@@ -1,5 +1,6 @@
 """Adding a model: its inputs/models.toml entry, with the start token that predicts a fixed text best."""
 
+import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import asdict, replace
@@ -11,7 +12,7 @@ from huggingface_hub.utils import filter_repo_objects
 from everything_is_tokens.inputs import CALIBRATIONS, Model, check_name_and_gpu, split_front_matter
 from everything_is_tokens.score import Candidate, ModelSpec, skipped_files
 
-CALIBRATION_TEXT = CALIBRATIONS / "calibration.md"  # not one of the documents
+CALIBRATION_TEXT = CALIBRATIONS / "calibration.md"  # a post from before the month: not one of the documents
 
 # Tries each plausible start token of a model on a text, best first: the engine on this machine, or the
 # same engine on Modal.
@@ -61,7 +62,12 @@ def calibrate(model: Model, weights_committed: datetime, calibrator: Calibrator)
     _, text = split_front_matter(CALIBRATION_TEXT.read_text(encoding="utf-8"))
     candidates = calibrator(model.spec, text)
     model = replace(model, start_token=candidates[0]["token"])
-    record = {**model.spec, "weights_committed": weights_committed.isoformat(), "candidates": candidates}
+    record = {
+        **model.spec,
+        "weights_committed": weights_committed.isoformat(),
+        "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+        "candidates": candidates,
+    }
     (CALIBRATIONS / f"{model.name}.json").write_text(json.dumps(record, indent=2) + "\n")
     entry = asdict(model)
     lines = [f"{candidate['nats']:10.2f} nats  {candidate['token']!r}" for candidate in candidates]

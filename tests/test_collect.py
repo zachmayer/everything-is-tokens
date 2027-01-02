@@ -23,21 +23,25 @@ IMAGE = (
 VIDEO = '<div class="youtube-wrap"><div class="youtube-inner"><iframe src="https://example.com/v"></iframe></div></div>'
 
 
-def api_post(slug: str, **changes: str) -> dict[str, str]:
+def api_post(slug: str, **changes: str) -> dict[str, object]:
     """A post as Substack's API gives it, with the fields the collector reads."""
-    post = {
+    post: dict[str, object] = {
         "canonical_url": f"{SITE}/p/{slug}",
         "audience": "everyone",
         "type": "newsletter",
         "post_date": "2026-11-26T15:01:21.417Z",
         "title": "AI #196: The Return ",
         "body_html": f"<p>{LONG}</p>",
+        "publishedBylines": [{"name": "Zvi Mowshowitz"}],
     }
     return post | changes
 
 
 def serve(
-    monkeypatch: pytest.MonkeyPatch, folder: Path, changed: dict[str, str], posts: dict[str, dict[str, str]]
+    monkeypatch: pytest.MonkeyPatch,
+    folder: Path,
+    changed: dict[str, str],
+    posts: dict[str, dict[str, object]],
 ) -> list[str]:
     """Collect into folder, from a Substack whose sitemap lists each slug with the day it last changed and
     whose API has a post for each slug in posts. Returns the list the slugs the API is asked for go in."""
@@ -87,6 +91,13 @@ def test_collect_writes_and_lists_the_months_posts(monkeypatch: pytest.MonkeyPat
         f"domain: commentary\nlicense: {SITE}/about\nauthors: Zvi Mowshowitz\n---\n\n"
         f"# AI #196: The Return\n\n{LONG.strip()}\n"
     )
+
+
+def test_a_sponsors_blurb_goes_with_the_line_that_introduces_it() -> None:
+    blurb = '<div class="sponsorship-campaign-embed" data-attrs="{}"></div>'
+    line = "<p>The following is sponsored, but the opinions are my own:</p>"
+    assert substack.body_markdown(f"<p>Before.</p>{line}{blurb}<p>After.</p>").strip() == "Before.\n\nAfter."
+    assert substack.body_markdown(f"<p>Before.</p>{blurb}<p>After.</p>").strip() == "Before.\n\nAfter."
 
 
 def test_a_rerun_downloads_no_post_again_and_keeps_the_documents_written(

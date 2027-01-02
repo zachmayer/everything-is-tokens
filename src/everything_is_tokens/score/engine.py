@@ -69,8 +69,9 @@ def score(spec: ModelSpec, texts: list[str]) -> Iterator[TextResult]:
 
 
 def calibrate(spec: ModelSpec, text: str) -> list[Candidate]:
-    """The calibration text's cross-entropy from each plausible start token, best first. The weights must
-    already be downloaded."""
+    """The calibration text's cross-entropy from each plausible start token, best first: a whole post, scored
+    as the documents are, since a token that suits the start of a text can wreck a later window, or the end
+    of the first one. The weights must already be downloaded."""
     tokenizer, llm = load(spec)
     ids = encode(tokenizer, text)
     candidates = []
@@ -123,8 +124,9 @@ def token_id(tokenizer: PreTrainedTokenizerBase, token: str) -> int:
 
 
 def start_candidates(tokenizer: PreTrainedTokenizerBase, spec: ModelSpec) -> list[int]:
-    """Every token the tokenizer or the model config names as a start or end of text, and any special token
-    whose own name says it begins a text: SmolLM3's and Falcon-H1's <|begin_of_text|> is named by neither."""
+    """Every token the tokenizer or the model config names as a start or end of text, any special token whose
+    own name says it begins a text (SmolLM3's and Falcon-H1's <|begin_of_text|> is named by neither), and a
+    newline, the best of them for about half the models."""
     config = AutoConfig.from_pretrained(
         spec["hf"], revision=spec["revision"], trust_remote_code=spec["trust_remote_code"]
     ).get_text_config()
@@ -144,6 +146,7 @@ def start_candidates(tokenizer: PreTrainedTokenizerBase, spec: ModelSpec) -> lis
                 if t.special and BEGINS.search(t.content)
             ]
         ),
+        tokenizer.encode("\n", add_special_tokens=False)[-1],  # some tokenizers put a space token first
     ]
     return list(dict.fromkeys(token for token in named if token is not None))
 

@@ -4,11 +4,16 @@
   "gpu": "L4",
   "start_token": "<|im_end|>",
   "trust_remote_code": false,
-  "weights_committed": "2026-04-16T11:45:37.000Z",
+  "weights_committed": "2026-04-16T11:45:37+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<|im_end|>",
-      "nats": 917.5844523767391
+      "nats": 77520.00571285641
+    },
+    {
+      "token": "\u010a",
+      "nats": 77592.62973594888
     }
   ]
 }

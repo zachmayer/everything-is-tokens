@@ -2,17 +2,22 @@
   "hf": "mistralai/Mistral-Small-4-119B-2603",
   "revision": "7ecb947bde3885a67436a956c76681660eb32456",
   "gpu": "H200",
-  "start_token": "<s>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2026-03-16T20:33:00.000Z",
+  "weights_committed": "2026-03-16T20:33:00+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 65751.15183515384
+    },
+    {
       "token": "<s>",
-      "nats": 744.5366252328174
+      "nats": 66034.68221428708
     },
     {
       "token": "</s>",
-      "nats": 766.5786879242794
+      "nats": 66054.40228561097
     }
   ]
 }

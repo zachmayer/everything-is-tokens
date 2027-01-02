@@ -2,17 +2,22 @@
   "hf": "Qwen/Qwen3.5-122B-A10B-FP8",
   "revision": "a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9",
   "gpu": "H200",
-  "start_token": "<|im_end|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2026-02-25T13:31:02.000Z",
+  "weights_committed": "2026-02-25T13:31:02+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 65426.459025971504
+    },
+    {
       "token": "<|im_end|>",
-      "nats": 706.603086095648
+      "nats": 69473.75102905957
     },
     {
       "token": "<|endoftext|>",
-      "nats": 781.1105469569648
+      "nats": 71414.22440447033
     }
   ]
 }

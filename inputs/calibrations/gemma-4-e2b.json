@@ -4,15 +4,20 @@
   "gpu": "L4",
   "start_token": "<bos>",
   "trust_remote_code": false,
-  "weights_committed": "2026-04-02T10:52:59.000Z",
+  "weights_committed": "2026-04-02T10:52:59+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<bos>",
-      "nats": 840.5561301150301
+      "nats": 70032.81077991363
     },
     {
       "token": "<eos>",
-      "nats": 1523.7837517214793
+      "nats": 83757.59198179732
+    },
+    {
+      "token": "\n",
+      "nats": 85558.34239302632
     }
   ]
 }

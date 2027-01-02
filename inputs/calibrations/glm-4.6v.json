@@ -2,21 +2,26 @@
   "hf": "zai-org/GLM-4.6V-FP8",
   "revision": "33172e26eb88482cf3d0a36fced01d05454734ec",
   "gpu": "H200",
-  "start_token": "<|endoftext|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2025-12-07T16:19:24.000Z",
+  "weights_committed": "2025-12-07T16:19:24+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 64302.73260655939
+    },
+    {
       "token": "<|endoftext|>",
-      "nats": 717.9293105955429
+      "nats": 64329.11264428589
     },
     {
       "token": "<|observation|>",
-      "nats": 722.2410459767052
+      "nats": 64352.29178694942
     },
     {
       "token": "<|user|>",
-      "nats": 750.872687496259
+      "nats": 64563.404404906534
     }
   ]
 }

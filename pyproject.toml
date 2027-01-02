@@ -24,9 +24,9 @@ dependencies = [
 # The scoring stack, which the cache key and tests/test_score.py freeze: vLLM's CUDA build on Linux
 # (Modal, or your own NVIDIA GPU), its macOS build with vllm-metal on a Mac (make one only).
 gpu = [
-    "transformers==5.22.2",
-    "vllm==0.34.0",
-    "vllm-metal==0.34.0 ; sys_platform == 'darwin'",
+    "transformers==5.27.1",
+    "vllm==0.36.0",
+    "vllm-metal==0.36.0.post1 ; sys_platform == 'darwin'",
 ]
 
 [project.scripts]
@@ -81,5 +81,5 @@ environments = [
 ]
 
 [tool.uv.sources]
-vllm = { url = "https://github.com/vllm-project/vllm/releases/download/v0.34.0/vllm-0.34.0%2Bcpu-cp38-abi3-macosx_11_0_arm64.whl", marker = "sys_platform == 'darwin'" }
-vllm-metal = { url = "https://github.com/vllm-project/vllm-metal/releases/download/v0.34.0/vllm_metal-0.34.0-cp312-cp312-macosx_15_0_arm64.whl" }
+vllm = { url = "https://github.com/vllm-project/vllm/releases/download/v0.36.0/vllm-0.36.0%2Bcpu-cp311-abi3-macosx_11_0_arm64.whl", marker = "sys_platform == 'darwin'" }
+vllm-metal = { url = "https://github.com/vllm-project/vllm-metal/releases/download/v0.36.0.post1/vllm_metal-0.36.0.post1-cp312-cp312-macosx_15_0_arm64.whl" }

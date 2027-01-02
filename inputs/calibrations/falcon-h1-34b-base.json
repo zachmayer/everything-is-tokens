@@ -2,21 +2,26 @@
   "hf": "tiiuae/Falcon-H1-34B-Base",
   "revision": "db4eb5f380b8a94f2842ba5cc1b49095a244509d",
   "gpu": "H200",
-  "start_token": "<|end_of_text|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2025-05-01T06:04:58.000Z",
+  "weights_committed": "2025-05-01T06:04:58+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
-      "token": "<|end_of_text|>",
-      "nats": 676.5631417389886
+      "token": "\u010a",
+      "nats": 64113.77940481905
     },
     {
       "token": ">>ABSTRACT<<",
-      "nats": 691.6316204358336
+      "nats": 64120.98150776213
     },
     {
       "token": "<|begin_of_text|>",
-      "nats": 695.4659862388653
+      "nats": 64131.22016814278
+    },
+    {
+      "token": "<|end_of_text|>",
+      "nats": 64135.59541691633
     }
   ]
 }

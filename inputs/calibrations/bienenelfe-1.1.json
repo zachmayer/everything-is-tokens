@@ -1,0 +1,19 @@
+{
+  "hf": "Aleph-Alpha/Bienenelfe-1.1",
+  "revision": "240734afff498ddbb37064bd4f37e98cde4dd2bf",
+  "gpu": "H200",
+  "start_token": "\u010a",
+  "trust_remote_code": false,
+  "weights_committed": "2026-11-23T14:59:27+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
+  "candidates": [
+    {
+      "token": "\u010a",
+      "nats": 78625.41369931777
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 78854.38551086528
+    }
+  ]
+}

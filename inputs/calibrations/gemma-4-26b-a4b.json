@@ -2,17 +2,22 @@
   "hf": "google/gemma-4-26B-A4B",
   "revision": "24548b62aa021d562695c04aaf7758a1ea47990b",
   "gpu": "H100!",
-  "trust_remote_code": false,
-  "weights_committed": "2026-04-02T10:52:39.000Z",
   "start_token": "<bos>",
+  "trust_remote_code": false,
+  "weights_committed": "2026-04-02T10:52:39+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<bos>",
-      "nats": 725.6236598048872
+      "nats": 63692.674490717116
     },
     {
       "token": "<eos>",
-      "nats": 1014.131069814146
+      "nats": 65163.177121831264
+    },
+    {
+      "token": "\n",
+      "nats": 65502.98741707596
     }
   ]
 }

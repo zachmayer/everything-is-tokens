@@ -2,21 +2,26 @@
   "hf": "openbmb/MiniCPM5-2B-Base",
   "revision": "e09861095569642c3cf632d80e3200ee1d30b547",
   "gpu": "L4",
-  "start_token": "<s>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2026-09-05T01:17:22.000Z",
+  "weights_committed": "2026-09-05T01:17:22+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 73157.03134540375
+    },
+    {
       "token": "<s>",
-      "nats": 863.6050483401486
+      "nats": 73169.93109044047
     },
     {
       "token": "<|im_end|>",
-      "nats": 871.5751918570822
+      "nats": 73181.73839989313
     },
     {
       "token": "</s>",
-      "nats": 873.4432387578272
+      "nats": 73233.42198817484
     }
   ]
 }

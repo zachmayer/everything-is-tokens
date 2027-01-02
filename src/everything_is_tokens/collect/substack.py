@@ -4,7 +4,7 @@ it; a document's front matter does both.
 
 Kept as written: headings, lists and their sub-items, quotes, and links with their addresses, less
 the parameters that track who shared a link (utm_*, and Substack's r). Dropped: images with their
-captions, and embedded videos and prediction markets. Skipped: posts for paying subscribers;
+captions, embedded videos and prediction markets, and sponsors' blurbs. Skipped: posts for paying subscribers;
 podcasts, threads and videos; and a post with a kind of embed not listed in EMBEDS, until someone
 decides whether that kind holds the author's text.
 """
@@ -31,8 +31,10 @@ REQUEST_PAUSE = 1.0  # seconds before each post's download
 SITEMAP_POST = re.compile(r"<loc>([^<]+/p/[^<]+)</loc><lastmod>(\d{4}-\d{2}-\d{2})</lastmod>")
 HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 # The classes of the <div>s Substack wraps around what isn't the author's text: an image with its
-# caption and buttons, a video, a prediction market's widget.
-EMBEDS = {"captioned-image-container", "youtube-wrap", "polymarket-embed"}
+# caption and buttons, a video, a prediction market's widget, a sponsor's blurb (which the author writes, but
+# Zach leaves out: 2027-01-01).
+EMBEDS = {"captioned-image-container", "youtube-wrap", "polymarket-embed", "sponsorship-campaign-embed"}
+SPONSORED = "The following is sponsored"  # how the line that introduces a sponsor's blurb begins
 
 
 class UnknownEmbedError(ValueError):
@@ -73,7 +75,7 @@ def fetch(url: str) -> Item | str:
         license=f"{SITE}/about",
         title=post["title"],
         body=body,
-        author="Zvi Mowshowitz",
+        author=", ".join(byline["name"] for byline in post["publishedBylines"]),
     )
 
 
@@ -94,6 +96,13 @@ def body_markdown(body_html: str) -> str:
     while (embed := root.find(".//div")) is not None:
         if embed.classes.isdisjoint(EMBEDS):
             raise UnknownEmbedError(" ".join(sorted(embed.classes)) or "no class")
+        line = embed.getprevious()
+        if (
+            "sponsorship-campaign-embed" in embed.classes
+            and line is not None
+            and line.text_content().startswith(SPONSORED)
+        ):
+            line.drop_tree()  # left in, it would call the next section sponsored
         embed.drop_tree()
     levels = sorted({element.tag for element in root.iter(*HEADINGS)})
     for heading in root.iter(*HEADINGS):

@@ -2,17 +2,22 @@
   "hf": "ByteDance-Seed/Seed-OSS-36B-Base",
   "revision": "866afe247a1b86c297a2343900a6aa63747d2a67",
   "gpu": "H200",
-  "trust_remote_code": false,
-  "weights_committed": "2025-08-20T17:29:45.000Z",
   "start_token": "<seed:eos>",
+  "trust_remote_code": false,
+  "weights_committed": "2025-08-20T17:29:45+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<seed:eos>",
-      "nats": 710.5985664024619
+      "nats": 64483.335297859805
+    },
+    {
+      "token": "\u010a",
+      "nats": 64535.97423293483
     },
     {
       "token": "<seed:bos>",
-      "nats": 714.9391177791958
+      "nats": 64537.176258668194
     }
   ]
 }

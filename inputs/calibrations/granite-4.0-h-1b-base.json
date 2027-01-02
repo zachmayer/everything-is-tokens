@@ -4,11 +4,16 @@
   "gpu": "L4",
   "start_token": "<|end_of_text|>",
   "trust_remote_code": false,
-  "weights_committed": "2025-10-14T00:13:19.000Z",
+  "weights_committed": "2025-10-14T00:13:19+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
       "token": "<|end_of_text|>",
-      "nats": 878.2014305892226
+      "nats": 73040.93778574522
+    },
+    {
+      "token": "\u010a",
+      "nats": 73053.63329629331
     }
   ]
 }

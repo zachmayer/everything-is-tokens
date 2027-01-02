@@ -105,7 +105,7 @@ def frontier_chart(points: list[Point], path: Path) -> None:
                 label=kind.name if place == 0 else None,  # the legend shows each kind once
                 gid=gid,
             )
-    axes.set_xlabel("Size of the weights as scored (GB)", color=INK)
+    axes.set_xlabel("Size of the weights (GB)", color=INK)
     axes.set_ylabel("Score (0 = English token frequencies, 1 = perfect)", color=INK)
     axes.tick_params(colors=MUTED)
     axes.grid(color="#e5e5e5", linewidth=0.5)

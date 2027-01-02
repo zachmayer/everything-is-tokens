@@ -60,3 +60,12 @@ def test_math_keeps_its_tex_escapes() -> None:
     )
     html = r"<p>From $\$14$ to $\$4$, a $10\%$ tax.</p><p>$$a = \$b \cdot 10\%$$</p>"
     assert html_to_markdown(html) == r"From $\$14$ to $\$4$, a $10\%$ tax." + f"\n\n{display}\n"
+
+
+def test_struck_text_stays_struck() -> None:
+    assert html_to_markdown("<p>Promised <s>Flying</s> Cars</p>").strip() == "Promised ~~Flying~~ Cars"
+
+
+def test_a_parenthesis_left_open_in_an_address_is_encoded() -> None:
+    linked = '<p><a href="https://a.io/b(c">x</a> <a href="https://a.io/b_(c)">y</a></p>'
+    assert html_to_markdown(linked).strip() == "[x](https://a.io/b%28c) [y](https://a.io/b_(c))"

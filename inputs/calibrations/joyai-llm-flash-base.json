@@ -2,17 +2,22 @@
   "hf": "jdopensource/JoyAI-LLM-Flash-Base",
   "revision": "a0d7225fdab0675e4751f8e5d08f92abf3fd634c",
   "gpu": "H200",
-  "start_token": "<|begin\u2581of\u2581sentence|>",
+  "start_token": "\u010a",
   "trust_remote_code": true,
-  "weights_committed": "2026-02-14T15:08:39.000Z",
+  "weights_committed": "2026-02-14T15:08:39+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 65975.27058354134
+    },
+    {
       "token": "<|begin\u2581of\u2581sentence|>",
-      "nats": 705.621104935376
+      "nats": 65990.02110510887
     },
     {
       "token": "<|end\u2581of\u2581sentence|>",
-      "nats": 725.1325844870116
+      "nats": 66062.56606079906
     }
   ]
 }

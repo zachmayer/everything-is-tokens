@@ -2,21 +2,26 @@
   "hf": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8",
   "revision": "744b1880a37996c5d56bf454ae164dfd74d77c4e",
   "gpu": "H200",
-  "start_token": "<|im_end|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2026-03-10T20:12:25.000Z",
+  "weights_committed": "2026-03-10T20:12:25+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
-      "token": "<|im_end|>",
-      "nats": 685.6429551632682
+      "token": "\u010a",
+      "nats": 64256.79554680228
     },
     {
       "token": "<s>",
-      "nats": 688.8115970075887
+      "nats": 64302.248629211455
+    },
+    {
+      "token": "<|im_end|>",
+      "nats": 64434.203548449106
     },
     {
       "token": "</s>",
-      "nats": 691.1493729421745
+      "nats": 64592.66131917453
     }
   ]
 }

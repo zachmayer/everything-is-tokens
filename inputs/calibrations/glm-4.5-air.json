@@ -2,21 +2,26 @@
   "hf": "zai-org/GLM-4.5-Air-FP8",
   "revision": "f9a9c5acf5e543cd24d659a056c5dbcda78ffcfc",
   "gpu": "H200",
-  "start_token": "<|endoftext|>",
+  "start_token": "\u010a",
   "trust_remote_code": false,
-  "weights_committed": "2025-07-28T09:30:37.000Z",
+  "weights_committed": "2025-07-28T09:30:37+00:00",
+  "text_sha256": "900fe355b6061b2e99012e8a10c0fc2aa63062a6df3f5b781a92354a84f7e99b",
   "candidates": [
     {
+      "token": "\u010a",
+      "nats": 66331.37706796988
+    },
+    {
       "token": "<|endoftext|>",
-      "nats": 810.6661702543674
+      "nats": 67031.03448208644
     },
     {
       "token": "<|observation|>",
-      "nats": 922.6315176496689
+      "nats": 73052.6356666476
     },
     {
       "token": "<|user|>",
-      "nats": 1144.0421341889023
+      "nats": 112619.33189619149
     }
   ]
 }
